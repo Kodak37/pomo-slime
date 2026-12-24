@@ -6,13 +6,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 	"pomodoro-slime/db"
 	"pomodoro-slime/handler"
-	"pomodoro-slime/model"
 )
 
 func main() {
@@ -23,14 +21,9 @@ func main() {
 		log.Fatal("Auth初期化失敗:", err)
 	}
 
-	go func() {
-		ticker := time.NewTicker(5 * time.Minute)
-		for range ticker.C {
-			if err := model.DecayHunger(); err != nil {
-				log.Println("空腹度更新エラー:", err)
-			}
-		}
-	}()
+	// 空腹度は読むときに経過時間から計算する（model.effectiveHungerSQL）。
+	// 以前はここで5分ごとに全員分を -2 していたが、Renderの無料プランはアクセスがないと
+	// 停止するため、だれも開いていない間は減らなかった。
 
 	r := chi.NewRouter()
 	r.Use(cors.Handler(cors.Options{

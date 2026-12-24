@@ -27,6 +27,11 @@ func ClampDuration(min int) int {
 	return min
 }
 
+// effectiveHungerSQL は「保存時点の空腹度から、経過時間ぶん減らした今の値」を求めるSQL式。
+// 定期的に全員分を書き換える代わりに、読むたびにこの式で計算する。
+// 150秒で1減る（＝5分で2）。フロントの DECAY_PER_MIN（0.4/分）と揃えている。
+const effectiveHungerSQL = `GREATEST(0, hunger - FLOOR(EXTRACT(EPOCH FROM NOW() - hunger_updated_at) / 150)::int)`
+
 // ErrMinigameCooldown はミニゲーム報酬のクールダウン中であることを表す。
 var ErrMinigameCooldown = errors.New("minigame cooldown")
 
@@ -59,11 +64,11 @@ var gameRules = map[string]gameRule{
 type Slime struct {
 	ID             string    `json:"id"`
 	Name           string    `json:"name"`
-	Hunger         int       `json:"hunger"`
+	Hunger         int       `json:"hunger"` // 取得した時点（UpdatedAt）の空腹度
 	Coins          int       `json:"coins"`
 	PomodoroCount  int       `json:"pomodoroCount"`
 	HappinessBonus int       `json:"happinessBonus"`
-	UpdatedAt      time.Time `json:"updatedAt"`
+	UpdatedAt      time.Time `json:"updatedAt"` // Hunger を計算した時刻。フロントはここからの経過で減り方を見積もる
 	Status         string    `json:"status"`
 }
 
@@ -87,7 +92,7 @@ func GetOrCreateSlime(userID string) (*Slime, error) {
 
 func GetSlime(userID string) (*Slime, error) {
 	row := db.DB.QueryRow(`
-		SELECT user_id, name, hunger, coins, pomodoro_count, happiness_bonus, updated_at
+		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW()
 		FROM slimes WHERE user_id = $1
 	`, userID)
 	s := &Slime{}
@@ -223,7 +228,8 @@ func Feed(userID string, reqCost int) (*Slime, error) {
 
 	// 残高不足（RowsAffected==0）でも成功時でも、最新のスライムを返すだけでよい。
 	if _, err := db.DB.Exec(`
-		UPDATE slimes SET hunger = LEAST(100, hunger + $1), coins = coins - $2, updated_at = NOW()
+		UPDATE slimes SET hunger = LEAST(100, `+effectiveHungerSQL+` + $1), hunger_updated_at = NOW(),
+			coins = coins - $2, updated_at = NOW()
 		WHERE user_id = $3 AND coins >= $2
 	`, gain, cost, userID); err != nil {
 		return nil, err
@@ -289,11 +295,6 @@ func ClaimMinigameReward(userID, game string, score int) (*Slime, int, error) {
 		return nil, 0, err
 	}
 	return s, coins, nil
-}
-
-func DecayHunger() error {
-	_, err := db.DB.Exec(`UPDATE slimes SET hunger = GREATEST(0, hunger - 2), updated_at = NOW()`)
-	return err
 }
 
 func UpdateHappinessBonus(userID string) error {
