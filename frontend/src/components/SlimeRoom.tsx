@@ -401,7 +401,7 @@ export function SlimeRoom({
           touchAction: 'none',
         }}
       >
-        <div className="slime-bubble" style={{ color: reacting ? 'var(--c-good)' : FORM_COLOR[form] }}>
+        <div className="slime-bubble" aria-live="polite" style={{ color: reacting ? 'var(--c-good)' : FORM_COLOR[form] }}>
           {reacting ?? FORM_LABEL[form]}
         </div>
 

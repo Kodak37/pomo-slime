@@ -143,7 +143,13 @@ export default function App() {
     }
   }, [slime?.form])
 
-  function showNotif(msg: string, ms = 3000) { setNotification(msg); setTimeout(() => setNotification(null), ms) }
+  // 前のお知らせのタイマーが残っていると、次のお知らせが途中で消えてしまうので、出すたびに前のタイマーを止める（#115）
+  const notifTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  function showNotif(msg: string, ms = 3000) {
+    if (notifTimer.current) clearTimeout(notifTimer.current)
+    setNotification(msg)
+    notifTimer.current = setTimeout(() => setNotification(null), ms)
+  }
 
   // 子コンポーネントからの通知（lib/api.ts の notify / notifyError）もここで表示する
   useEffect(() => onNotify(showNotif), [])
@@ -268,11 +274,14 @@ export default function App() {
       </nav>
 
       {/* 通知 */}
-      {notification && (
-        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--ui-font)', fontSize:13, fontWeight:700, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, width:'max-content', maxWidth:'90vw', textAlign:'center', lineHeight:1.6 }}>
-          {notification}
-        </div>
-      )}
+      {/* 読み上げソフトに伝わるよう、枠は常に置いておき、中身だけ入れ替える（#115） */}
+      <div role="status" aria-live="polite">
+        {notification && (
+          <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--ui-font)', fontSize:13, fontWeight:700, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, width:'max-content', maxWidth:'90vw', textAlign:'center', lineHeight:1.6 }}>
+            {notification}
+          </div>
+        )}
+      </div>
 
       {wardrobe && (
         <Suspense fallback={<Loading />}>
