@@ -4,6 +4,7 @@ import { isSoundOn, setSoundOn, playBeep } from '../lib/sound'
 type Props = {
   onGoSlime: () => void
   onLogout: () => void
+  onShowGuide: () => void
 }
 
 type Perm = NotificationPermission | 'unsupported'
@@ -13,7 +14,7 @@ function currentPermission(): Perm {
 }
 
 // 設定タブ。きせかえ・家具・部屋はスライムの部屋の下のボタンに一本化したので、ここは「アプリの設定」だけ
-export function Settings({ onGoSlime, onLogout }: Props) {
+export function Settings({ onGoSlime, onLogout, onShowGuide }: Props) {
   const [sound, setSound] = useState(isSoundOn)
   const [perm, setPerm] = useState<Perm>(currentPermission)
 
@@ -71,6 +72,14 @@ export function Settings({ onGoSlime, onLogout }: Props) {
         <div className="settings-row">
           <div className="settings-help">きせかえ・家具・部屋のテーマは、スライムの部屋の下のボタンから変えられます。名前は部屋の左上の ✏️ から変えられます</div>
           <button onClick={onGoSlime} className="pixel-btn settings-switch">部屋へ</button>
+        </div>
+      </section>
+
+      <section className="pixel-box settings-card">
+        <h2 className="settings-title">使い方</h2>
+        <div className="settings-row">
+          <div className="settings-help">はじめに出た3枚の案内を、もう一度見られます</div>
+          <button onClick={onShowGuide} className="pixel-btn settings-switch">見る</button>
         </div>
       </section>
 

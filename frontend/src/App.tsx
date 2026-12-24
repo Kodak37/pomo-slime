@@ -8,6 +8,8 @@ import { apiJson, setAuthToken, notifyError, onNotify, ApiError } from './lib/ap
 import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
+import { Onboarding } from './components/Onboarding'
+import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
@@ -53,6 +55,8 @@ export default function App() {
   const [showGame,     setShowGame]     = useState(false)
   const [theme,        setTheme]        = useState('warm')
   const [outfit,       setOutfit]       = useState<Outfit | null>(null)
+  // 初めての人向けの案内。見たことがなければ出す（設定タブからもう一度開ける）
+  const [showGuide,    setShowGuide]    = useState(() => !hasSeenOnboarding())
 
   // 部屋のテーマは部屋の中の絵だけを変える。アクセント色は変えない（色の役割がテーマで入れ替わると、緑が「よい状態」なのか「森のテーマ」なのか分からなくなるため）
 
@@ -215,6 +219,8 @@ export default function App() {
         })}
       </nav>
 
+      {showGuide && <Onboarding onDone={() => { markOnboardingSeen(); setShowGuide(false) }} />}
+
       {/* 通知 */}
       {notification && (
         <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--pixel-font)', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, whiteSpace:'nowrap' }}>
@@ -297,7 +303,7 @@ export default function App() {
 
         {tab === 'settings' && (
           <Suspense fallback={<Loading />}>
-            <Settings onGoSlime={() => handleTabChange('slime')} onLogout={handleLogout} />
+            <Settings onGoSlime={() => handleTabChange('slime')} onLogout={handleLogout} onShowGuide={() => setShowGuide(true)} />
           </Suspense>
         )}
       </div>
