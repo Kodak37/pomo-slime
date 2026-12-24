@@ -29,7 +29,7 @@ export function RoomSettings({ currentTheme, onThemeChange }: Props) {
   return (
     <div className="pixel-box" style={{ padding: '18px 20px' }}>
       <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', marginBottom: 16 }}>
-        🎨 部屋のテーマ
+        部屋のテーマ
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {THEMES.map(t => (

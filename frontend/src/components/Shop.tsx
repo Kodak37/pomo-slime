@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { apiJson, notifyError } from '../lib/api'
+import { Icon } from '../art/Icon'
 import { FURNITURE_ART } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
 
@@ -57,7 +58,7 @@ export function Shop({ coins, onUpdate }: Props) {
 
       <div className="pixel-box" style={{ padding: '18px 20px' }}>
         <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', marginBottom: 16 }}>
-          🛒 家具ショップ
+          家具ショップ
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {items.map(item => {
@@ -101,7 +102,7 @@ export function Shop({ coins, onUpdate }: Props) {
                       color: canBuy ? 'var(--c-on-accent)' : 'var(--c-text-faint)',
                       borderColor: canBuy ? 'var(--c-accent)' : 'var(--c-line)',
                     }}>
-                      🪙{item.cost}
+                      <Icon name="coin" size="1em" className="icon-inline" />{item.cost}
                     </button>
                   )}
                 </div>

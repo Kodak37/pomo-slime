@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { apiJson, notifyError } from '../lib/api'
+import { Icon } from '../art/Icon'
 
 interface Outfit {
   id: number
@@ -44,7 +45,7 @@ export function Customization({ coins, onUpdate }: Props) {
   return (
     <div className="pixel-box" style={{ padding: '18px 20px' }}>
       <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', marginBottom: 16 }}>
-        👗 着せ替え
+        着せ替え
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {outfits.map(o => {
@@ -87,7 +88,7 @@ export function Customization({ coins, onUpdate }: Props) {
                   )
                 ) : (
                   <button onClick={() => buy(o.id)} disabled={cantAfford} className="pixel-btn" style={{ padding: '7px 14px', fontSize: 11, background: canBuy ? 'var(--c-accent)' : 'var(--c-surface-2)', color: canBuy ? 'var(--c-on-accent)' : 'var(--c-text-faint)', borderColor: canBuy ? 'var(--c-accent)' : 'var(--c-line)' }}>
-                    🪙{o.cost}
+                    <Icon name="coin" size="1em" className="icon-inline" />{o.cost}
                   </button>
                 )}
               </div>
