@@ -1,0 +1,26 @@
+name: Keep alive（Supabaseの一時停止を防ぐ）
+
+# Supabaseの無料プロジェクトは7日ほど使われないと一時停止し、
+# 本番が「DB初期化失敗」で起動できなくなる（2026-12-24に実際に起きた）。
+# 毎日1回 /api/health を呼んで、DBに軽いクエリ（SELECT 1）を流す。
+on:
+  schedule:
+    - cron: "0 0 * * *" # 毎日 9:00 JST
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 本番の /api/health を呼ぶ
+        run: |
+          # Renderの無料プランは寝ていると起動に50秒ほどかかるので、長めに待って数回試す
+          for i in 1 2 3 4 5; do
+            code=$(curl -s -o body.txt -w '%{http_code}' --max-time 90 https://pomo-slime.onrender.com/api/health || echo 000)
+            echo "試行$i: HTTP $code $(head -c 200 body.txt 2>/dev/null)"
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::/api/health が200を返しません。SupabaseかRenderが止まっている可能性があります"
+          exit 1
