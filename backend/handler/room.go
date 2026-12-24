@@ -26,6 +26,10 @@ func UpdateRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	room, err := model.UpdateRoomTheme(uid, body.Theme)
+	if err == model.ErrUnknownTheme {
+		http.Error(w, "invalid theme", http.StatusBadRequest)
+		return
+	}
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return

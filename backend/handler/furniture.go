@@ -4,9 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"pomodoro-slime/model"
-	"strconv"
-
-	"github.com/go-chi/chi/v5"
 )
 
 func GetFurniture(w http.ResponseWriter, r *http.Request) {
@@ -21,7 +18,10 @@ func GetFurniture(w http.ResponseWriter, r *http.Request) {
 
 func BuyFurniture(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
 	list, err := model.BuyFurniture(uid, id)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -32,7 +32,10 @@ func BuyFurniture(w http.ResponseWriter, r *http.Request) {
 
 func ToggleFurniture(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
 	list, err := model.ToggleFurniture(uid, id)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -43,7 +46,10 @@ func ToggleFurniture(w http.ResponseWriter, r *http.Request) {
 
 func UpdateFurnitureLayout(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
 	var body struct {
 		X float64 `json:"x"`
 		Y float64 `json:"y"`
@@ -51,10 +57,19 @@ func UpdateFurnitureLayout(w http.ResponseWriter, r *http.Request) {
 		H float64 `json:"h"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, "invalid body", http.StatusBadRequest)
 		return
 	}
-	if err := model.UpdateFurnitureLayout(uid, id, body.X, body.Y, body.W, body.H); err != nil {
+	err := model.UpdateFurnitureLayout(uid, id, body.X, body.Y, body.W, body.H)
+	switch err {
+	case nil:
+	case model.ErrInvalidLayout:
+		http.Error(w, "invalid layout", http.StatusBadRequest)
+		return
+	case model.ErrNotOwned:
+		http.Error(w, "not owned", http.StatusConflict)
+		return
+	default:
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}

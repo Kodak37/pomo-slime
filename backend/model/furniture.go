@@ -2,6 +2,7 @@ package model
 
 import (
 	"database/sql"
+	"errors"
 	"pomodoro-slime/db"
 )
 
@@ -117,10 +118,30 @@ func ToggleFurniture(userID string, id int) ([]Furniture, error) {
 	return GetFurniture(userID)
 }
 
+// ErrInvalidLayout は家具の位置・大きさが範囲外であることを表す。
+var ErrInvalidLayout = errors.New("invalid layout")
+
+// validLayout は部屋に対する割合（%）として妥当かを判定する。位置は0〜100、大きさは1〜100。
+func validLayout(x, y, w, h float64) bool {
+	in := func(v, lo, hi float64) bool { return v >= lo && v <= hi }
+	return in(x, 0, 100) && in(y, 0, 100) && in(w, 1, 100) && in(h, 1, 100)
+}
+
 func UpdateFurnitureLayout(userID string, id int, x, y, w, h float64) error {
-	_, err := db.DB.Exec(`
+	if !validLayout(x, y, w, h) {
+		return ErrInvalidLayout
+	}
+	res, err := db.DB.Exec(`
 		UPDATE user_furniture SET x=$1, y=$2, w=$3, h=$4
 		WHERE user_id = $5 AND furniture_id = $6
 	`, x, y, w, h, userID, id)
-	return err
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return err
+	} else if n == 0 {
+		return ErrNotOwned
+	}
+	return nil
 }
