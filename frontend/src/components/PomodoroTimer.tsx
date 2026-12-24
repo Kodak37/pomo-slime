@@ -16,6 +16,8 @@ interface Props {
   onRunningChange?: (running: boolean) => void
 }
 
+// 1日の目安（ポモドーロ1セット＝4回）。達成を強制はせず、空き枠で「あと何回」が見えるだけ
+const DAILY_GOAL = 4
 const BREAK_SEC = 5 * 60
 
 function coinMultiplier(min: number): number {
@@ -165,61 +167,57 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   const elapsed = total - seconds
   const segments = 20
   const filled   = Math.floor((elapsed / total) * segments)
-  const color    = phase === 'work' ? 'var(--accent)' : 'var(--green)'
+  const isWork   = phase === 'work'
   const mult     = coinMultiplier(durationMin)
   const isOptimal = durationMin === 25
+  // 今日のトマト: 目安の4個（1セット）までは空き枠も見せ、超えたら増やす。画面が崩れないよう12個まで
+  const slots = Math.min(12, Math.max(DAILY_GOAL, todayCount))
 
   return (
-    <div className="pixel-box" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, padding: 28 }}>
-      {/* フェーズ */}
-      <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 14, color, letterSpacing: 2 }}>
-        {phase === 'work' ? '🍅 作業タイム' : '☕ 休憩タイム'}
-      </div>
+    <div className={`pixel-box timer-card ${isWork ? 'is-work' : 'is-break'} ${running ? 'is-running' : ''}`}>
+      <div className="timer-phase">{isWork ? '🍅 作業タイム' : '☕ 休憩タイム'}</div>
 
-      {/* 時間設定（停止中のみ） */}
-      {!running && phase === 'work' && (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--text-muted)' }}>作業時間を設定</div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <button onClick={() => changeDuration(-5)} className="pixel-btn" style={{ padding: '8px 14px', fontSize: 14, background: '#1a0f06', color: 'var(--text-dim)', borderColor: 'var(--border)' }}>－</button>
-            <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 22, color: 'var(--text)', minWidth: 60, textAlign: 'center' }}>
-              {durationMin}<span style={{ fontSize: 13 }}>分</span>
-            </div>
-            <button onClick={() => changeDuration(5)} className="pixel-btn" style={{ padding: '8px 14px', fontSize: 14, background: '#1a0f06', color: 'var(--text-dim)', borderColor: 'var(--border)' }}>＋</button>
-          </div>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: isOptimal ? 'var(--green)' : 'var(--accent)' }}>
-            {isOptimal ? '✦ 最高効率（25分）' : `コイン効率: ${Math.round(mult * 100)}%`}
-          </div>
-        </div>
-      )}
-
-      {/* カウントダウン */}
-      <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 52, color: '#fff', letterSpacing: 4, textShadow: `0 0 24px ${color}`, lineHeight: 1 }}>
+      <div className="timer-digits" aria-live="off">
         {String(minutes).padStart(2, '0')}:{String(secs).padStart(2, '0')}
       </div>
 
-      {/* プログレスバー */}
-      <div style={{ display: 'flex' }}>
+      <div className="timer-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={elapsed}>
         {Array.from({ length: segments }).map((_, i) => (
-          <div key={i} className="pixel-seg" style={{ background: i < filled ? color : '#2a1208' }} />
+          <div key={i} className={`pixel-seg ${i < filled ? 'is-on' : ''}`} />
         ))}
       </div>
 
-      {/* ボタン */}
-      <div style={{ display: 'flex', gap: 12 }}>
-        <button onClick={toggle} className="pixel-btn" style={{ padding: '13px 30px', fontSize: 14, background: running ? '#1a0f06' : color, color: running ? 'var(--text-dim)' : '#000', borderColor: color }}>
+      <div className="timer-actions">
+        <button onClick={toggle} className={`pixel-btn timer-main ${running ? 'is-pause' : ''}`}>
           {running ? '⏸ 一時停止' : '▶ スタート'}
         </button>
-        <button onClick={reset} className="pixel-btn" style={{ padding: '13px 18px', fontSize: 13, background: '#1a0f06', color: 'var(--text-dim)', borderColor: 'var(--border)' }}>
-          ↺ リセット
-        </button>
+        <button onClick={reset} className="pixel-btn btn-ghost">↺ リセット</button>
       </div>
 
-      <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 2 }}>
-        本日: <span style={{ color: 'var(--accent)' }}>{todayCount}</span> 回完了
+      {/* 時間設定（停止中の作業フェーズのみ）。スタート後は消して、時間だけに集中できるようにする */}
+      {!running && isWork && (
+        <div className="timer-duration">
+          <span className="timer-label">作業時間</span>
+          <button onClick={() => changeDuration(-5)} className="pixel-btn btn-ghost btn-step" aria-label="5分へらす">－</button>
+          <span className="timer-duration-value">{durationMin}<small>分</small></span>
+          <button onClick={() => changeDuration(5)} className="pixel-btn btn-ghost btn-step" aria-label="5分ふやす">＋</button>
+          <span className={isOptimal ? 'timer-eff is-best' : 'timer-eff'}>
+            {isOptimal ? '✦ 最高効率' : `コイン ${Math.round(mult * 100)}%`}
+          </span>
+        </div>
+      )}
+
+      <div className="timer-today">
+        <span className="timer-label">今日</span>
+        <span className="tomatoes" aria-label={`今日 ${todayCount} 回完了`}>
+          {Array.from({ length: slots }).map((_, i) => (
+            <span key={i} className={i < todayCount ? 'tomato is-done' : 'tomato'}>{i < todayCount ? '🍅' : '・'}</span>
+          ))}
+          {todayCount > slots && <span className="tomato-more">+{todayCount - slots}</span>}
+        </span>
         {streak >= 1 && (
-          <span style={{ color: 'var(--green)' }}>
-            &nbsp;🔥連続{streak}回{streak >= 2 && `（+${Math.min(10, (streak - 1) * 2)}コイン）`}
+          <span className="timer-streak">
+            🔥連続{streak}回{streak >= 2 && `（+${Math.min(10, (streak - 1) * 2)}コイン）`}
           </span>
         )}
       </div>

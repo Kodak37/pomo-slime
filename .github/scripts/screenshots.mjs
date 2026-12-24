@@ -17,6 +17,8 @@ const SCREENS = [
   { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
   { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
   { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
+  // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
+  { id: 'running',  label: '作業中',       tab: '作業', click: 'スタート' },
 ]
 const VIEWPORTS = [
   { id: 'desktop', width: 1280, height: 800 },
