@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { FORM_BOOK, formArt, originalArt } from '../art/slimeArt'
-import { seenForms } from '../lib/formBook'
+import { mergeSeen, seenForms } from '../lib/formBook'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { SlimeFigure } from './SlimeFigure'
 
 // イラスト帳（#87）: これまでに見たスライムの姿を集める。まだ見ていない姿は影だけ見せ、どうするとなるかのヒントを出す。
 // 「次はこの姿を見てみたい」が、世話（＝集中）を選ぶ理由になる
 
-export function SlimeBook({ bodyColor, onClose }: { bodyColor?: string; onClose: () => void }) {
-  const [seen] = useState(seenForms)
+export function SlimeBook({ bodyColor, serverSeen, onClose }: { bodyColor?: string; serverSeen?: readonly string[]; onClose: () => void }) {
+  const [seen] = useState(() => mergeSeen(serverSeen, seenForms()))
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)

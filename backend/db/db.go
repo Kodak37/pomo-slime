@@ -60,6 +60,8 @@ func migrate() error {
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pets_since_done INTEGER NOT NULL DEFAULT 0;
 		-- 記録にも、その回にした世話を残す
 		ALTER TABLE pomodoro_logs ADD COLUMN IF NOT EXISTS care TEXT;
+		-- ずかん（#118）: これまでに見た姿。端末ごとではなくアカウントに残す
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS seen_forms TEXT[] NOT NULL DEFAULT '{}';
 
 		-- コインは非負（防御の最終ライン）
 		DO $$ BEGIN
