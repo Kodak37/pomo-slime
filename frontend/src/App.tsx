@@ -298,7 +298,7 @@ export default function App() {
             <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color:'var(--text-muted)', lineHeight:2.4 }}>
               <div>▸ 25分タイマーを回してコインをゲット</div>
               <div>▸ 25分が最高効率（前後するとコイン減）</div>
-              <div>▸ 休憩後30分以内に次を始めると連続ボーナス（最大+10）</div>
+              <div>▸ 休憩のあとすぐ次を始めると連続ボーナス</div>
               <div>▸ 休憩中にスライムにごはんをあげよう</div>
               <div>▸ 家具を置くとコインボーナスUP！</div>
             </div>
