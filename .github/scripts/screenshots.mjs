@@ -20,6 +20,7 @@ const SCREENS = [
   { id: 'theme-pick', label: '部屋のテーマを選ぶ', tab: 'ホーム', click: 'へや' },
   // 世話を選ぶ・休憩中の触れ合い
   { id: 'care-play',  label: '世話: あそぶを選んだところ', tab: 'ホーム', clickSelector: '[role=radio]:has-text("あそぶ")', fullPage: true },
+  { id: 'welcome-back', label: '3日ぶりに開いたとき（おかえり）', query: '?away=3&form=hungry', tab: 'ホーム' },
   { id: 'break-pet',  label: '休憩中（なでられる）',       query: '?pet=1', tab: 'ホーム', click: 'ぷるるをなでる' },
   // スライムの姿（#87）と、ずかん
   { id: 'form-melted', label: '姿: とけちゃった', query: '?form=melted', tab: 'ホーム' },

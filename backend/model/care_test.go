@@ -2,6 +2,7 @@ package model
 
 import (
 	"testing"
+	"time"
 
 	"pomodoro-slime/db"
 )
@@ -102,5 +103,28 @@ func TestPetOnlyDuringBreak(t *testing.T) {
 	}
 	if _, err := Pet(uid); err != ErrPetNotNow {
 		t.Fatalf("4回目は断るはず: %v", err)
+	}
+}
+
+// 最後に集中を終えた時刻（久しぶりに開いたときの「おかえり」用、#106）
+func TestLastDoneAt(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+	s, err := GetSlime(uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.LastDoneAt != nil {
+		t.Fatalf("まだ一度も終えていなければ空のはず: %v", s.LastDoneAt)
+	}
+	startedLongAgo(t, uid, 25)
+	if _, err := AddPomodoroCoins(uid); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = GetSlime(uid); err != nil {
+		t.Fatal(err)
+	}
+	if s.LastDoneAt == nil || time.Since(*s.LastDoneAt) > time.Minute {
+		t.Fatalf("今終えた時刻が入るはず: %v", s.LastDoneAt)
 	}
 }

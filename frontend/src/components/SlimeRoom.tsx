@@ -37,7 +37,7 @@ interface Props {
   /** 部屋の高さ（CSSの値）。ホームではタイマーの上に収まる高さにする */
   height?: string
   /** スライムの反応（世話・触れ合いのあと）。key が変わるたびに、ひとことを出して少し跳ねる */
-  reaction?: { key: number; text: string }
+  reaction?: { key: number; text: string; ms?: number }
   /** きせかえ・へやの画面を開く */
   onOpenWardrobe?: (tab: 'outfit' | 'room') => void
   /** スライムずかん（#87）を開く */
@@ -219,7 +219,7 @@ export function SlimeRoom({
   useEffect(() => {
     if (!reaction) return
     setReacting(reaction.text)
-    const id = setTimeout(() => setReacting(null), 2200)
+    const id = setTimeout(() => setReacting(null), reaction.ms ?? 2200)
     return () => clearTimeout(id)
   }, [reaction])
 
