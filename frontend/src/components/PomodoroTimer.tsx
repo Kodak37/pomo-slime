@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { isSoundOn, playBeep } from '../lib/sound'
 
 type Phase = 'work' | 'break'
 
@@ -56,21 +57,7 @@ function announce(message: string) {
   if ('Notification' in window && Notification.permission === 'granted') {
     new Notification('ポモスライム', { body: message, icon: '/slime/idle.gif' })
   }
-  try {
-    const ctx = new AudioContext()
-    ;[0, 0.18, 0.36].forEach((t, i) => {
-      const osc = ctx.createOscillator()
-      const gain = ctx.createGain()
-      osc.type = 'square'
-      osc.frequency.value = [660, 880, 1320][i]
-      gain.gain.value = 0.06
-      osc.connect(gain).connect(ctx.destination)
-      osc.start(ctx.currentTime + t)
-      osc.stop(ctx.currentTime + t + 0.14)
-    })
-  } catch {
-    // 音が出せない環境では何もしない
-  }
+  if (isSoundOn()) playBeep()
 }
 
 export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange }: Props) {

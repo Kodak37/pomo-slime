@@ -4,9 +4,8 @@ import { PomodoroTimer } from './components/PomodoroTimer'
 import { SlimeRoom } from './components/SlimeRoom'
 import { PomodoroLog } from './components/PomodoroLog'
 import { MiniGame } from './components/MiniGame'
-import { Customization } from './components/Customization'
-import { Shop } from './components/Shop'
-import { RoomSettings, THEMES } from './components/RoomSettings'
+import { THEMES } from './components/RoomSettings'
+import { Settings } from './components/Settings'
 import { AuthPage } from './components/AuthPage'
 import { initSupabase, getSupabase } from './lib/supabase'
 import { apiJson, setAuthToken, notifyError, onNotify, ApiError } from './lib/api'
@@ -295,13 +294,7 @@ export default function App() {
 
         {tab === 'log' && <PomodoroLog />}
 
-        {tab === 'settings' && (
-          <div style={{ display:'flex', flexDirection:'column', gap:18 }}>
-            <RoomSettings currentTheme={theme} onThemeChange={setTheme} />
-            <Customization coins={slime.coins} onUpdate={() => { fetchSlime(); fetchOutfit() }} />
-            <Shop coins={slime.coins} onUpdate={fetchSlime} />
-          </div>
-        )}
+        {tab === 'settings' && <Settings onGoSlime={() => handleTabChange('slime')} onLogout={handleLogout} />}
       </div>
     </div>
   )
