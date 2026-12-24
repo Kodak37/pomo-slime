@@ -22,6 +22,9 @@
   --sp-5: 24px;
   --sp-6: 32px;
 
+  /* スライムの部屋の下の操作ボタンの高さ（パネルをこの上に出す） */
+  --dock-h: calc(62px + env(safe-area-inset-bottom));
+
   /* ── 配色ルール（docs/VISION.md「配色」）──────────────
      UIで使う色はこの10色だけ。役割の名前で使い、色の値を直接書かない。
      ・地と線と文字: こげ茶の濃淡（部屋の木の色に合わせる）
@@ -501,7 +504,10 @@ body {
   display: flex;
   justify-content: center;
   gap: var(--sp-2);
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  height: var(--dock-h);
+  box-sizing: border-box;
+  align-items: center;
+  padding: 0 12px env(safe-area-inset-bottom);
   background: rgba(0, 0, 0, 0.6);
   border-top: 2px solid rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(4px);

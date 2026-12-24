@@ -327,8 +327,9 @@ function PanelModal({ title, onClose, children }: { title: string; onClose: () =
   return (
     <>
       {/* パネル本体 */}
+      {/* 下の操作ボタン（room-dock）の上に出す。以前は bottom: 0 で、パネルの下の方がボタンに隠れていた */}
       <div style={{
-        position: 'absolute', bottom: 0, left: 0, right: 0,
+        position: 'absolute', bottom: 'var(--dock-h)', left: 0, right: 0,
         height, zIndex: 21,
         background: 'rgba(10,5,1,0.96)',
         borderTop: '2px solid rgba(255,255,255,0.12)',
