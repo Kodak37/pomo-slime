@@ -54,7 +54,7 @@ const VIEWPORTS = [
   { id: 'mobile',  width: 390,  height: 844 },
 ]
 
-// 動きの撮影: 絵（と帽子）のまわりを30回続けて撮り、コマごとの PNG を motion-<id>/ に置く。
+// 動きの撮影: 絵（と帽子）のまわりを30回続けて撮り、コマごとの PNG を <id>/ に置く（id は motion- で始める）。
 // GIF にまとめるのは pr-screenshots.yml の次の手順（motion_gif.py）。
 // 画面側が今のコマ番号を data-frame に出していればコマ順に並べ、同じコマは1枚にする（#97）。
 // 出していない（GIF のままの）版は撮った順に並べ、続けて同じ絵になった分だけ省く
@@ -64,7 +64,7 @@ async function shootMotion(page, s, vp) {
   if (!box) throw new Error('動きを撮る場所が見つからない')
   // 帽子は絵の枠より上にはみ出すので、上を広めに撮る
   const clip = { x: Math.max(0, box.x - 16), y: Math.max(0, box.y - 48), width: box.width + 32, height: box.height + 64 }
-  const dir = path.join(outDir, `motion-${s.id}`)
+  const dir = path.join(outDir, s.id)
   fs.mkdirSync(dir, { recursive: true })
   const counter = el.locator('[data-frame]').first()
   const numbered = (await counter.count()) > 0
@@ -87,7 +87,7 @@ async function shootMotion(page, s, vp) {
     frames = taken.map(t => t.buf).filter((b, i, a) => i === 0 || !b.equals(a[i - 1]))
   }
   frames.forEach((b, i) => fs.writeFileSync(path.join(dir, `${String(i).padStart(2, '0')}.png`), b))
-  shots.push({ id: s.id, label: s.label, viewport: vp.id, file: `motion-${s.id}.gif`, width: 240 })
+  shots.push({ id: s.id, label: s.label, viewport: vp.id, file: `${s.id}.gif`, width: 240 })
 }
 
 const browser = await chromium.launch()
