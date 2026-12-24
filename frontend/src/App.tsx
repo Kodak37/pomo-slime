@@ -188,7 +188,10 @@ export default function App() {
     <div className="room-bg" style={{
       backgroundImage: [
         `radial-gradient(circle, ${currentTheme.dot} 1px, transparent 1px)`,
-        `linear-gradient(to bottom, transparent 0%, transparent 71%, #5c3010 71%, #5c3010 73%, ${currentTheme.floor} 73%, ${currentTheme.floor} 100%)`,
+        // スライムタブでは部屋が自分で壁と床を描くので、背景の床の帯は出さない（境目が2本に見えるため）
+        tab === 'slime'
+          ? 'none'
+          : `linear-gradient(to bottom, transparent 0%, transparent 71%, #5c3010 71%, #5c3010 73%, ${currentTheme.floor} 73%, ${currentTheme.floor} 100%)`,
       ].join(', '),
       backgroundSize: '14px 14px, 100% 100%',
       backgroundColor: currentTheme.wall,

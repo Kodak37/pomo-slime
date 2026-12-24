@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Customization } from './Customization'
 import { Shop } from './Shop'
-import { RoomSettings } from './RoomSettings'
+import { RoomSettings, THEMES } from './RoomSettings'
 import { apiFetch, apiJson, notifyError } from '../lib/api'
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
@@ -110,40 +110,44 @@ function Hat({ type }: { type: string }) {
   return null
 }
 
-// ────────────── 部屋デコレーション ──────────────
-function RoomDecorations() {
+// ────────────── 部屋（壁・巾木・床） ──────────────
+// 以前は画面全体の背景に床の帯を描いていたが、部屋の高さと位置がずれ、境目が2本あるように見えていた。
+// 部屋の中で壁と床を描き分け、境目には巾木（壁の下の板）を置く
+function RoomDecorations({ themeId }: { themeId: string }) {
+  const t = THEMES.find(x => x.id === themeId) ?? THEMES[0]
+  const wallPct = WALL_RATIO * 100
   return (
     <>
-      {/* 壁と床の境界（巾木）*/}
+      {/* 壁: テーマ色に、細い縦じまの壁紙 */}
       <div style={{
-        position: 'absolute', left: 0, right: 0,
-        top: `calc(${WALL_RATIO * 100}% - 4px)`,
-        height: 8,
-        background: 'rgba(255,255,255,0.06)',
-        borderTop: '2px solid rgba(255,255,255,0.1)',
-        borderBottom: '2px solid rgba(0,0,0,0.3)',
+        position: 'absolute', left: 0, right: 0, top: 0, height: `${wallPct}%`,
+        backgroundColor: t.wall,
+        backgroundImage: [
+          `radial-gradient(circle, ${t.dot} 1px, transparent 1px)`,
+          'repeating-linear-gradient(to right, rgba(255,255,255,0.035) 0 3px, transparent 3px 28px)',
+        ].join(', '),
+        backgroundSize: '14px 14px, auto',
       }} />
 
-      {/* 床の木目ライン */}
-      {[15, 30, 45, 60, 75].map(pct => (
-        <div key={pct} style={{
-          position: 'absolute',
-          left: `${pct}%`,
-          top: `${WALL_RATIO * 100}%`,
-          bottom: 0,
-          width: 1,
-          background: 'rgba(255,255,255,0.04)',
-        }} />
-      ))}
-
-      {/* 床のラグ（ドット模様） */}
+      {/* 床: 壁より明るい板張り。横の継ぎ目と、ずらした縦の継ぎ目 */}
       <div style={{
-        position: 'absolute',
-        bottom: '10%', left: '22%', right: '22%',
-        height: '9%',
-        backgroundImage: 'repeating-linear-gradient(45deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 2px, transparent 2px, transparent 10px)',
-        border: '1px solid rgba(255,255,255,0.05)',
-        borderRadius: 2,
+        position: 'absolute', left: 0, right: 0, top: `${wallPct}%`, bottom: 0,
+        backgroundColor: t.board,
+        backgroundImage: [
+          'linear-gradient(to bottom, rgba(0,0,0,0.35), transparent 18px)', // 巾木の影
+          `repeating-linear-gradient(to bottom, transparent 0 16px, ${t.boardLine} 16px 18px)`,
+          `repeating-linear-gradient(to right, transparent 0 94px, ${t.boardLine} 94px 96px)`,
+        ].join(', '),
+        backgroundSize: 'auto, auto, 192px 36px',
+      }} />
+
+      {/* 巾木: 境目に太い板。上に明るい線を入れて、壁から浮いて見えるようにする */}
+      <div style={{
+        position: 'absolute', left: 0, right: 0,
+        top: `calc(${wallPct}% - 10px)`, height: 10,
+        background: t.baseboard,
+        borderTop: `2px solid ${t.baseTop}`,
+        boxShadow: '0 2px 0 rgba(0,0,0,0.4)',
       }} />
     </>
   )
@@ -518,7 +522,7 @@ export function SlimeRoom({
         userSelect: 'none',
       }}
     >
-      <RoomDecorations />
+      <RoomDecorations themeId={themeId} />
 
       {/* ────── 配置済み家具 ────── */}
       {placedItems.map(item => (
