@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { apiJson, notifyError } from '../lib/api'
-import { PixelArt } from '../art/PixelArt'
-import { ITEM_ART, type ItemName } from '../art/items'
+import { SlimeFigure } from './SlimeFigure'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { unlockAt } from '../lib/unlocks'
 
@@ -22,8 +21,6 @@ interface Props {
   onUpdate: () => void
 }
 
-// 帽子の種類と絵の対応（部屋のスライムの帽子と同じ絵）
-const HAT_ITEM: Record<string, ItemName | undefined> = { crown: 'crown', santa: 'santa', helmet: 'helmet' }
 // 色を持たない着せ替え（帽子だけ等）は、部屋の既定の色で描く
 const DEFAULT_COLOR = '#4ade80'
 
@@ -64,9 +61,7 @@ export function Customization({ count, onUpdate }: Props) {
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 {/* その色のスライム（部屋と同じ GIF に同じ色の filter をかける）と、帽子があれば頭に */}
                 <div className="outfit-preview">
-                  {HAT_ITEM[o.hatType] && <PixelArt art={ITEM_ART[HAT_ITEM[o.hatType]!]} className="outfit-hat" />}
-                  <img src="/slime/idle.gif" alt="" className="outfit-slime"
-                    style={{ filter: slimeColorFilter(o.bodyColor || DEFAULT_COLOR) }} />
+                  <SlimeFigure src="/slime/idle.gif" size={44} filter={slimeColorFilter(o.bodyColor || DEFAULT_COLOR)} hatType={o.hatType} />
                 </div>
                 <div>
                   <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: o.equipped ? 'var(--c-accent)' : 'var(--c-text)' }}>

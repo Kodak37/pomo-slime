@@ -18,6 +18,10 @@ const SCREENS = [
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
   { id: 'outfit',   label: '着せ替え',     tab: 'ホーム', click: 'きせかえ' },
   { id: 'theme-pick', label: '部屋のテーマを選ぶ', tab: 'ホーム', click: 'へや' },
+  // 帽子のある着せ替え（頭にのる位置を確かめる）
+  { id: 'hat-crown',  label: '着せ替え: おうじさま',   query: '?outfit=5', tab: 'ホーム' },
+  { id: 'hat-santa',  label: '着せ替え: サンタ',       query: '?outfit=6', tab: 'ホーム' },
+  { id: 'hat-helmet', label: '着せ替え: うちゅうじん', query: '?outfit=7', tab: 'ホーム' },
   // 集中した回数で部屋が育つ（1回目・20回・60回）
   { id: 'room-1',   label: '部屋: 1回集中',  query: '?count=1',  tab: 'ホーム' },
   { id: 'room-20',  label: '部屋: 20回集中', query: '?count=20', tab: 'ホーム' },
