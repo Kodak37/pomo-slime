@@ -30,7 +30,8 @@ const SCREENS = [
   { id: 'form-fit',    label: '姿: ひきしまった', query: '?form=fit', tab: 'ホーム' },
   { id: 'form-sulky',  label: '姿: しょんぼり',   query: '?form=sulky', tab: 'ホーム' },
   { id: 'book',        label: 'スライムずかん（全部見た）', query: '?seen=all', tab: 'ホーム', click: 'ずかん' },
-  { id: 'book-first',  label: 'スライムずかん（はじめ）',   tab: 'ホーム', click: 'ずかん' },
+  // 同じブラウザで先に ?seen=all を撮るので、この端末の記録を消してから撮る（アカウントの記録だけが出る、#118）
+  { id: 'book-first',  label: 'スライムずかん（この端末では初めて）', tab: 'ホーム', click: 'ずかん', clearSeen: true },
   // 帽子のある着せ替え（頭にのる位置を確かめる）
   { id: 'hat-crown',  label: '着せ替え: おうじさま',   query: '?outfit=5', tab: 'ホーム' },
   { id: 'hat-santa',  label: '着せ替え: サンタ',       query: '?outfit=6', tab: 'ホーム' },
@@ -103,6 +104,9 @@ for (const vp of VIEWPORTS) {
   for (const s of SCREENS) {
     if (s.motion && vp.id !== 'desktop') continue
     const page = await ctx.newPage()
+    if (s.clearSeen) {
+      await page.addInitScript(() => localStorage.removeItem('pomo-slime:seen-forms'))
+    }
     if (s.fresh) {
       await page.addInitScript(() => {
         sessionStorage.setItem('shot-fresh', '1')
