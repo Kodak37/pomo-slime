@@ -44,7 +44,7 @@ export function Customization({ count, onUpdate }: Props) {
 
   return (
     <div className="pixel-box" style={{ padding: '18px 20px' }}>
-      <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', marginBottom: 16 }}>
+      <div style={{ fontFamily: 'var(--ui-font)', fontSize: 13, color: 'var(--c-text-sub)', marginBottom: 16 }}>
         着せ替え
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -69,10 +69,10 @@ export function Customization({ count, onUpdate }: Props) {
                     style={{ filter: slimeColorFilter(o.bodyColor || DEFAULT_COLOR) }} />
                 </div>
                 <div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: o.equipped ? 'var(--c-accent)' : 'var(--c-text)' }}>
+                  <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: o.equipped ? 'var(--c-accent)' : 'var(--c-text)' }}>
                     {o.name} {o.equipped && '✓'}
                   </div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)', marginTop: 4 }}>
+                  <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-faint)', marginTop: 4 }}>
                     {o.description}
                   </div>
                 </div>
@@ -80,14 +80,14 @@ export function Customization({ count, onUpdate }: Props) {
               <div style={{ flexShrink: 0 }}>
                 {usable ? (
                   o.equipped ? (
-                    <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-accent)' }}>装備中</div>
+                    <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-accent)' }}>装備中</div>
                   ) : (
                     <button onClick={() => equip(o.id)} className="pixel-btn" style={{ padding: '7px 14px', fontSize: 11, background: 'var(--c-surface-2)', color: 'var(--c-text-sub)', borderColor: 'var(--c-line-strong)' }}>
                       装備
                     </button>
                   )
                 ) : (
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>あと{need - count}回</div>
+                  <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>あと{need - count}回</div>
                 )}
               </div>
             </div>

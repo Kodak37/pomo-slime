@@ -31,7 +31,7 @@ export function RoomSettings({ currentTheme, count, onThemeChange }: Props) {
 
   return (
     <div className="pixel-box" style={{ padding: '18px 20px' }}>
-      <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', marginBottom: 16 }}>
+      <div style={{ fontFamily: 'var(--ui-font)', fontSize: 13, color: 'var(--c-text-sub)', marginBottom: 16 }}>
         部屋のテーマ
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -71,10 +71,10 @@ export function RoomSettings({ currentTheme, count, onThemeChange }: Props) {
                 backgroundSize: '6px 6px',
               }} />
             </div>
-            <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: currentTheme === t.id ? 'var(--c-accent)' : 'var(--c-text)' }}>
+            <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: currentTheme === t.id ? 'var(--c-accent)' : 'var(--c-text)' }}>
               {t.label} {currentTheme === t.id && '✓'}
             </div>
-            {locked && <div style={{ marginLeft: 'auto', fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>あと{need - count}回</div>}
+            {locked && <div style={{ marginLeft: 'auto', fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>あと{need - count}回</div>}
           </button>
           )
         })}

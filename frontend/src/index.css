@@ -1,16 +1,19 @@
-@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+JP:wght@400;700&family=Press+Start+2P&display=swap');
 @import "tailwindcss";
 
 :root {
-  /* 英数字は Press Start 2P、日本語は DotGothic16（ドットの日本語フォント）で表示する。
-     Press Start 2P には日本語の字形がないため、以前は日本語だけ端末の標準フォントになっていた */
-  --pixel-font: 'Press Start 2P', 'DotGothic16', monospace;
-  --text-font:  'DotGothic16', 'Press Start 2P', monospace; /* 長めの日本語の文章用 */
+  /* 文字（docs/VISION.md「見た目」2026-12-24）
+     本文・ボタン・説明は読みやすさを優先して Noto Sans JP。
+     ドット調の字は、タイマーの数字・回数・タイトルなど「ひと目で見る数字と名前」だけに使う。
+     以前は全部ドット調（Press Start 2P / DotGothic16）で、日本語の説明やボタンが読みにくかった */
+  --ui-font:   'Noto Sans JP', system-ui, sans-serif;
+  --text-font: 'Noto Sans JP', system-ui, sans-serif;
+  --num-font:  'Press Start 2P', 'DotGothic16', monospace;
 
   /* 文字サイズ（これより小さい文字は使わない: --fs-xs） */
-  --fs-xs: 10px;
-  --fs-s:  12px;
-  --fs-m:  14px;
+  --fs-xs: 11px;
+  --fs-s:  13px;
+  --fs-m:  15px;
   --fs-l:  18px;
   --fs-xl: 24px;
 
@@ -55,7 +58,7 @@
 
 body {
   margin: 0;
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   -webkit-font-smoothing: none;
   font-smooth: never;
   color: var(--c-text);
@@ -143,7 +146,7 @@ body {
 
 /* ─── ピクセルボタン ─── */
 .pixel-btn {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   border: 3px solid;
   box-shadow: 3px 3px 0 #000;
   cursor: pointer;
@@ -166,7 +169,7 @@ body {
 .kbd-hint {
   margin-left: var(--sp-2);
   padding: 0 4px;
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-xs);
   border: 1px solid currentColor;
   opacity: 0.6;
@@ -223,7 +226,7 @@ body {
 }
 .timer-card.is-break { --phase: var(--c-good); }
 .timer-phase {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-s);
   color: var(--c-on-accent);
   background: var(--phase);
@@ -231,7 +234,7 @@ body {
   letter-spacing: 2px;
 }
 .timer-digits {
-  font-family: var(--pixel-font);
+  font-family: var(--num-font);
   font-size: 64px;
   line-height: 1;
   letter-spacing: 4px;
@@ -259,7 +262,7 @@ body {
 }
 .btn-step { padding: 6px 12px; font-size: var(--fs-m); }
 .timer-label {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-s);
   color: var(--c-text-sub);
 }
@@ -274,7 +277,7 @@ body {
   border-top: 2px dashed rgba(139, 69, 19, 0.5);
 }
 .timer-duration-value {
-  font-family: var(--pixel-font);
+  font-family: var(--num-font);
   font-size: var(--fs-l);
   min-width: 56px;
   text-align: center;
@@ -282,7 +285,7 @@ body {
 .timer-duration-value small { font-size: var(--fs-s); }
 .tomatoes { display: inline-flex; gap: 2px; align-items: center; }
 .tomato { width: 20px; text-align: center; font-size: var(--fs-m); color: var(--c-text-faint); }
-.tomato-more, .timer-streak { font-family: var(--pixel-font); font-size: var(--fs-s); }
+.tomato-more, .timer-streak { font-family: var(--ui-font); font-size: var(--fs-s); }
 .tomato-more { color: var(--c-accent); }
 .timer-streak { color: var(--c-good); }
 @media (max-width: 420px) {
@@ -309,7 +312,7 @@ body {
   /* GIFの元の色（Hue 200°の水色）のまま。着せ替えの色はログイン後に反映される */
 }
 .auth-title {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-xl);
   color: var(--c-accent);
   letter-spacing: 3px;
@@ -337,7 +340,7 @@ body {
 .auth-steps span { width: 20px; text-align: center; }
 .auth-card { padding: 28px; width: 100%; max-width: 320px; }
 .auth-card-title {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-s);
   color: var(--c-text-sub);
   text-align: center;
@@ -357,7 +360,7 @@ body {
 .auth-btn.is-github { background: var(--c-surface-2); color: var(--c-text); border-color: var(--c-line-strong); }
 .auth-btn-icon { font-size: var(--fs-l); }
 .auth-msg {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-xs);
   color: var(--c-text-faint);
   text-align: center;
@@ -375,7 +378,7 @@ body {
 /* ── ログタブ ─────────────────────────────── */
 .log-card { padding: var(--sp-4) 20px; }
 .log-title {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-s);
   color: var(--c-text-sub);
   margin-bottom: var(--sp-3);
@@ -389,7 +392,7 @@ body {
 .heatmap-dows span {
   height: 16px;
   line-height: 16px;
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-xs);
   color: var(--c-text-faint);
   padding-right: 4px;
@@ -407,7 +410,7 @@ body {
   align-items: center;
   gap: 3px;
   margin-top: var(--sp-2);
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-xs);
   color: var(--c-text-faint);
 }
@@ -427,7 +430,7 @@ body {
   z-index: 2;
 }
 .app-title {
-  font-family: var(--pixel-font);
+  font-family: var(--num-font);
   font-size: var(--fs-l);
   color: var(--c-text);
   letter-spacing: 3px;
@@ -534,7 +537,7 @@ body {
   .room-dock-icon { font-size: var(--fs-m); }
 }
 .slime-bubble {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-s);
   text-align: center;
   margin-bottom: 4px;
@@ -548,7 +551,7 @@ body {
 .settings { display: flex; flex-direction: column; gap: 18px; }
 .settings-card { padding: var(--sp-4) 20px; }
 .settings-title {
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-s);
   font-weight: normal;
   color: var(--c-text-sub);
@@ -562,7 +565,7 @@ body {
   padding: var(--sp-3) 0;
   border-top: 2px dashed rgba(139, 69, 19, 0.4);
 }
-.settings-label { font-family: var(--pixel-font); font-size: var(--fs-m); color: var(--c-text); }
+.settings-label { font-family: var(--ui-font); font-size: var(--fs-m); color: var(--c-text); }
 .settings-help {
   font-family: var(--text-font);
   font-size: var(--fs-s);
@@ -580,14 +583,14 @@ body {
   border-color: var(--c-line-strong);
 }
 .settings-switch.is-on { background: var(--c-good); border-color: var(--c-good); color: var(--c-on-accent); }
-.settings-state { flex-shrink: 0; font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--c-text-faint); }
+.settings-state { flex-shrink: 0; font-family: var(--ui-font); font-size: var(--fs-s); color: var(--c-text-faint); }
 .settings-state.is-on { color: var(--c-good); }
 
 /* 画面の読み込み待ち（分割読み込み中に一瞬だけ出る） */
 .lazy-loading {
   padding: var(--sp-6) 0;
   text-align: center;
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-s);
   color: var(--c-text-faint);
 }
@@ -625,9 +628,9 @@ body {
 /* ホーム: 次に増えるもの */
 .home-next {
   padding: 12px 16px;
-  font-family: var(--pixel-font);
+  font-family: var(--ui-font);
   font-size: var(--fs-s);
   color: var(--c-text-sub);
   line-height: 1.8;
 }
-.home-next strong { color: var(--c-accent); font-weight: normal; }
+.home-next strong { color: var(--c-accent); font-weight: 700; }
