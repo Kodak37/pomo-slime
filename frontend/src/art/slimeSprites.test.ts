@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest'
+import { existsSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { SPRITES } from './slimeSprites'
+import { FORM_BOOK, slimeArtFor } from './slimeArt'
+
+describe('スライムの1枚絵（#97）', () => {
+  it('画面で使う絵はすべて1枚絵とコマのデータがある', () => {
+    const used = new Set<string>()
+    for (const { form } of FORM_BOOK) {
+      for (const moving of [false, true]) for (const reacting of [false, true]) used.add(slimeArtFor(form, moving, reacting).sprite)
+    }
+    used.add('idle')
+    for (const name of used) {
+      const meta = SPRITES[name]
+      expect(meta, name).toBeDefined()
+      expect(meta.dy).toHaveLength(meta.frames)
+      expect(existsSync(resolve(__dirname, '../../public/slime/sprites', `${name}.png`)), name).toBe(true)
+    }
+  })
+
+  it('ジャンプでは頭が上下に動く（帽子もその分動かす）', () => {
+    const dy = SPRITES.jump.dy
+    expect(Math.min(...dy)).toBeLessThanOrEqual(-3)
+    expect(dy[0]).toBe(0)
+    expect(dy[dy.length - 1]).toBe(0)
+  })
+})
