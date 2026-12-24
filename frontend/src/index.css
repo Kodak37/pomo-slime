@@ -144,6 +144,21 @@ body {
   opacity: 0.38;
   cursor: not-allowed;
 }
+/* キーボードで操作しているときだけ、ドット風の枠でフォーカス位置を示す（マウスのクリックでは出ない） */
+.pixel-btn:focus-visible {
+  outline: 3px dashed var(--text);
+  outline-offset: 3px;
+}
+/* ボタンに添える「Space」の目印。キーボードのない端末（スマホ）では出さない */
+.kbd-hint {
+  margin-left: var(--sp-2);
+  padding: 0 4px;
+  font-family: var(--pixel-font);
+  font-size: var(--fs-xs);
+  border: 1px solid currentColor;
+  opacity: 0.6;
+}
+@media (hover: none) { .kbd-hint { display: none; } }
 
 /* ─── スライムアニメーション ─── */
 @keyframes slime-dying {
