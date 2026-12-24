@@ -7,6 +7,10 @@ interface Props {
   /** 作業フェーズを最初から始めるとき（再開ではなく）に呼ぶ。サーバーに開始を記録する */
   onWorkStart?: (durationMin: number) => void
   pomodoroCount: number
+  /** 今日（日本時間）の完了回数 */
+  todayCount: number
+  /** 今続いている連続回数（途切れていれば0） */
+  streak: number
   onBreakStart?: () => void
   /** 作業タイマーが動いているかどうかが変わったとき（作業中はほかのタブに移れないようにするため） */
   onRunningChange?: (running: boolean) => void
@@ -67,7 +71,7 @@ function announce(message: string) {
   }
 }
 
-export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, onBreakStart, onRunningChange }: Props) {
+export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange }: Props) {
   // 前回の状態があれば引き継ぐ。動いていたなら、閉じていた間も時間は進んでいる
   const [saved] = useState(loadTimer)
   const [durationMin, setDurationMin] = useState(saved?.durationMin ?? 25)
@@ -212,8 +216,12 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
       </div>
 
       <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-muted)', textAlign: 'center', lineHeight: 2 }}>
-        本日: <span style={{ color: 'var(--accent)' }}>{pomodoroCount}</span> 回完了
-        {pomodoroCount >= 3 && <span style={{ color: 'var(--green)' }}>&nbsp;✦ボーナス中</span>}
+        本日: <span style={{ color: 'var(--accent)' }}>{todayCount}</span> 回完了
+        {streak >= 1 && (
+          <span style={{ color: 'var(--green)' }}>
+            &nbsp;🔥連続{streak}回{streak >= 2 && `（+${Math.min(10, (streak - 1) * 2)}コイン）`}
+          </span>
+        )}
       </div>
     </div>
   )

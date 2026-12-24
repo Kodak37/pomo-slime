@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"testing"
 	"time"
+
+	"pomodoro-slime/db"
 )
 
 func TestCanComplete(t *testing.T) {
@@ -59,5 +61,38 @@ func TestClampDuration(t *testing.T) {
 		if got := ClampDuration(in); got != want {
 			t.Errorf("ClampDuration(%d) = %d, want %d", in, got, want)
 		}
+	}
+}
+
+func TestStreakAndTodayCount(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+
+	startedLongAgo(t, uid, 25)
+	s, err := AddPomodoroCoins(uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Coins != 10 || s.Streak != 1 || s.TodayCount != 1 {
+		t.Fatalf("1回目: coins=%d streak=%d today=%d, want 10/1/1", s.Coins, s.Streak, s.TodayCount)
+	}
+
+	// 休憩後すぐ次を始めた扱い → 連続2回目で +2
+	startedLongAgo(t, uid, 25)
+	s, err = AddPomodoroCoins(uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Coins != 10+12 || s.Streak != 2 || s.TodayCount != 2 {
+		t.Fatalf("2回目: coins=%d streak=%d today=%d, want 22/2/2", s.Coins, s.Streak, s.TodayCount)
+	}
+
+	// 最後の完了から1時間たつと、連続は途切れて表示上は0
+	if _, err := db.DB.Exec(`UPDATE pomodoro_logs SET completed_at = completed_at - INTERVAL '1 hour' WHERE user_id = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = GetSlime(uid)
+	if s.Streak != 0 {
+		t.Fatalf("1時間後: streak=%d, want 0", s.Streak)
 	}
 }
