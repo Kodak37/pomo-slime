@@ -667,3 +667,7 @@ body {
   background: var(--c-surface); color: var(--c-good); border-color: var(--c-good);
 }
 .pet-left { font-weight: normal; font-size: var(--fs-xs); color: var(--c-text-faint); }
+/* スマホでは「トレーニング」が折り返さないよう、世話の名前を少し小さくする */
+@media (max-width: 480px) {
+  .care-name { font-size: var(--fs-s); white-space: nowrap; }
+}
