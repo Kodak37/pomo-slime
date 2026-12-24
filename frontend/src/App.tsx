@@ -1,15 +1,22 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { PomodoroTimer } from './components/PomodoroTimer'
-import { SlimeRoom } from './components/SlimeRoom'
-import { PomodoroLog } from './components/PomodoroLog'
-import { MiniGame } from './components/MiniGame'
 import { THEMES } from './components/RoomSettings'
-import { Settings } from './components/Settings'
 import { AuthPage } from './components/AuthPage'
 import { initSupabase, getSupabase } from './lib/supabase'
 import { apiJson, setAuthToken, notifyError, onNotify, ApiError } from './lib/api'
 import './index.css'
+
+// 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
+// named export なので default に付け替えて React.lazy に渡す
+const SlimeRoom   = lazy(() => import('./components/SlimeRoom').then(m => ({ default: m.SlimeRoom })))
+const PomodoroLog = lazy(() => import('./components/PomodoroLog').then(m => ({ default: m.PomodoroLog })))
+const MiniGame    = lazy(() => import('./components/MiniGame').then(m => ({ default: m.MiniGame })))
+const Settings    = lazy(() => import('./components/Settings').then(m => ({ default: m.Settings })))
+
+function Loading() {
+  return <div className="lazy-loading">よみこみ中…</div>
+}
 
 type Tab = 'work' | 'slime' | 'log' | 'settings'
 
@@ -227,16 +234,20 @@ export default function App() {
       )}
 
       {/* ミニゲーム */}
+      {/* 読み込み待ちは画面ごとに区切る（ひとまとめにすると、待っている間タイマーまで消えてしまうため） */}
       {showGame && (
-        <MiniGame
-          onClose={() => { setShowGame(false); fetchSlime() }}
-          onReward={coins => { showNotif(`🎮 ${coins}コイン獲得！`); fetchSlime() }}
-        />
+        <Suspense fallback={<Loading />}>
+          <MiniGame
+            onClose={() => { setShowGame(false); fetchSlime() }}
+            onReward={coins => { showNotif(`🎮 ${coins}コイン獲得！`); fetchSlime() }}
+          />
+        </Suspense>
       )}
 
       {/* スライムタブ */}
       {tab === 'slime' && (
         <div style={{ position:'relative', zIndex:2 }}>
+          <Suspense fallback={<Loading />}>
           <SlimeRoom
             slime={slime}
             bodyColor={outfit?.bodyColor}
@@ -248,6 +259,7 @@ export default function App() {
             onThemeChange={setTheme}
             onUpdate={() => { fetchSlime(); fetchOutfit() }}
           />
+          </Suspense>
         </div>
       )}
 
@@ -292,9 +304,13 @@ export default function App() {
           </>}
         </div>
 
-        {tab === 'log' && <PomodoroLog />}
+        {tab === 'log' && <Suspense fallback={<Loading />}><PomodoroLog /></Suspense>}
 
-        {tab === 'settings' && <Settings onGoSlime={() => handleTabChange('slime')} onLogout={handleLogout} />}
+        {tab === 'settings' && (
+          <Suspense fallback={<Loading />}>
+            <Settings onGoSlime={() => handleTabChange('slime')} onLogout={handleLogout} />
+          </Suspense>
+        )}
       </div>
     </div>
   )
