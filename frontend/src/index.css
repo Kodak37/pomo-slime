@@ -611,15 +611,6 @@ body {
 
 /* 家具を選んでいる間に出すマス目（線の間隔は lib/roomGrid.ts の数で SlimeRoom が描く） */
 /* 着せ替えの選択肢: その色のスライム */
-.outfit-preview {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
 
 .settings-stepper { display: flex; gap: var(--sp-2); flex-shrink: 0; }
 
@@ -671,3 +662,36 @@ body {
 @media (max-width: 480px) {
   .care-name { font-size: var(--fs-s); white-space: nowrap; }
 }
+
+/* ── きせかえ・へや（#93）: 上にプレビュー、下に横に流れるカード ── */
+.wd {
+  --phase: var(--c-accent);
+  position: fixed; inset: 0; z-index: 150;
+  display: flex; flex-direction: column;
+  background: var(--c-bg);
+}
+.wd-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: 10px 12px; }
+.wd-tabs { display: flex; gap: var(--sp-2); }
+.wd-tab { padding: 8px 18px; font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; background: var(--c-surface-2); color: var(--c-text-sub); border-color: var(--c-line); }
+.wd-tab.is-on { background: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
+.wd-close { padding: 8px 12px; font-family: var(--ui-font); font-size: var(--fs-s); }
+.wd-preview { position: relative; flex: 1; min-height: 220px; overflow: hidden; border-top: 2px solid var(--c-line); border-bottom: 2px solid var(--c-line); }
+.wd-slime { position: absolute !important; left: 50%; top: 82%; transform: translate(-50%, -100%); z-index: 10; }
+.wd-list {
+  display: flex; gap: var(--sp-2); overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 12px; background: var(--c-surface);
+}
+.wd-card {
+  flex: 0 0 auto; width: 112px; scroll-snap-align: start;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px;
+  background: var(--c-surface-2); color: var(--c-text); border-color: var(--c-line);
+}
+.wd-card.is-on { border-color: var(--c-accent); background: rgba(242, 162, 58, 0.14); }
+.wd-card.is-locked { opacity: 0.5; }
+.wd-card-name { font-family: var(--ui-font); font-size: var(--fs-s); font-weight: 700; white-space: nowrap; }
+.wd-card-sub { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); min-height: 1.4em; text-align: center; }
+.wd-swatch { position: relative; width: 64px; height: 48px; border: 2px solid rgba(255,255,255,0.12); overflow: hidden; display: block; }
+.wd-swatch > span { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; }
+.wd-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--c-surface); display: flex; justify-content: center; }
+.wd-decide { min-width: 200px; font-family: var(--ui-font); font-weight: 700; }
+.wd-decide:disabled { opacity: 0.4; }
