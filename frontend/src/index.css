@@ -307,6 +307,8 @@ body {
 @media (max-width: 420px) {
   .heat-cell { width: 14px; height: 14px; }
   .heatmap-dows span { height: 14px; line-height: 14px; }
+}
+
 /* ── ヘッダーとタブ ─────────────────────────────── */
 .app-header {
   display: flex;
