@@ -22,20 +22,30 @@
   --sp-5: 24px;
   --sp-6: 32px;
 
-  /* 暖色パレット */
-  --bg-wall:    #2c1a0e;
-  --bg-floor:   #160b03;
-  --bg-base:    #5c3010;
-  --panel:      rgba(36, 18, 6, 0.92);
-  --border:     #8b4513;
-  --border-lit: #c8722a;
-  --accent:     #f59e0b;
-  --accent2:    #fb923c;
-  --green:      #4ade80;
-  --red:        #f87171;
-  --text:       #fef3c7;
-  --text-dim:   #a08060;
-  --text-muted: #6b4a2a;
+  /* ── 配色ルール（docs/VISION.md「配色」）──────────────
+     UIで使う色はこの10色だけ。役割の名前で使い、色の値を直接書かない。
+     ・地と線と文字: こげ茶の濃淡（部屋の木の色に合わせる）
+     ・アクセント: 琥珀色1色（押せるもの・選ばれているもの・コイン）
+     ・状態: よい（スライムの水色）／わるい（赤）の2色だけ
+     部屋の中の絵（壁・床・家具・テーマの景色）とスライムの着せ替え色はこのルールの外 */
+  --c-bg:          #24160c; /* 画面の地 */
+  --c-surface:     #2e1d10; /* 箱（カード）の地 */
+  --c-surface-2:   #1a0f07; /* ボタンや欄の地（箱より一段沈める） */
+  --c-line:        #7a4a26; /* 枠線 */
+  --c-line-strong: #b07440; /* 目立たせたい枠線 */
+  --c-text:        #f6e8c8; /* 本文 */
+  --c-text-sub:    #c4a47c; /* 補足 */
+  --c-text-faint:  #8f6f4f; /* いちばん弱い文字（これより暗くしない: 地とのコントラスト確保） */
+  --c-accent:      #f2a23a; /* アクセント（1色だけ） */
+  --c-on-accent:   #1a0f07; /* アクセントの上の文字 */
+  --c-good:        #5ec8d8; /* よい状態・休憩・完了（スライムの色） */
+  --c-bad:         #e8604c; /* わるい状態・おなかすいた・エラー */
+
+  /* 画面全体の背景（作業・ログ・設定タブの床の帯） */
+  --bg-wall:  var(--c-bg);
+  --bg-floor: #150c05;
+  --bg-base:  #4a2a12;
+  --panel:    rgba(36, 18, 6, 0.92);
 }
 
 * { image-rendering: pixelated; }
@@ -45,7 +55,7 @@ body {
   font-family: var(--pixel-font);
   -webkit-font-smoothing: none;
   font-smooth: never;
-  color: var(--text);
+  color: var(--c-text);
   background: var(--bg-wall);
 }
 
@@ -122,7 +132,7 @@ body {
 /* ─── ピクセルパネル ─── */
 .pixel-box {
   background: var(--panel);
-  border: 3px solid var(--border);
+  border: 3px solid var(--c-line);
   box-shadow: 4px 4px 0 #000, inset -2px -2px 0 rgba(0,0,0,0.4);
   position: relative;
   z-index: 2;
@@ -177,8 +187,8 @@ body {
   width: 10px;
   height: 18px;
   margin-right: 3px;
-  background: #2a1208;
-  border: 1px solid var(--border);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
 }
 .pixel-seg.is-on { background: var(--phase); border-color: var(--phase); }
 
@@ -186,18 +196,18 @@ body {
    いちばん大事な「残り時間」を最大にし、そのほかは小さく下へ。
    作業中（.is-running）は設定を消して、時間とボタンだけにする */
 .timer-card {
-  --phase: var(--accent);
+  --phase: var(--c-accent);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--sp-4);
   padding: var(--sp-6) var(--sp-5) var(--sp-5);
 }
-.timer-card.is-break { --phase: var(--green); }
+.timer-card.is-break { --phase: var(--c-good); }
 .timer-phase {
   font-family: var(--pixel-font);
   font-size: var(--fs-s);
-  color: #000;
+  color: var(--c-on-accent);
   background: var(--phase);
   padding: var(--sp-1) var(--sp-3);
   letter-spacing: 2px;
@@ -219,21 +229,21 @@ body {
   font-size: var(--fs-m);
   background: var(--phase);
   border-color: var(--phase);
-  color: #000;
+  color: var(--c-on-accent);
 }
-.timer-main.is-pause { background: #1a0f06; color: var(--text-dim); }
+.timer-main.is-pause { background: var(--c-surface-2); color: var(--c-text-sub); }
 .btn-ghost {
   padding: 13px 18px;
   font-size: var(--fs-s);
-  background: #1a0f06;
-  color: var(--text-dim);
-  border-color: var(--border);
+  background: var(--c-surface-2);
+  color: var(--c-text-sub);
+  border-color: var(--c-line);
 }
 .btn-step { padding: 6px 12px; font-size: var(--fs-m); }
 .timer-label {
   font-family: var(--pixel-font);
   font-size: var(--fs-s);
-  color: var(--text-dim);
+  color: var(--c-text-sub);
 }
 .timer-duration, .timer-today {
   display: flex;
@@ -252,13 +262,13 @@ body {
   text-align: center;
 }
 .timer-duration-value small { font-size: var(--fs-s); }
-.timer-eff { font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--accent); }
-.timer-eff.is-best { color: var(--green); }
+.timer-eff { font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--c-accent); }
+.timer-eff.is-best { color: var(--c-good); }
 .tomatoes { display: inline-flex; gap: 2px; align-items: center; }
-.tomato { width: 20px; text-align: center; font-size: var(--fs-m); color: var(--text-muted); }
+.tomato { width: 20px; text-align: center; font-size: var(--fs-m); color: var(--c-text-faint); }
 .tomato-more, .timer-streak { font-family: var(--pixel-font); font-size: var(--fs-s); }
-.tomato-more { color: var(--accent); }
-.timer-streak { color: var(--green); }
+.tomato-more { color: var(--c-accent); }
+.timer-streak { color: var(--c-good); }
 @media (max-width: 420px) {
   .timer-digits { font-size: 52px; }
   .timer-card.is-running .timer-digits { font-size: 60px; }
@@ -285,7 +295,7 @@ body {
 .auth-title {
   font-family: var(--pixel-font);
   font-size: var(--fs-xl);
-  color: var(--accent);
+  color: var(--c-accent);
   letter-spacing: 3px;
   text-shadow: 0 0 20px rgba(245, 158, 11, 0.6);
   margin: var(--sp-2) 0 0;
@@ -293,7 +303,7 @@ body {
 .auth-tagline {
   font-family: var(--text-font);
   font-size: var(--fs-m);
-  color: var(--text);
+  color: var(--c-text);
   margin: var(--sp-3) 0 0;
 }
 .auth-steps {
@@ -305,7 +315,7 @@ body {
   gap: var(--sp-2);
   font-family: var(--text-font);
   font-size: var(--fs-s);
-  color: var(--text-dim);
+  color: var(--c-text-sub);
 }
 .auth-steps li { display: flex; gap: var(--sp-2); align-items: center; }
 .auth-steps span { width: 20px; text-align: center; }
@@ -313,7 +323,7 @@ body {
 .auth-card-title {
   font-family: var(--pixel-font);
   font-size: var(--fs-s);
-  color: var(--text-dim);
+  color: var(--c-text-sub);
   text-align: center;
   margin-bottom: 20px;
 }
@@ -328,20 +338,20 @@ body {
 }
 .auth-btn:disabled { opacity: 0.6; }
 .auth-btn.is-google { background: #fff; color: #333; border-color: #ccc; }
-.auth-btn.is-github { background: #1a0f06; color: var(--text); border-color: var(--border-lit); }
+.auth-btn.is-github { background: var(--c-surface-2); color: var(--c-text); border-color: var(--c-line-strong); }
 .auth-btn-icon { font-size: var(--fs-l); }
 .auth-msg {
   font-family: var(--pixel-font);
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--c-text-faint);
   text-align: center;
   margin-top: var(--sp-4);
 }
-.auth-msg.is-error { color: var(--red); }
+.auth-msg.is-error { color: var(--c-bad); }
 .auth-note {
   font-family: var(--text-font);
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--c-text-faint);
   text-align: center;
   margin: 0;
 }
@@ -351,13 +361,13 @@ body {
 .log-title {
   font-family: var(--pixel-font);
   font-size: var(--fs-s);
-  color: var(--text-dim);
+  color: var(--c-text-sub);
   margin-bottom: var(--sp-3);
   display: flex;
   justify-content: space-between;
   align-items: baseline;
 }
-.log-sub { color: var(--green); }
+.log-sub { color: var(--c-good); }
 .heatmap { display: flex; gap: 3px; justify-content: center; }
 .heatmap-col, .heatmap-dows { display: flex; flex-direction: column; gap: 3px; }
 .heatmap-dows span {
@@ -365,16 +375,16 @@ body {
   line-height: 16px;
   font-family: var(--pixel-font);
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--c-text-faint);
   padding-right: 4px;
 }
 .heat-cell { display: inline-block; width: 16px; height: 16px; border: 1px solid rgba(0, 0, 0, 0.4); }
 .heat-cell.lv0 { background: rgba(255, 255, 255, 0.06); }
-.heat-cell.lv1 { background: #14532d; }
-.heat-cell.lv2 { background: #16a34a; }
-.heat-cell.lv3 { background: var(--green); }
+.heat-cell.lv1 { background: rgba(94, 200, 216, 0.3); }
+.heat-cell.lv2 { background: rgba(94, 200, 216, 0.6); }
+.heat-cell.lv3 { background: var(--c-good); }
 .heat-cell.is-future { visibility: hidden; }
-.heat-cell.is-today { outline: 2px solid var(--accent); outline-offset: -1px; }
+.heat-cell.is-today { outline: 2px solid var(--c-accent); outline-offset: -1px; }
 .heatmap-legend {
   display: flex;
   justify-content: flex-end;
@@ -383,7 +393,7 @@ body {
   margin-top: var(--sp-2);
   font-family: var(--pixel-font);
   font-size: var(--fs-xs);
-  color: var(--text-muted);
+  color: var(--c-text-faint);
 }
 .heatmap-legend .heat-cell { width: 10px; height: 10px; }
 @media (max-width: 420px) {
@@ -403,7 +413,7 @@ body {
 .app-title {
   font-family: var(--pixel-font);
   font-size: var(--fs-l);
-  color: var(--text);
+  color: var(--c-text);
   letter-spacing: 3px;
   text-shadow: 0 0 20px rgba(245, 158, 11, 0.6);
   margin: 0;
@@ -414,9 +424,9 @@ body {
   right: 16px;
   padding: 6px 12px;
   font-size: var(--fs-xs);
-  background: #1a0f06;
-  color: var(--text-muted);
-  border-color: var(--border);
+  background: var(--c-surface-2);
+  color: var(--c-text-faint);
+  border-color: var(--c-line);
 }
 .app-tabs {
   display: flex;
@@ -434,12 +444,12 @@ body {
   gap: var(--sp-2);
   padding: 13px 26px;
   font-size: var(--fs-m);
-  background: #1a0f06;
-  color: var(--text-dim);
-  border-color: var(--border-lit);
+  background: var(--c-surface-2);
+  color: var(--c-text-sub);
+  border-color: var(--c-line-strong);
 }
-.app-tab.is-active { background: var(--accent); color: #000; border-color: var(--accent); }
-.app-tab.is-locked { background: #120803; color: var(--text-muted); border-color: var(--border); opacity: 0.5; }
+.app-tab.is-active { background: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
+.app-tab.is-locked { background: var(--c-surface-2); color: var(--c-text-faint); border-color: var(--c-line); opacity: 0.5; }
 .tab-dot {
   position: absolute;
   top: -5px;
@@ -449,8 +459,8 @@ body {
   border-radius: 50%;
   border: 2px solid var(--bg-wall);
 }
-.tab-dot.is-alert { background: var(--red); }
-.tab-dot.is-running { background: var(--green); animation: pulse 1s infinite; }
+.tab-dot.is-alert { background: var(--c-bad); }
+.tab-dot.is-running { background: var(--c-good); animation: pulse 1s infinite; }
 @media (max-width: 480px) {
   .app-header { justify-content: space-between; padding: 14px 12px 10px; }
   .app-title { font-size: var(--fs-m); letter-spacing: 1px; }
@@ -488,10 +498,10 @@ body {
   padding: 10px 16px;
   font-size: var(--fs-s);
   background: rgba(0, 0, 0, 0.45);
-  border-color: var(--border-lit);
-  color: var(--text-dim);
+  border-color: var(--c-line-strong);
+  color: var(--c-text-sub);
 }
-.room-dock-btn.is-active { border-color: var(--accent); color: var(--accent); }
+.room-dock-btn.is-active { border-color: var(--c-accent); color: var(--c-accent); }
 @media (max-width: 480px) {
   .room-dock { gap: var(--sp-1); padding-left: 6px; padding-right: 6px; }
   .room-dock-btn {
@@ -522,7 +532,7 @@ body {
   font-family: var(--pixel-font);
   font-size: var(--fs-s);
   font-weight: normal;
-  color: var(--text-dim);
+  color: var(--c-text-sub);
   margin: 0 0 var(--sp-2);
 }
 .settings-row {
@@ -533,11 +543,11 @@ body {
   padding: var(--sp-3) 0;
   border-top: 2px dashed rgba(139, 69, 19, 0.4);
 }
-.settings-label { font-family: var(--pixel-font); font-size: var(--fs-m); color: var(--text); }
+.settings-label { font-family: var(--pixel-font); font-size: var(--fs-m); color: var(--c-text); }
 .settings-help {
   font-family: var(--text-font);
   font-size: var(--fs-s);
-  color: var(--text-muted);
+  color: var(--c-text-faint);
   line-height: 1.7;
   margin-top: 2px;
 }
@@ -546,10 +556,10 @@ body {
   min-width: 76px;
   padding: 8px 12px;
   font-size: var(--fs-s);
-  background: #1a0f06;
-  color: var(--text-dim);
-  border-color: var(--border-lit);
+  background: var(--c-surface-2);
+  color: var(--c-text-sub);
+  border-color: var(--c-line-strong);
 }
-.settings-switch.is-on { background: var(--green); border-color: var(--green); color: #000; }
-.settings-state { flex-shrink: 0; font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--text-muted); }
-.settings-state.is-on { color: var(--green); }
+.settings-switch.is-on { background: var(--c-good); border-color: var(--c-good); color: var(--c-on-accent); }
+.settings-state { flex-shrink: 0; font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--c-text-faint); }
+.settings-state.is-on { color: var(--c-good); }

@@ -60,19 +60,19 @@ function CatchGame({ onResult }: { onResult: (coins: number) => void }) {
     <>
       {phase === 'ready' ? (
         <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-dim)', lineHeight: 2.2 }}>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-sub)', lineHeight: 2.2 }}>
             <div>落ちてくる食べ物をタップ！</div>
             <div>制限時間: {DURATION}秒 ／ 1個 = 🪙{REWARD}</div>
           </div>
-          <button onClick={() => setPhase('playing')} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--green)', color:'#000', borderColor:'var(--green)' }}>スタート！</button>
+          <button onClick={() => setPhase('playing')} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', borderColor:'var(--c-accent)' }}>スタート！</button>
         </div>
       ) : (
         <>
           <div style={{ display:'flex', justifyContent:'space-between', marginBottom:8 }}>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--accent)' }}>スコア: {score}</div>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color: time <= 10 ? 'var(--red)' : 'var(--text-dim)' }}>⏱ {time}秒</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-accent)' }}>スコア: {score}</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color: time <= 10 ? 'var(--c-bad)' : 'var(--c-text-sub)' }}>⏱ {time}秒</div>
           </div>
-          <div style={{ position:'relative', width:'100%', height:240, background:'#0d0800', border:'2px solid var(--border)', overflow:'hidden' }}>
+          <div style={{ position:'relative', width:'100%', height:240, background:'#0d0800', border:'2px solid var(--c-line)', overflow:'hidden' }}>
             {items.map(it => (
               <div key={it.id} onClick={() => catchItem(it.id)} style={{ position:'absolute', left:`${it.x}%`, top:`${it.y}%`, fontSize:28, cursor:'pointer', userSelect:'none', transform:'translateX(-50%)' }}>
                 {it.emoji}
@@ -137,17 +137,17 @@ function MoleGame({ onResult }: { onResult: (coins: number) => void }) {
     <>
       {phase === 'ready' ? (
         <div style={{ textAlign:'center', display:'flex', flexDirection:'column', gap:14 }}>
-          <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--text-dim)', lineHeight:2.2 }}>
+          <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-text-sub)', lineHeight:2.2 }}>
             <div>飛び出たスライムをタップ！</div>
             <div>制限時間: {DURATION}秒 ／ 1匹 = 🪙{REWARD}</div>
           </div>
-          <button onClick={() => setPhase('playing')} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--green)', color:'#000', borderColor:'var(--green)' }}>スタート！</button>
+          <button onClick={() => setPhase('playing')} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', borderColor:'var(--c-accent)' }}>スタート！</button>
         </div>
       ) : (
         <>
           <div style={{ display:'flex', justifyContent:'space-between', marginBottom:10 }}>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--accent)' }}>スコア: {score}</div>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color: time <= 10 ? 'var(--red)' : 'var(--text-dim)' }}>⏱ {time}秒</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-accent)' }}>スコア: {score}</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color: time <= 10 ? 'var(--c-bad)' : 'var(--c-text-sub)' }}>⏱ {time}秒</div>
           </div>
           <div style={{ display:'grid', gridTemplateColumns:'repeat(3,1fr)', gap:8 }}>
             {moles.map((hasMole, i) => (
@@ -157,7 +157,7 @@ function MoleGame({ onResult }: { onResult: (coins: number) => void }) {
                 style={{
                   height: 72,
                   background: hasMole ? 'rgba(74,222,128,0.12)' : 'rgba(0,0,0,0.4)',
-                  border: `2px solid ${hasMole ? 'var(--green)' : 'var(--border)'}`,
+                  border: `2px solid ${hasMole ? 'var(--c-good)' : 'var(--c-line)'}`,
                   borderRadius: 4,
                   display: 'flex', alignItems: 'center', justifyContent: 'center',
                   fontSize: hasMole ? 36 : 20,
@@ -282,25 +282,25 @@ function DodgeGame({ onResult }: { onResult: (coins: number) => void }) {
     <>
       {phase === 'ready' ? (
         <div style={{ textAlign:'center', display:'flex', flexDirection:'column', gap:14 }}>
-          <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--text-dim)', lineHeight:2.2 }}>
+          <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-text-sub)', lineHeight:2.2 }}>
             <div>障害物をよけてスライムを走らせよう！</div>
             <div>タップ または スペース でジャンプ</div>
             <div>長く生き延びるほどコインUP</div>
           </div>
-          <button onClick={startGame} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--green)', color:'#000', borderColor:'var(--green)' }}>スタート！</button>
+          <button onClick={startGame} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', borderColor:'var(--c-accent)' }}>スタート！</button>
         </div>
       ) : (
         <>
           <div style={{ display:'flex', justifyContent:'space-between', marginBottom:8 }}>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--accent)' }}>スコア: {score}</div>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--text-muted)' }}>速度: ×{(1 + Math.floor(ticks.current / 180) * 0.17).toFixed(1)}</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-accent)' }}>スコア: {score}</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-text-faint)' }}>速度: ×{(1 + Math.floor(ticks.current / 180) * 0.17).toFixed(1)}</div>
           </div>
           <div
             onClick={tryJump}
-            style={{ position:'relative', width:W, height:H, background:'#0d0800', border:'2px solid var(--border)', overflow:'hidden', cursor:'pointer', margin:'0 auto', userSelect:'none' }}
+            style={{ position:'relative', width:W, height:H, background:'#0d0800', border:'2px solid var(--c-line)', overflow:'hidden', cursor:'pointer', margin:'0 auto', userSelect:'none' }}
           >
             {/* 地面 */}
-            <div style={{ position:'absolute', bottom:0, left:0, right:0, height:4, background:'var(--border)' }} />
+            <div style={{ position:'absolute', bottom:0, left:0, right:0, height:4, background:'var(--c-line)' }} />
 
             {/* スライム */}
             <img
@@ -313,12 +313,12 @@ function DodgeGame({ onResult }: { onResult: (coins: number) => void }) {
             {obstacles.current.map(o => (
               <div key={o.id} style={{
                 position:'absolute', left:o.x, bottom:4, width:OBS_W, height:o.h,
-                background:'rgba(180,60,20,0.7)', border:'1px solid var(--border-lit)',
+                background:'rgba(180,60,20,0.7)', border:'1px solid var(--c-line-strong)',
                 display:'flex', alignItems:'flex-start', justifyContent:'center', paddingTop:2, fontSize:14,
               }}>🌵</div>
             ))}
           </div>
-          <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--text-muted)', textAlign:'center', marginTop:6 }}>
+          <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-text-faint)', textAlign:'center', marginTop:6 }}>
             タップ / スペース でジャンプ
           </div>
         </>
@@ -378,23 +378,23 @@ export function MiniGame({ onClose, onReward }: Props) {
         {/* ────── 結果画面（コインはサーバー算出値を表示・付与済み） ────── */}
         {awarded !== null ? (
           <div style={{ textAlign:'center', display:'flex', flexDirection:'column', gap:16 }}>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--accent)' }}>ゲーム終了！</div>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:30, color:'var(--accent)' }}>🪙 {awarded}</div>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--text-dim)' }}>コイン獲得！</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-accent)' }}>ゲーム終了！</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:30, color:'var(--c-accent)' }}>🪙 {awarded}</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-text-sub)' }}>コイン獲得！</div>
             <div style={{ display:'flex', gap:10, justifyContent:'center' }}>
-              <button onClick={() => { onReward(awarded); onClose() }} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--accent)', color:'#000', borderColor:'var(--accent)' }}>うけとる！</button>
+              <button onClick={() => { onReward(awarded); onClose() }} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', borderColor:'var(--c-accent)' }}>うけとる！</button>
               <button onClick={onClose} className="pixel-btn" style={{ padding:'12px 16px', fontSize:10 }}>とじる</button>
             </div>
           </div>
         ) : selected === null ? (
           /* ────── ゲーム選択ロビー ────── */
           <>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--accent)', textAlign:'center', marginBottom:20 }}>🎮 ゲームえらんで！</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-accent)', textAlign:'center', marginBottom:20 }}>🎮 ゲームえらんで！</div>
             <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
               {GAME_LIST.map(g => (
                 <button key={g.id} onClick={() => startGame(g.id)} className="pixel-btn" style={{ padding:'14px 20px', fontSize:12, textAlign:'left', display:'flex', flexDirection:'column', gap:6 }}>
                   <span>{g.label}</span>
-                  <span style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--pixel-font)' }}>{g.desc}</span>
+                  <span style={{ fontSize:10, color:'var(--c-text-faint)', fontFamily:'var(--pixel-font)' }}>{g.desc}</span>
                 </button>
               ))}
             </div>
@@ -404,7 +404,7 @@ export function MiniGame({ onClose, onReward }: Props) {
           /* ────── ゲーム本体 ────── */
           <>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:16 }}>
-              <div style={{ fontFamily:'var(--pixel-font)', fontSize:11, color:'var(--accent)' }}>
+              <div style={{ fontFamily:'var(--pixel-font)', fontSize:11, color:'var(--c-accent)' }}>
                 {GAME_LIST.find(g => g.id === selected)?.label}
               </div>
               <button onClick={backToLobby} className="pixel-btn" style={{ padding:'4px 10px', fontSize:10 }}>← もどる</button>
