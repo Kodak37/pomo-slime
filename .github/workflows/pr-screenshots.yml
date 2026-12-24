@@ -11,10 +11,12 @@ permissions:
   contents: write
   pull-requests: write
 
-# pr-screenshots ブランチへの push が重ならないよう、全体で1本ずつ動かす
+# PRごとに1本ずつ動かす（同じPRに続けてpushしたら古い実行は取り消す）。
+# 以前は全体で1グループにしていたため、待ち行列で別のPRの実行に置き換えられて取り消されていた。
+# pr-screenshots ブランチへの push の競合は、下の push のリトライ（pull --rebase）で吸収する
 concurrency:
-  group: pr-screenshots
-  cancel-in-progress: false
+  group: pr-screenshots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   screenshots:
@@ -99,7 +101,7 @@ jobs:
           git add -A
           if ! git diff --cached --quiet; then
             git commit -m "PR #${PR:-manual} ${HEAD_SHA::7} のスクリーンショット"
-            for i in 1 2 3; do git push origin pr-screenshots && break; git pull --rebase origin pr-screenshots; done
+            for i in 1 2 3 4 5; do git push origin pr-screenshots && break; sleep $((i * 3)); git pull --rebase origin pr-screenshots; done
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "dest=$DEST" >> "$GITHUB_OUTPUT"
