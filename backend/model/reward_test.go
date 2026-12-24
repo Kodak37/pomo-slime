@@ -39,53 +39,6 @@ func TestPomodoroReward(t *testing.T) {
 	}
 }
 
-func TestMinigameReward(t *testing.T) {
-	cases := []struct {
-		game   string
-		score  int
-		want   int
-		wantOK bool
-	}{
-		{"merge", 5, 5, true},      // 5 * 1
-		{"merge", 1000, 100, true}, // 上限100でクランプ
-		{"catch", 5, 0, false},     // 作り直す前のゲームはもう受け付けない
-		{"merge", 80, 80, true},    // 80 * 1
-		{"dodge", 10, 0, false},    // 同上
-		{"merge", -5, 0, true},     // 負スコアは0
-		{"unknown", 100, 0, false}, // 未知ゲームは付与しない
-	}
-	for _, c := range cases {
-		got, ok := minigameReward(c.game, c.score)
-		if got != c.want || ok != c.wantOK {
-			t.Errorf("minigameReward(%q,%d) = (%d,%v), want (%d,%v)",
-				c.game, c.score, got, ok, c.want, c.wantOK)
-		}
-	}
-}
-
-func TestFeedFood(t *testing.T) {
-	cases := []struct {
-		reqCost  int
-		wantCost int
-		wantGain int
-	}{
-		{5, 5, 10},
-		{15, 15, 30},
-		{30, 30, 60},
-		// ホワイトリスト外（負値・任意値）は最安の餌にフォールバック
-		{-1000000, 5, 10},
-		{9999, 5, 10},
-		{0, 5, 10},
-	}
-	for _, c := range cases {
-		cost, gain := feedFood(c.reqCost)
-		if cost != c.wantCost || gain != c.wantGain {
-			t.Errorf("feedFood(%d) = (%d,%d), want (%d,%d)",
-				c.reqCost, cost, gain, c.wantCost, c.wantGain)
-		}
-	}
-}
-
 func TestNextStreak(t *testing.T) {
 	base := time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)
 	cases := []struct {

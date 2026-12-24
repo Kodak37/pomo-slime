@@ -89,17 +89,3 @@ func TestPomodoroRewardIsGrantedOnceUnderConcurrency(t *testing.T) {
 		t.Fatalf("coins=%d count=%d, want 10 / 1", s.Coins, s.PomodoroCount)
 	}
 }
-
-func TestMinigameRewardIsGrantedOnceUnderConcurrency(t *testing.T) {
-	setupDB(t)
-	uid := newTestUser(t)
-
-	ok := concurrently(10, func() error { _, _, err := ClaimMinigameReward(uid, "merge", 10); return err })
-	if ok != 1 {
-		t.Fatalf("成功回数 = %d, want 1", ok)
-	}
-	s, _ := GetSlime(uid)
-	if s.Coins != 10 { // スコア10 × 1コイン（スライムあわせ）を1回だけ
-		t.Fatalf("coins=%d, want 10", s.Coins)
-	}
-}

@@ -25,15 +25,6 @@ const state = {
     { id: 6, name: 'サンタ',       description: 'あかいぼうし',        cost: 150, bodyColor: '#ef4444', hatType: 'santa',  owned: false, equipped: false },
     { id: 7, name: 'うちゅうじん', description: 'ぎんいろのヘルメット', cost: 200, bodyColor: '#94a3b8', hatType: 'helmet', owned: false, equipped: false },
   ],
-  furniture: [
-    { id: 1, name: '木の机',         emoji: '🪵', cost: 100, happinessBonus: 2, floorOnly: false, owned: true,  equipped: true,  x: 24, y: 55, w: 16, h: 12 },
-    { id: 2, name: '本棚',           emoji: '📚', cost: 120, happinessBonus: 3, floorOnly: true,  owned: false, equipped: false, x: 5,  y: 50, w: 9,  h: 16 },
-    { id: 3, name: 'カーテン',       emoji: '🪟', cost: 80,  happinessBonus: 2, floorOnly: false, owned: false, equipped: false, x: 3,  y: 5,  w: 6,  h: 55 },
-    { id: 4, name: 'ラグ',           emoji: '🟫', cost: 60,  happinessBonus: 1, floorOnly: true,  owned: false, equipped: false, x: 27, y: 76, w: 38, h: 5 },
-    { id: 5, name: 'スタンドライト', emoji: '💡', cost: 90,  happinessBonus: 3, floorOnly: true,  owned: false, equipped: false, x: 75, y: 53, w: 5,  h: 14 },
-    { id: 6, name: '観葉植物',       emoji: '🪴', cost: 70,  happinessBonus: 4, floorOnly: true,  owned: true,  equipped: true,  x: 82, y: 58, w: 7,  h: 12 },
-    { id: 7, name: 'ぬいぐるみ',     emoji: '🧸', cost: 110, happinessBonus: 5, floorOnly: true,  owned: false, equipped: false, x: 52, y: 62, w: 7,  h: 8 },
-  ],
   // 直近2週間ぶんの、それらしいログ
   logs: Array.from({ length: 26 }, (_, i) => ({
     id: 100 - i,
@@ -54,29 +45,18 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/slime')   return ok(s)
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
   if (method === 'GET'  && path === '/api/outfits') return ok(state.outfits)
-  if (method === 'GET'  && path === '/api/furniture') return ok(state.furniture)
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(s) }
   if (method === 'POST' && path === '/api/pomodoro/start') return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) })
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; s.hunger = Math.min(100, s.hunger + 25); s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
-  if (method === 'POST' && path === '/api/feed') { s.coins = Math.max(0, s.coins - 15); s.hunger = Math.min(100, s.hunger + 30); return ok(s) }
-  if (method === 'POST' && path === '/api/minigame/reward') { s.coins += 30; return ok({ awarded: 30, slime: s }) }
-  if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/(buy|equip)$/))) {
+  if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/equip$/))) {
     const id = Number(m[1])
-    state.outfits.forEach(o => {
-      if (m![2] === 'buy' && o.id === id) o.owned = true
-      if (m![2] === 'equip' && o.owned) o.equipped = o.id === id
-    })
+    // 以前買ったものか、集中した回数で解放されたものだけ着られる（サーバーと同じ）
+    if (!state.outfits.some(o => o.id === id && (o.owned || s.unlocks.outfits.includes(id)))) return ok({ error: 'not_owned' }, 409)
+    state.outfits.forEach(o => { o.equipped = o.id === id })
     return ok(state.outfits)
   }
-  if (method === 'POST' && (m = path.match(/^\/api\/furniture\/(\d+)\/(buy|toggle)$/))) {
-    const f = state.furniture.find(x => x.id === Number(m![1]))
-    if (f && m[2] === 'buy') f.owned = true
-    if (f && m[2] === 'toggle' && f.owned) f.equipped = !f.equipped
-    return ok(state.furniture)
-  }
-  if (method === 'PUT' && /^\/api\/furniture\/\d+\/layout$/.test(path)) return ok({ ok: true })
   return ok({ error: 'not found in demo' }, 404)
 }
 
