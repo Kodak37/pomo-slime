@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { isSoundOn, playBeep } from '../lib/sound'
+import { coinMultiplier, remainingSec, streakBonus } from '../lib/timerMath'
 
 type Phase = 'work' | 'break'
 
@@ -21,10 +22,6 @@ interface Props {
 const DAILY_GOAL = 4
 const BREAK_SEC = 5 * 60
 
-function coinMultiplier(min: number): number {
-  const dev = Math.abs(min - 25)
-  return Math.max(0.2, 1 - dev * 0.04)
-}
 
 // 進行中のタイマーをブラウザに保存しておくキー（リロード・タブを閉じても続きから動くように）
 const STORAGE_KEY = 'pomo-slime:timer'
@@ -48,9 +45,6 @@ function loadTimer(): SavedTimer | null {
   }
 }
 
-function remainingSec(endAt: number): number {
-  return Math.max(0, Math.ceil((endAt - Date.now()) / 1000))
-}
 
 /** フェーズ終了をブラウザ通知と短い音で知らせる（別タブで作業していても気づけるように） */
 function announce(message: string) {
@@ -204,7 +198,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
         </span>
         {streak >= 1 && (
           <span className="timer-streak">
-            🔥連続{streak}回{streak >= 2 && `（+${Math.min(10, (streak - 1) * 2)}コイン）`}
+            🔥連続{streak}回{streak >= 2 && `（+${streakBonus(streak)}コイン）`}
           </span>
         )}
       </div>
