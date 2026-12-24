@@ -48,15 +48,13 @@ for (const vp of VIEWPORTS) {
         await page.getByRole('button', { name: new RegExp(s.tab + '$') }).first().click()
         await page.waitForTimeout(800)
       }
-      // click は1つのボタン名か、順に押すボタン名の配列
-      for (const name of [s.click ?? []].flat()) {
-        await page.getByRole('button', { name }).first().click()
       if (s.clickSelector) {
         await page.locator(s.clickSelector).first().click()
         await page.waitForTimeout(400)
       }
-      if (s.click) {
-        await page.getByRole('button', { name: s.click }).first().click()
+      // click は1つのボタン名か、順に押すボタン名の配列
+      for (const name of [s.click ?? []].flat()) {
+        await page.getByRole('button', { name }).first().click()
         await page.waitForTimeout(600)
       }
       // Webフォントは使う文字の範囲ごとに後から読み込まれる（日本語フォントは特に分割が細かい）。
