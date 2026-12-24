@@ -17,6 +17,7 @@ const SCREENS = [
   { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
   { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
   { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
+  { id: 'outfit',   label: '着せ替え',     tab: 'スライム', click: 'きせかえ' },
   // 部屋のテーマ（暖かい部屋は「スライムタブ」で撮れている）
   { id: 'theme-forest', label: 'テーマ: 夜の森',   query: '?theme=forest', tab: 'スライム' },
   { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean',  tab: 'スライム' },
