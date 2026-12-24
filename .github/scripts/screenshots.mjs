@@ -19,7 +19,7 @@ const SCREENS = [
   { id: 'outfit',   label: '着せ替え',     tab: 'ホーム', click: 'きせかえ' },
   { id: 'theme-pick', label: '部屋のテーマを選ぶ', tab: 'ホーム', click: 'へや' },
   // 世話を選ぶ・休憩中の触れ合い
-  { id: 'care-play',  label: '世話: あそぶを選んだところ', tab: 'ホーム', click: 'あそぶ', fullPage: true },
+  { id: 'care-play',  label: '世話: あそぶを選んだところ', tab: 'ホーム', clickSelector: '[role=radio]:has-text("あそぶ")', fullPage: true },
   { id: 'break-pet',  label: '休憩中（なでられる）',       query: '?pet=1', tab: 'ホーム', click: 'ぷるるをなでる' },
   // 帽子のある着せ替え（頭にのる位置を確かめる）
   { id: 'hat-crown',  label: '着せ替え: おうじさま',   query: '?outfit=5', tab: 'ホーム' },
