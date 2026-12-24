@@ -12,7 +12,7 @@ import (
 func pathID(w http.ResponseWriter, r *http.Request) (int, bool) {
 	id, err := strconv.Atoi(chi.URLParam(r, "id"))
 	if err != nil || id <= 0 {
-		http.Error(w, "invalid id", http.StatusBadRequest)
+		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return 0, false
 	}
 	return id, true

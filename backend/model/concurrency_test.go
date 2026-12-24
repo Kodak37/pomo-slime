@@ -34,6 +34,8 @@ func newTestUser(t *testing.T) string {
 	t.Cleanup(func() {
 		db.DB.Exec(`DELETE FROM pomodoro_logs WHERE user_id = $1`, uid)
 		db.DB.Exec(`DELETE FROM user_outfits WHERE user_id = $1`, uid)
+		db.DB.Exec(`DELETE FROM user_furniture WHERE user_id = $1`, uid)
+		db.DB.Exec(`DELETE FROM room_settings WHERE user_id = $1`, uid)
 		db.DB.Exec(`DELETE FROM slimes WHERE user_id = $1`, uid)
 	})
 	return uid

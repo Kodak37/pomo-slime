@@ -1,5 +1,5 @@
 
-import { apiFetch } from '../lib/api'
+import { apiJson, notifyError } from '../lib/api'
 
 const THEMES = [
   { id: 'warm',   label: '暖かい部屋',  wall: '#2c1a0e', floor: '#160b03', dot: 'rgba(255,180,80,0.10)' },
@@ -16,12 +16,12 @@ interface Props {
 
 export function RoomSettings({ currentTheme, onThemeChange }: Props) {
   async function setTheme(id: string) {
-    await apiFetch('/api/room', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ theme: id }),
-    })
-    onThemeChange(id)
+    try {
+      await apiJson('/api/room', { method: 'PUT', body: JSON.stringify({ theme: id }) })
+      onThemeChange(id)
+    } catch (e) {
+      notifyError(e)
+    }
   }
 
   return (

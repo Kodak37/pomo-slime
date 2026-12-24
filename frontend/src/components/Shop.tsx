@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { apiFetch } from '../lib/api'
+import { apiJson, notifyError } from '../lib/api'
 
 interface Furniture {
   id: number
@@ -19,19 +19,25 @@ interface Props {
 export function Shop({ coins, onUpdate }: Props) {
   const [items, setItems] = useState<Furniture[]>([])
 
-  const load = () => apiFetch('/api/furniture').then(r => r.json()).then(setItems)
+  const load = () => apiJson<Furniture[]>('/api/furniture').then(setItems).catch(notifyError)
   useEffect(() => { load() }, [])
 
   async function buy(id: number) {
-    const res = await apiFetch(`/api/furniture/${id}/buy`, { method: 'POST' })
-    setItems(await res.json())
-    onUpdate()
+    try {
+      setItems(await apiJson<Furniture[]>(`/api/furniture/${id}/buy`, { method: 'POST' }))
+      onUpdate()
+    } catch (e) {
+      notifyError(e)
+    }
   }
 
   async function toggle(id: number) {
-    const res = await apiFetch(`/api/furniture/${id}/toggle`, { method: 'POST' })
-    setItems(await res.json())
-    onUpdate()
+    try {
+      setItems(await apiJson<Furniture[]>(`/api/furniture/${id}/toggle`, { method: 'POST' }))
+      onUpdate()
+    } catch (e) {
+      notifyError(e)
+    }
   }
 
   const totalBonus = items.filter(i => i.equipped).reduce((s, i) => s + i.happinessBonus, 0)

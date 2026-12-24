@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { apiFetch } from '../lib/api'
+import { apiJson, notifyError } from '../lib/api'
 
 interface Props {
   onClose: () => void
@@ -349,17 +349,14 @@ export function MiniGame({ onClose, onReward }: Props) {
     if (claimingRef.current || selected === null) return
     claimingRef.current = true
     try {
-      const res = await apiFetch('/api/minigame/reward', {
+      const data = await apiJson<{ awarded: number }>('/api/minigame/reward', {
         method: 'POST',
         body: JSON.stringify({ game: selected, score }),
       })
-      if (res.ok) {
-        const data = await res.json()
-        setAwarded(typeof data.awarded === 'number' ? data.awarded : 0)
-      } else {
-        setAwarded(0)
-      }
-    } catch {
+      setAwarded(typeof data.awarded === 'number' ? data.awarded : 0)
+    } catch (e) {
+      // 連続で遊んだとき（20秒のクールダウン中）などは0枚。理由を通知で出す
+      notifyError(e)
       setAwarded(0)
     }
   }

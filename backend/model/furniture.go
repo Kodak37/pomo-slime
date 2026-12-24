@@ -91,7 +91,7 @@ func BuyFurniture(userID string, id int) ([]Furniture, error) {
 	if n, err := res.RowsAffected(); err != nil {
 		return nil, err
 	} else if n != 1 {
-		return GetFurniture(userID) // 残高不足 → ROLLBACK で INSERT も取消
+		return nil, ErrNotEnoughCoins // 残高不足 → ROLLBACK で INSERT も取消
 	}
 
 	if err := tx.Commit(); err != nil {

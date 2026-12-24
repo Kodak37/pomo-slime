@@ -9,7 +9,7 @@ import { Shop } from './components/Shop'
 import { RoomSettings, THEMES } from './components/RoomSettings'
 import { AuthPage } from './components/AuthPage'
 import { initSupabase, getSupabase } from './lib/supabase'
-import { apiFetch, setAuthToken } from './lib/api'
+import { apiJson, setAuthToken, notifyError, onNotify, ApiError } from './lib/api'
 import './index.css'
 
 type Tab = 'work' | 'slime' | 'log' | 'settings'
@@ -82,44 +82,51 @@ export default function App() {
   }, [])
 
   const fetchSlime = useCallback(async () => {
-    const data = await apiFetch('/api/slime').then(r => r.json())
-    setSlime(data)
-    setSlimeAlert(data.status === 'dying' || data.status === 'hungry')
+    try {
+      const data = await apiJson<SlimeData>('/api/slime')
+      setSlime(data)
+      setSlimeAlert(data.status === 'dying' || data.status === 'hungry')
+    } catch (e) {
+      // 10秒ごとの自動更新でも呼ばれるので、通知は出さず前の値を残す（初回だけ別で扱う）
+      console.warn('スライムの取得に失敗', e)
+    }
   }, [])
 
   const fetchOutfit = useCallback(async () => {
-    const list: Outfit[] = await apiFetch('/api/outfits').then(r => r.json())
-    setOutfit(list.find(o => o.equipped) ?? null)
+    const list = await apiJson<Outfit[]>('/api/outfits').catch(() => null)
+    if (list) setOutfit(list.find(o => o.equipped) ?? null)
   }, [])
 
   useEffect(() => {
     if (!session) return
     fetchSlime()
     fetchOutfit()
-    apiFetch('/api/room').then(r => r.json()).then(d => setTheme(d.theme))
+    apiJson<{ theme: string }>('/api/room').then(d => setTheme(d.theme)).catch(() => {})
     const id = setInterval(fetchSlime, 10000)
     return () => clearInterval(id)
   }, [session, fetchSlime, fetchOutfit])
 
   function showNotif(msg: string) { setNotification(msg); setTimeout(() => setNotification(null), 3000) }
 
+  // 子コンポーネントからの通知（lib/api.ts の notify / notifyError）もここで表示する
+  useEffect(() => onNotify(showNotif), [])
+
   async function handleWorkStart(durationMin: number) {
     // 失敗しても作業は止めない（完了時にサーバーが判定する）
-    await apiFetch('/api/pomodoro/start', {
+    await apiJson('/api/pomodoro/start', {
       method: 'POST',
       body: JSON.stringify({ durationMin }),
-    }).catch(() => {})
+    }).catch(notifyError)
   }
 
   async function handlePomodoroComplete() {
-    const res = await apiFetch('/api/pomodoro/done', { method: 'POST' }).catch(() => null)
-    if (!res || !res.ok) {
+    try {
+      setSlime(await apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' }))
+      showNotif(`🍅 完了！🪙コインゲット！`)
+    } catch (e) {
       // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないとコインは出ない
-      showNotif(res?.status === 409 ? '⚠ 開始が記録されていないためコインなし' : '⚠ 通信に失敗しました')
-      return
+      notifyError(e)
     }
-    setSlime(await res.json())
-    showNotif(`🍅 完了！🪙コインゲット！`)
   }
 
   function handleBreakStart() {
@@ -130,12 +137,13 @@ export default function App() {
 
   async function handleFeed(cost: number) {
     if (!slime || slime.coins < cost) { showNotif('コインが足りない…'); return }
-    const data = await apiFetch('/api/feed', {
-      method: 'POST',
-      body: JSON.stringify({ cost }),
-    }).then(r => r.json())
-    setSlime(data)
-    showNotif('😋 スライムが喜んでいる！')
+    try {
+      setSlime(await apiJson<SlimeData>('/api/feed', { method: 'POST', body: JSON.stringify({ cost }) }))
+      showNotif('😋 スライムが喜んでいる！')
+    } catch (e) {
+      notifyError(e)
+      if (e instanceof ApiError && e.code === 'not_enough_coins') fetchSlime()
+    }
   }
 
   function handleTabChange(t: Tab) {

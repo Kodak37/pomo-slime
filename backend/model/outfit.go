@@ -83,7 +83,7 @@ func BuyOutfit(userID string, id int) ([]Outfit, error) {
 	if n, err := res.RowsAffected(); err != nil {
 		return nil, err
 	} else if n != 1 {
-		return GetOutfits(userID) // 残高不足
+		return nil, ErrNotEnoughCoins // 残高不足 → ROLLBACK で INSERT も取消
 	}
 
 	if err := tx.Commit(); err != nil {
