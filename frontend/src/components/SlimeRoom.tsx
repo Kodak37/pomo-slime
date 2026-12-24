@@ -6,6 +6,7 @@ import { apiFetch, apiJson, notifyError } from '../lib/api'
 import { Icon } from '../art/Icon'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
+import { ITEM_ART } from '../art/items'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
@@ -63,9 +64,9 @@ const STATUS_CFG: Record<SlimeStatus, { gif: string; label: string; color: strin
 }
 
 const FOODS = [
-  { name: 'きのこ',   emoji: '🍄', cost: 5,  desc: '+10' },
-  { name: 'おにぎり', emoji: '🍙', cost: 15, desc: '+30' },
-  { name: 'ステーキ', emoji: '🥩', cost: 30, desc: '+60' },
+  { name: 'きのこ',   art: 'mushroom' as const, cost: 5,  desc: '+10' },
+  { name: 'おにぎり', art: 'onigiri' as const,  cost: 15, desc: '+30' },
+  { name: 'ステーキ', art: 'steak' as const,    cost: 30, desc: '+60' },
 ]
 
 const DECAY_PER_MIN = 2 / 5
@@ -111,9 +112,10 @@ function calcTimeMsg(hunger: number, updatedAt: string): string | null {
 
 // ────────────── 帽子 ──────────────
 function Hat({ type }: { type: string }) {
-  if (type === 'crown')  return <div style={{ fontSize: 20, textAlign: 'center', marginBottom: -6, lineHeight: 1 }}>👑</div>
-  if (type === 'santa')  return <div style={{ fontSize: 20, textAlign: 'center', marginBottom: -6, lineHeight: 1 }}>🎅</div>
-  if (type === 'helmet') return <div style={{ fontSize: 20, textAlign: 'center', marginBottom: -6, lineHeight: 1 }}>⛑️</div>
+  // 帽子もドット絵（スライムの頭にのるよう、下を少し重ねる）
+  if (type === 'crown' || type === 'santa' || type === 'helmet') {
+    return <PixelArt art={ITEM_ART[type]} style={{ display: 'block', width: 26, height: 20, margin: '0 auto -6px' }} />
+  }
   return null
 }
 
@@ -703,7 +705,7 @@ export function SlimeRoom({
                     minWidth: 90,
                   }}
                 >
-                  <span style={{ fontSize: 28 }}>{food.emoji}</span>
+                  <PixelArt art={ITEM_ART[food.art]} style={{ width: 32, height: 32 }} />
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10 }}>{food.name}</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)' }}>満腹{food.desc}</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--c-accent)' : 'var(--c-text-faint)' }}><Icon name="coin" size="1em" className="icon-inline" />{food.cost}</div>
