@@ -40,6 +40,12 @@ func main() {
 		})
 	})
 
+	// 今動いている版のコミット（Renderが RENDER_GIT_COMMIT を自動で設定する）。
+	// mainマージ後のデプロイ確認（.github/workflows/deploy-check.yml）で使う。認証不要
+	r.Get("/api/version", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]string{"commit": os.Getenv("RENDER_GIT_COMMIT")})
+	})
+
 	// 認証が必要なAPIルート
 	r.Group(func(r chi.Router) {
 		r.Use(handler.AuthMiddleware)

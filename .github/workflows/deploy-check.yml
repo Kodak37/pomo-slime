@@ -1,0 +1,44 @@
+# main に push されたら、Render の本番に新しい版が出て正常に動いているかを確かめる。
+# 失敗するとこのワークフローが赤くなる。そのときは revert する（CLAUDE.md「作業ルール」）
+name: Deploy check
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SITE: https://pomo-slime.onrender.com
+    steps:
+      - name: 新しい版が本番に出るのを待つ（最大25分）
+        run: |
+          for i in $(seq 1 75); do
+            got=$(curl -fsS --max-time 60 "$SITE/api/version" | jq -r .commit 2>/dev/null || true)
+            echo "$(date +%T) 本番のコミット: ${got:-（取得できず）} / 期待: $GITHUB_SHA"
+            if [ "$got" = "$GITHUB_SHA" ]; then exit 0; fi
+            sleep 20
+          done
+          echo "::error::25分待っても本番が新しい版になりませんでした（ビルド失敗の可能性）"
+          exit 1
+
+      - name: 主要なページとAPIが動いているか
+        run: |
+          check() {
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 "$SITE$1")
+            echo "$1 → $code（期待 $2）"
+            [ "$code" = "$2" ]
+          }
+          ok=true
+          check / 200 || ok=false
+          check /api/config 200 || ok=false
+          check /slime/idle.gif 200 || ok=false
+          check /api/slime 401 || ok=false   # 未ログインで401＝サーバーと認証が動いている
+          $ok || { echo "::error::本番の確認に失敗しました"; exit 1; }
