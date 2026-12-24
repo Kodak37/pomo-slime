@@ -7,6 +7,7 @@
   - chubby（ぽっちゃり）: 横に太く、おなかをふくらませる
   - fit（ひきしまった）: 細く、少し背を高く。きらっと光る
   - sulky（しょんぼり）: 少し縮こまり、頭の上にどんよりした雲
+表情（目と口）も姿ごとに描きかえる（with_face。#103）
 出力は 160×128（太った姿が収まるよう横を広げた）。頭の位置は frontend/src/art/slimeForms.ts に書き出す。
 
 使い方: python3 scripts/gen_slime_forms.py   （Pillow が必要）
@@ -86,6 +87,124 @@ def drop(img, x, y, r, edge, fill, hi):
     put(img, pts_f, fill)
     put(img, pts_e, edge)
     put(img, [(x - max(1, r // 2), y)], hi)
+
+
+# ── 表情（#103）──────────────────────────────────────────────
+# 元の絵の目（縦長の黒い楕円）と口を、姿ごとの表情に描きかえる。
+# 体を変形してから描く（変形前に1ドットの線を描くと、変形で線がとぎれるため）。手順:
+#   1. 元のコマから目と口を消した絵を作り、目と口のある絵と同じように変形する
+#   2. 2枚の差が、変形後の目と口の場所になる
+#   3. 目と口を消した絵の、その場所に表情を描く
+EYE_BOXES = [(OFF + 37, OFF + 48), (OFF + 65, OFF + 77)]   # 元の絵で左目・右目を探す列の範囲
+EYE_ROWS = (45, 61)
+MOUTH_BOX = ((OFF + 50, OFF + 59), (56, 63))
+DARK = (48, 49, 68, 255)
+MID = (110, 130, 160, 255)       # 線のふちをなじませる中間の色
+SHINE = (250, 252, 255, 255)
+FACES = {'melted': 'tired', 'hungry': 'half', 'chubby': 'happy', 'fit': 'shine', 'sulky': 'sad'}
+
+
+def lum(c):
+    return (c[0] + c[1] + c[2]) / 3
+
+
+def find_dark(img, xs, ys, th=200):
+    p = img.load()
+    pts = [(x, y) for y in range(*ys) for x in range(*xs) if p[x, y][3] > 200 and lum(p[x, y]) < th]
+    if not pts:
+        return None
+    return min(x for x, _ in pts), max(x for x, _ in pts), min(y for _, y in pts), max(y for _, y in pts)
+
+
+def erase_face(f):
+    """元のコマから目と口を消す（まわりの体の色でぬる）"""
+    g = f.copy()
+    eyes = [find_dark(g, xs, EYE_ROWS) for xs in EYE_BOXES]
+    mouth = find_dark(g, *MOUTH_BOX)
+    if not all(eyes) or not mouth:
+        return g
+    body = g.getpixel((eyes[0][0] - 3, (eyes[0][2] + eyes[0][3]) // 2))
+    p = g.load()
+    for x0, x1, y0, y1 in eyes + [mouth]:
+        for y in range(y0 - 1, y1 + 2):
+            for x in range(x0 - 1, x1 + 2):
+                if p[x, y][3] > 200 and lum(p[x, y]) < 205:
+                    p[x, y] = body
+    return g
+
+
+def face_boxes(plain, blank):
+    """変形後の絵で、目と口がある場所（2枚の差）を、左目・右目・口に分ける"""
+    a, b = plain.load(), blank.load()
+    pts = [(x, y) for y in range(H) for x in range(W) if a[x, y] != b[x, y] and lum(a[x, y]) < 170]
+    if not pts:
+        return None
+    cx = (min(x for x, _ in pts) + max(x for x, _ in pts)) / 2
+    def box(sel):
+        q = [pt for pt in pts if sel(pt)]
+        return (min(x for x, _ in q), max(x for x, _ in q), min(y for _, y in q), max(y for _, y in q)) if q else None
+    width = max(x for x, _ in pts) - min(x for x, _ in pts)
+    left = box(lambda pt: pt[0] < cx - width * 0.25)
+    right = box(lambda pt: pt[0] > cx + width * 0.25)
+    mouth = box(lambda pt: abs(pt[0] - cx) <= width * 0.25)
+    if not (left and right and mouth):
+        return None
+    return [left, right], mouth
+
+
+def draw_face(g, eyes, mouth, kind):
+    mx = (mouth[0] + mouth[1]) // 2
+    my = (mouth[2] + mouth[3]) // 2
+    for i, (x0, x1, y0, y1) in enumerate(eyes):
+        cx = (x0 + x1) // 2
+        mid = (y0 + y1) // 2
+        if kind == 'tired':      # とけた: 力の抜けた横線の目
+            put(g, [(x, mid) for x in range(x0 - 1, x1 + 2)], DARK)
+            put(g, [(x, mid + 1) for x in range(x0, x1 + 1)], MID)
+        elif kind == 'half':     # はらぺこ: 半分とじた目
+            put(g, [(x, y) for y in range(mid, y1 + 1) for x in range(x0, x1 + 1)], DARK)
+            put(g, [(x, mid - 1) for x in range(x0 - 1, x1 + 2)], DARK)
+        elif kind == 'sad':      # しょんぼり: 下半分だけの目と、外へ下がるまぶた
+            put(g, [(x, y) for y in range(mid + 1, y1 + 1) for x in range(x0, x1 + 1)], DARK)
+            outer, inner = (x0 - 1, x1 + 1) if i == 0 else (x1 + 1, x0 - 1)
+            step = 1 if inner > outer else -1
+            xs = list(range(outer, inner + step, step))
+            for k, x in enumerate(xs):
+                put(g, [(x, mid - 1 - (k * 2) // max(1, len(xs) - 1))], DARK)
+        elif kind == 'happy':    # ぽっちゃり: にっこり ^ ^（2ドットの太さ）
+            top = mid - 2
+            arc = [(x0 - 1, top + 3), (x0, top + 2), (x0 + 1, top + 1), (cx, top), (x1 - 1, top + 1), (x1, top + 2), (x1 + 1, top + 3)]
+            if x1 - x0 >= 4:
+                arc += [(cx - 1, top), (cx + 1, top)]
+            put(g, arc, DARK)
+            put(g, [(x, y + 1) for x, y in arc], DARK)
+        elif kind == 'shine':    # ひきしまった: 目はそのまま、きらっとした光を足す
+            put(g, [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)], DARK)
+            put(g, [(x0 + 1, y0 + 1), (x0 + 2, y0 + 1), (x0 + 1, y0 + 2), (x0 + 2, y0 + 2)], SHINE)
+            put(g, [(x1 - 1, y1 - 2)], SHINE)
+    if kind in ('happy', 'shine'):       # 口: にっこり
+        put(g, [(mx - 3, my - 1), (mx - 2, my), (mx - 1, my + 1), (mx, my + 1), (mx + 1, my + 1), (mx + 2, my), (mx + 3, my - 1)], DARK)
+    elif kind == 'sad':                  # 口: への字
+        put(g, [(mx - 3, my + 1), (mx - 2, my), (mx - 1, my - 1), (mx, my - 1), (mx + 1, my - 1), (mx + 2, my), (mx + 3, my + 1)], DARK)
+    elif kind == 'half':                 # 口: ぽかんと開いた小さな口
+        put(g, [(mx - 1, my - 2), (mx, my - 2), (mx + 1, my - 2), (mx - 2, my - 1), (mx + 2, my - 1), (mx - 2, my), (mx + 2, my), (mx - 1, my + 1), (mx, my + 1), (mx + 1, my + 1)], DARK)
+        put(g, [(mx - 1, my - 1), (mx, my - 1), (mx + 1, my - 1), (mx - 1, my), (mx, my), (mx + 1, my)], (190, 80, 100, 255))
+    elif kind == 'tired':                # 口: ふにゃっとした波線
+        put(g, [(mx - 3, my), (mx - 2, my - 1), (mx - 1, my), (mx, my + 1), (mx + 1, my), (mx + 2, my - 1), (mx + 3, my)], DARK)
+
+
+def with_face(fn, frames, kind):
+    plain = fn(frames)
+    blank = fn([erase_face(f) for f in frames])
+    out = []
+    for a, b in zip(plain, blank):
+        boxes = face_boxes(a, b)
+        if boxes is None:
+            out.append(a)      # 見つからなければ元の顔のまま
+            continue
+        draw_face(b, boxes[0], boxes[1], kind)
+        out.append(b)
+    return out
 
 
 EDGE = (60, 130, 190, 255)
@@ -209,7 +328,7 @@ def main():
     frames, duration = load_frames()
     meta = {}
     for name, fn in [('normal', normal), ('melted', melted), ('hungry', hungry), ('chubby', chubby), ('fit', fit), ('sulky', sulky)]:
-        out = fn(frames)
+        out = with_face(fn, frames, FACES[name]) if name in FACES else fn(frames)
         save_gif(out, os.path.join(OUT_DIR, f'{name}.gif'), duration * (2 if name == 'melted' else 1))
         top, cx = head_of(out[0])
         meta[name] = {'headTop': round(top / H, 4), 'headCenterX': round(cx / W, 4)}
