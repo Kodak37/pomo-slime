@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
+import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { PomodoroTimer } from './components/PomodoroTimer'
 import { THEMES } from './components/RoomSettings'
@@ -40,7 +40,12 @@ interface SlimeData {
   mood: number; weight: number; form: Form
   care: Record<Care, number>; lastCare: Care; petsLeft: number
   result?: CareResult
+  /** 最後に集中を終えた時刻（まだなければ null） */
+  lastDoneAt?: string | null
 }
+
+// これより長く間が空いてから開いたら「おかえり」と迎える（#106）。毎日使う人には出ない長さ
+const WELCOME_BACK_MS = 20 * 60 * 60 * 1000
 
 interface Outfit { id: number; bodyColor: string; hatType: string; equipped: boolean }
 
@@ -64,7 +69,9 @@ export default function App() {
   // 今回の集中でする世話。最初は前回と同じものを選んでおく（そのまま1タップで始められるように）
   const [care,         setCare]         = useState<Care | null>(null)
   // スライムの反応（世話・触れ合いのあと）
-  const [reaction,     setReaction]     = useState<{ key: number; text: string } | undefined>()
+  const [reaction,     setReaction]     = useState<{ key: number; text: string; ms?: number } | undefined>()
+  // おかえりは1回開くごとに1度だけ（10秒ごとの更新で何度も出さない）
+  const welcomed = useRef(false)
   // きせかえ・へやの画面（開いているときはどちらのタブか）
   const [wardrobe,     setWardrobe]     = useState<WardrobeTab | null>(null)
   const [showBook,     setShowBook]     = useState(false)
@@ -116,6 +123,16 @@ export default function App() {
     return () => clearInterval(id)
   }, [session, fetchSlime, fetchOutfit])
 
+  // 久しぶりに開いたら、スライムが跳ねて迎える（#106）。弱っていても責めず、また一緒にやろうと誘うだけ
+  useEffect(() => {
+    if (!slime || welcomed.current) return
+    welcomed.current = true
+    if (!slime.lastDoneAt || Date.now() - new Date(slime.lastDoneAt).getTime() < WELCOME_BACK_MS) return
+    setReaction({ key: Date.now(), text: 'おかえり！', ms: 6000 })
+    playSE('pet')
+    showNotif(`${slime.name}はまってたよ。いっしょにやろう`, 6000)
+  }, [slime])
+
   // イラスト帳: 今の姿を「見た」として記録する。初めて見た姿なら知らせる
   useEffect(() => {
     if (!slime?.form) return
@@ -126,7 +143,7 @@ export default function App() {
     }
   }, [slime?.form])
 
-  function showNotif(msg: string) { setNotification(msg); setTimeout(() => setNotification(null), 3000) }
+  function showNotif(msg: string, ms = 3000) { setNotification(msg); setTimeout(() => setNotification(null), ms) }
 
   // 子コンポーネントからの通知（lib/api.ts の notify / notifyError）もここで表示する
   useEffect(() => onNotify(showNotif), [])

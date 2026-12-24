@@ -16,6 +16,8 @@ const state = {
     mood: 64, weight: 50, form: 'happy', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
     // ?pet=1 で休憩中（触れ合える）状態から始まる
     petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
+    // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり、#106）
+    lastDoneAt: minutesAgo(Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 40) as string | null,
     result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
   // ?theme=forest のように指定すると、そのテーマで始まる（スクショCIでテーマごとに撮るため）
@@ -89,7 +91,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
-    Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, w), lastCare: pendingCare, petsLeft: 3 })
+    Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, w), lastCare: pendingCare, petsLeft: 3, lastDoneAt: new Date().toISOString() })
     s.care[pendingCare as 'food'] += 1
     s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
   if (method === 'POST' && path === '/api/pet') {

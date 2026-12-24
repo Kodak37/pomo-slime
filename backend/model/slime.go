@@ -58,6 +58,7 @@ type Slime struct {
 	LastCare       string      `json:"lastCare"`         // 前回選んだ世話（次も最初からこれを選んでおく）
 	PetsLeft       int         `json:"petsLeft"`         // 今の休憩で、あと何回触れ合えるか（休憩中でなければ0）
 	Result         *CareResult `json:"result,omitempty"` // 集中を終えた直後だけ: した世話と変化
+	LastDoneAt     *time.Time  `json:"lastDoneAt"`       // 最後に集中を終えた時刻（まだなければ null）。久しぶりに開いたときの「おかえり」に使う（#106）
 }
 
 type CareCount struct {
@@ -96,13 +97,14 @@ func GetSlime(userID string) (*Slime, error) {
 			-- 最後の完了から間が空いていれば連続は途切れている
 			CASE WHEN (SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id) >= NOW() - INTERVAL '30 minutes'
 					OR s.pomodoro_started_at IS NOT NULL
-				THEN pomodoro_streak ELSE 0 END
+				THEN pomodoro_streak ELSE 0 END,
+			(SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id)
 		FROM slimes s WHERE user_id = $1
 	`, userID)
 	s := &Slime{}
 	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
 		&s.Mood, &s.Weight, &s.Care.Food, &s.Care.Play, &s.Care.Train, &s.LastCare, &s.PetsLeft,
-		&s.TodayCount, &s.Streak); err != nil {
+		&s.TodayCount, &s.Streak, &s.LastDoneAt); err != nil {
 		return nil, err
 	}
 	s.Status = calcStatus(s.Hunger)
