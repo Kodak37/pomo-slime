@@ -11,22 +11,24 @@ fs.mkdirSync(outDir, { recursive: true })
 // 画面ごとの開き方。tab はヘッダーのタブボタンの文字の一部。
 const SCREENS = [
   { id: 'login',    label: 'ログイン',     query: '?demo=logged-out' },
-  { id: 'work',     label: '作業タブ',     tab: '作業' },
-  { id: 'slime',    label: 'スライムタブ', tab: 'スライム' },
-  { id: 'log',      label: 'ログタブ',     tab: 'ログ' },
-  { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
-  { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
-  { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
-  { id: 'minigame-play', label: 'ミニゲーム（遊んでいるところ）', tab: 'スライム', click: ['あそぶ', 'はじめる'] },
-  { id: 'grid',     label: '家具の配置（マス目）', tab: 'スライム', clickSelector: '[data-testid=furniture]' },
-  { id: 'outfit',   label: '着せ替え',     tab: 'スライム', click: 'きせかえ' },
-  // 部屋のテーマ（暖かい部屋は「スライムタブ」で撮れている）
-  { id: 'theme-forest', label: 'テーマ: 夜の森',   query: '?theme=forest', tab: 'スライム' },
-  { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean',  tab: 'スライム' },
-  { id: 'theme-sakura', label: 'テーマ: 桜の部屋', query: '?theme=sakura', tab: 'スライム' },
-  { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night',  tab: 'スライム' },
+  { id: 'onboarding', label: '初めての案内', fresh: true },
+  { id: 'onboarding-3', label: '初めての案内（3枚目）', fresh: true, click: ['つぎへ', 'つぎへ'] },
+  { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },
+  { id: 'log',      label: 'きろく',       tab: 'きろく' },
+  { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
+  { id: 'outfit',   label: '着せ替え',     tab: 'ホーム', click: 'きせかえ' },
+  { id: 'theme-pick', label: '部屋のテーマを選ぶ', tab: 'ホーム', click: 'へや' },
+  // 集中した回数で部屋が育つ（1回目・20回・60回）
+  { id: 'room-1',   label: '部屋: 1回集中',  query: '?count=1',  tab: 'ホーム' },
+  { id: 'room-20',  label: '部屋: 20回集中', query: '?count=20', tab: 'ホーム' },
+  { id: 'room-60',  label: '部屋: 60回集中', query: '?count=60', tab: 'ホーム' },
+  // 部屋のテーマ（暖かい部屋は「ホーム」で撮れている）
+  { id: 'theme-forest', label: 'テーマ: 夜の森',   query: '?theme=forest&count=12',  tab: 'ホーム' },
+  { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean&count=30',   tab: 'ホーム' },
+  { id: 'theme-sakura', label: 'テーマ: 桜の部屋', query: '?theme=sakura&count=60',  tab: 'ホーム' },
+  { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night&count=100',  tab: 'ホーム' },
   // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
-  { id: 'running',  label: '作業中',       tab: '作業', click: 'スタート' },
+  { id: 'running',  label: '集中中',       tab: 'ホーム', click: 'はじめる' },
 ]
 const VIEWPORTS = [
   { id: 'desktop', width: 1280, height: 800 },
@@ -37,8 +39,18 @@ const browser = await chromium.launch()
 const shots = []
 for (const vp of VIEWPORTS) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+  // 初めての案内（#69）は、案内そのものを撮る画面（fresh）以外では出さない
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('shot-fresh')) localStorage.setItem('pomo-slime:onboarded', '1')
+  })
   for (const s of SCREENS) {
     const page = await ctx.newPage()
+    if (s.fresh) {
+      await page.addInitScript(() => {
+        sessionStorage.setItem('shot-fresh', '1')
+        localStorage.removeItem('pomo-slime:onboarded')
+      })
+    }
     const file = `${s.id}-${vp.id}.png`
     try {
       await page.goto(base + (s.query ?? ''), { waitUntil: 'networkidle' })

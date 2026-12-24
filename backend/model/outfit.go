@@ -105,12 +105,22 @@ func EquipOutfit(userID string, id int) ([]Outfit, error) {
 	}
 	defer tx.Rollback()
 
+	// 以前コインで買ったものか、集中した回数で解放されたものなら着られる
 	var owned bool
-	if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM user_outfits WHERE user_id = $1 AND outfit_id = $2)`, userID, id).Scan(&owned); err != nil {
+	var count int
+	if err := tx.QueryRow(`
+		SELECT EXISTS (SELECT 1 FROM user_outfits WHERE user_id = $1 AND outfit_id = $2),
+			COALESCE((SELECT pomodoro_count FROM slimes WHERE user_id = $1), 0)
+	`, userID, id).Scan(&owned, &count); err != nil {
 		return nil, err
 	}
-	if !owned {
+	if !owned && !outfitUnlocked(count, id) {
 		return nil, ErrNotOwned
+	}
+	if !owned {
+		if _, err := tx.Exec(`INSERT INTO user_outfits (user_id, outfit_id, equipped) VALUES ($1, $2, FALSE) ON CONFLICT DO NOTHING`, userID, id); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(`UPDATE user_outfits SET equipped = (outfit_id = $2) WHERE user_id = $1`, userID, id); err != nil {
 		return nil, err

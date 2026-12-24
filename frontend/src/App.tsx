@@ -3,56 +3,56 @@ import type { Session } from '@supabase/supabase-js'
 import { PomodoroTimer } from './components/PomodoroTimer'
 import { THEMES } from './components/RoomSettings'
 import { AuthPage } from './components/AuthPage'
+import { Onboarding } from './components/Onboarding'
+import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 import { initSupabase, getSupabase } from './lib/supabase'
-import { apiJson, setAuthToken, notifyError, onNotify, ApiError } from './lib/api'
+import { apiJson, setAuthToken, notifyError, onNotify } from './lib/api'
 import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
+import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
 const SlimeRoom   = lazy(() => import('./components/SlimeRoom').then(m => ({ default: m.SlimeRoom })))
 const PomodoroLog = lazy(() => import('./components/PomodoroLog').then(m => ({ default: m.PomodoroLog })))
-const MiniGame    = lazy(() => import('./components/MiniGame').then(m => ({ default: m.MiniGame })))
 const Settings    = lazy(() => import('./components/Settings').then(m => ({ default: m.Settings })))
 
 function Loading() {
   return <div className="lazy-loading">よみこみ中…</div>
 }
 
-type Tab = 'work' | 'slime' | 'log' | 'settings'
+// 2026-12-24 の見直しで、作業タブとスライムタブを「ホーム」にまとめた（開いたらスライムがいて、そのまま始められるように）
+type Tab = 'home' | 'log' | 'settings'
 
 interface SlimeData {
   id: string; name: string; hunger: number; coins: number
   pomodoroCount: number; todayCount: number; streak: number; status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
   updatedAt: string; happinessBonus: number
+  unlocks: Unlocks
 }
 
 interface Outfit { id: number; bodyColor: string; hatType: string; equipped: boolean }
 
-const DECAY_PER_MIN = 2 / 5
-function workTabTimer(hunger: number, updatedAt: string): string {
-  const eff = Math.max(0, hunger - (Date.now() - new Date(updatedAt).getTime()) / 60000 * DECAY_PER_MIN)
-  const thresholds = [{ value: 35, label: 'ちょっと元気がなくなる' }, { value: 15, label: '瀕死になる' }]
-  const next = thresholds.find(t => eff > t.value)
-  if (!next) return '今すぐごはんを！'
-  const min = (eff - next.value) / DECAY_PER_MIN
-  if (min < 1)  return `まもなく${next.label}！`
-  if (min < 60) return `約 ${Math.floor(min)} 分後に${next.label}`
-  return `約 ${Math.floor(min/60)}時間${Math.floor(min%60) > 0 ? `${Math.floor(min%60)}分` : ''}後に${next.label}`
+// 集中を終えて回数が prev から next に増えたときに、新しく増えたものの名前
+function newlyUnlocked(prev: number, next: number): string[] {
+  return UNLOCK_RULES.filter(r => r.at > prev && r.at <= next).map(r => r.name)
 }
+
+const KIND_LABEL = { furniture: '家具', outfit: 'きせかえ', theme: '部屋のテーマ' } as const
 
 export default function App() {
   const [authReady,    setAuthReady]    = useState(false)
   const [session,      setSession]      = useState<Session | null>(null)
-  const [tab,          setTab]          = useState<Tab>('work')
+  const [tab,          setTab]          = useState<Tab>('home')
   const [slime,        setSlime]        = useState<SlimeData | null>(null)
   const [notification, setNotification] = useState<string | null>(null)
   const [slimeAlert,   setSlimeAlert]   = useState(false)
   const [timerRunning, setTimerRunning] = useState(false)
-  const [showGame,     setShowGame]     = useState(false)
   const [theme,        setTheme]        = useState('warm')
   const [outfit,       setOutfit]       = useState<Outfit | null>(null)
+  // 初めての人向けの案内。見たことがなければ出す（せっていからもう一度開ける）
+  const [showGuide,    setShowGuide]    = useState(() => !hasSeenOnboarding())
 
   // 部屋のテーマは部屋の中の絵だけを変える。アクセント色は変えない（色の役割がテーマで入れ替わると、緑が「よい状態」なのか「森のテーマ」なのか分からなくなるため）
 
@@ -112,57 +112,46 @@ export default function App() {
     }).catch(notifyError)
   }
 
+  // 集中を終えた瞬間: スライムが元気になったことと、増えたものを伝える
   async function handlePomodoroComplete() {
+    const prev = slime
     try {
-      setSlime(await apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' }))
-      showNotif('完了！コインゲット！')
+      const next = await apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' })
+      setSlime(next)
+      const gained = prev ? Math.max(0, next.hunger - prev.hunger) : 0
+      const added  = prev ? newlyUnlocked(prev.pomodoroCount, next.pomodoroCount) : []
+      showNotif(added.length > 0
+        ? `おつかれさま！${added.join('・')}がふえた`
+        : `おつかれさま！${next.name}が元気になった${gained > 0 ? `（+${gained}）` : ''}`)
     } catch (e) {
-      // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないとコインは出ない
+      // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
       notifyError(e)
-    }
-  }
-
-  function handleBreakStart() {
-    setTimerRunning(false)
-    showNotif('休憩タイム！スライムにごはんをあげよう')
-    setTimeout(() => setTab('slime'), 1600)
-  }
-
-  async function handleFeed(cost: number) {
-    if (!slime || slime.coins < cost) { showNotif('コインが足りない…'); return }
-    try {
-      setSlime(await apiJson<SlimeData>('/api/feed', { method: 'POST', body: JSON.stringify({ cost }) }))
-      showNotif('スライムが喜んでいる！')
-    } catch (e) {
-      notifyError(e)
-      if (e instanceof ApiError && e.code === 'not_enough_coins') fetchSlime()
     }
   }
 
   function handleTabChange(t: Tab) {
-    if (timerRunning && t !== 'work') { showNotif('タイマー作動中！作業タブに戻ろう'); return }
+    if (timerRunning && t !== 'home') { showNotif('集中中です。終わるか止めると開けます'); return }
     setTab(t)
   }
 
   async function handleLogout() {
     await getSupabase().auth.signOut()
     setSlime(null)
-    setTab('work')
+    setTab('home')
   }
 
   const currentTheme = THEMES.find(t => t.id === theme) ?? THEMES[0]
 
   const TABS: { id: Tab; icon: IconName; label: string; badge?: boolean }[] = [
-    { id: 'work',     icon: 'timer', label: '作業' },
-    { id: 'slime',    icon: 'slime', label: 'スライム', badge: slimeAlert },
-    { id: 'log',      icon: 'log',   label: 'ログ' },
-    { id: 'settings', icon: 'gear',  label: '設定' },
+    { id: 'home',     icon: 'slime', label: 'ホーム', badge: slimeAlert },
+    { id: 'log',      icon: 'log',   label: 'きろく' },
+    { id: 'settings', icon: 'gear',  label: 'せってい' },
   ]
 
   // 初期化待ち
   if (!authReady) return (
     <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'var(--bg-wall)' }}>
-      <div style={{ fontFamily:'var(--pixel-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
+      <div style={{ fontFamily:'var(--ui-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
     </div>
   )
 
@@ -172,18 +161,16 @@ export default function App() {
   // スライムデータ読み込み待ち
   if (!slime) return (
     <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'var(--bg-wall)' }}>
-      <div style={{ fontFamily:'var(--pixel-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
+      <div style={{ fontFamily:'var(--ui-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
     </div>
   )
-
-  const timer = workTabTimer(slime.hunger, slime.updatedAt)
 
   return (
     <div className="room-bg" style={{
       backgroundImage: [
         `radial-gradient(circle, ${currentTheme.dot} 1px, transparent 1px)`,
-        // スライムタブでは部屋が自分で壁と床を描くので、背景の床の帯は出さない（境目が2本に見えるため）
-        tab === 'slime'
+        // ホームの部屋は自分で壁と床を描くので、背景の床の帯は出さない（境目が2本に見えるため）
+        tab === 'home' && !timerRunning
           ? 'none'
           : `linear-gradient(to bottom, transparent 0%, transparent 71%, #5c3010 71%, #5c3010 73%, ${currentTheme.floor} 73%, ${currentTheme.floor} 100%)`,
       ].join(', '),
@@ -201,7 +188,7 @@ export default function App() {
       <nav className="app-tabs">
         {TABS.map(t => {
           const active = tab === t.id
-          const locked = timerRunning && t.id !== 'work'
+          const locked = timerRunning && t.id !== 'home'
           return (
             <button key={t.id} onClick={() => handleTabChange(t.id)}
               className={`pixel-btn app-tab${active ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
@@ -209,7 +196,7 @@ export default function App() {
               <span className="app-tab-icon"><Icon name={t.icon} /></span>
               <span>{t.label}</span>
               {t.badge && !active && <span className="tab-dot is-alert" />}
-              {timerRunning && t.id === 'work' && <span className="tab-dot is-running" />}
+              {timerRunning && t.id === 'home' && <span className="tab-dot is-running" />}
             </button>
           )
         })}
@@ -217,24 +204,15 @@ export default function App() {
 
       {/* 通知 */}
       {notification && (
-        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--pixel-font)', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, whiteSpace:'nowrap' }}>
+        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--ui-font)', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, whiteSpace:'nowrap' }}>
           {notification}
         </div>
       )}
 
-      {/* ミニゲーム */}
-      {/* 読み込み待ちは画面ごとに区切る（ひとまとめにすると、待っている間タイマーまで消えてしまうため） */}
-      {showGame && (
-        <Suspense fallback={<Loading />}>
-          <MiniGame
-            onClose={() => { setShowGame(false); fetchSlime() }}
-            onReward={coins => { showNotif(`${coins}コイン獲得！`); fetchSlime() }}
-          />
-        </Suspense>
-      )}
+      {showGuide && <Onboarding onDone={() => { markOnboardingSeen(); setShowGuide(false) }} />}
 
-      {/* スライムタブ */}
-      {tab === 'slime' && (
+      {/* ホーム: 部屋とスライム、その下にタイマー。集中中はタイマーだけにする（VISION: 作業の邪魔をしない） */}
+      {tab === 'home' && !timerRunning && (
         <div style={{ position:'relative', zIndex:2 }}>
           <Suspense fallback={<Loading />}>
           <SlimeRoom
@@ -242,9 +220,8 @@ export default function App() {
             bodyColor={outfit?.bodyColor}
             hatType={outfit?.hatType}
             themeId={theme}
+            height="min(56vh, 520px)"
             onNameUpdate={name => setSlime(s => s ? { ...s, name } : s)}
-            onFeed={handleFeed}
-            onGameOpen={() => setShowGame(true)}
             onThemeChange={setTheme}
             onUpdate={() => { fetchSlime(); fetchOutfit() }}
           />
@@ -252,52 +229,30 @@ export default function App() {
         </div>
       )}
 
-      {/* 作業・ログ・設定タブ */}
-      <div style={{ display: tab === 'slime' ? 'none' : 'block', maxWidth:560, margin:'0 auto', padding:'0 16px 48px', position:'relative', zIndex:2 }}>
+      <div style={{ maxWidth:560, margin:'0 auto', padding: tab === 'home' && !timerRunning ? '16px 16px 48px' : '0 16px 48px', position:'relative', zIndex:2 }}>
 
-        <div style={{ display: tab === 'work' ? 'flex' : 'none', flexDirection:'column', gap:18 }}>
+        <div style={{ display: tab === 'home' ? 'flex' : 'none', flexDirection:'column', gap:14 }}>
           <PomodoroTimer
             onPomodoroComplete={handlePomodoroComplete}
             onWorkStart={handleWorkStart}
             pomodoroCount={slime.pomodoroCount}
             todayCount={slime.todayCount ?? 0}
             streak={slime.streak ?? 0}
-            onBreakStart={handleBreakStart}
             onRunningChange={setTimerRunning}
           />
-          {/* 作業中はタイマーだけにする（VISION: 作業の邪魔をしない）。止めると元に戻る */}
-          {!timerRunning && <>
-          <div className="pixel-box" style={{ padding:'14px 20px' }}>
-            <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
-              <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-text-sub)' }}>スライムのようす</div>
-              <div style={{ display:'flex', gap:18 }}>
-                <span style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-accent)' }}><Icon name="coin" size="1em" className="icon-inline" /> {slime.coins}</span>
-                <span style={{ fontFamily:'var(--pixel-font)', fontSize:13, color: slimeAlert ? 'var(--c-bad)' : 'var(--c-good)' }}>
-                  {slimeAlert ? 'おなかすいた' : '元気'}
-                </span>
-              </div>
+          {/* 次に増えるもの。続ける理由が1つ先に見えるようにする */}
+          {!timerRunning && slime.unlocks?.next && (
+            <div className="pixel-box home-next">
+              あと<strong>{slime.unlocks.next.at - slime.pomodoroCount}回</strong>で{KIND_LABEL[slime.unlocks.next.kind]}「{slime.unlocks.next.name}」がふえる
             </div>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color: slimeAlert ? 'var(--c-bad)' : 'var(--c-text-faint)', lineHeight:1.8 }}>
-              {timer}
-            </div>
-          </div>
-          <div className="pixel-box" style={{ padding:'16px 20px' }}>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color:'var(--c-text-faint)', lineHeight:2.4 }}>
-              <div>▸ 25分タイマーを回してコインをゲット</div>
-              <div>▸ 25分が最高効率（前後するとコイン減）</div>
-              <div>▸ 休憩のあとすぐ次を始めると連続ボーナス</div>
-              <div>▸ 休憩中にスライムにごはんをあげよう</div>
-              <div>▸ 家具を置くとコインボーナスUP！</div>
-            </div>
-          </div>
-          </>}
+          )}
         </div>
 
         {tab === 'log' && <Suspense fallback={<Loading />}><PomodoroLog /></Suspense>}
 
         {tab === 'settings' && (
           <Suspense fallback={<Loading />}>
-            <Settings onGoSlime={() => handleTabChange('slime')} onLogout={handleLogout} />
+            <Settings onGoSlime={() => handleTabChange('home')} onLogout={handleLogout} onShowGuide={() => setShowGuide(true)} />
           </Suspense>
         )}
       </div>
