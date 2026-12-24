@@ -13,6 +13,10 @@ const state = {
     id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
     // ?count=30 のように指定すると、その回数集中した状態で始まる（部屋の育ち方をスクショで見るため）
     pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
+    mood: 64, weight: 50, form: 'happy', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
+    // ?pet=1 で休憩中（触れ合える）状態から始まる
+    petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
+    result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
   // ?theme=forest のように指定すると、そのテーマで始まる（スクショCIでテーマごとに撮るため）
   theme: new URLSearchParams(location.search).get('theme') ?? 'warm',
@@ -25,15 +29,6 @@ const state = {
     { id: 6, name: 'サンタ',       description: 'あかいぼうし',        cost: 150, bodyColor: '#ef4444', hatType: 'santa',  owned: false, equipped: false },
     { id: 7, name: 'うちゅうじん', description: 'ぎんいろのヘルメット', cost: 200, bodyColor: '#94a3b8', hatType: 'helmet', owned: false, equipped: false },
   ],
-  furniture: [
-    { id: 1, name: '木の机',         emoji: '🪵', cost: 100, happinessBonus: 2, floorOnly: false, owned: true,  equipped: true,  x: 24, y: 55, w: 16, h: 12 },
-    { id: 2, name: '本棚',           emoji: '📚', cost: 120, happinessBonus: 3, floorOnly: true,  owned: false, equipped: false, x: 5,  y: 50, w: 9,  h: 16 },
-    { id: 3, name: 'カーテン',       emoji: '🪟', cost: 80,  happinessBonus: 2, floorOnly: false, owned: false, equipped: false, x: 3,  y: 5,  w: 6,  h: 55 },
-    { id: 4, name: 'ラグ',           emoji: '🟫', cost: 60,  happinessBonus: 1, floorOnly: true,  owned: false, equipped: false, x: 27, y: 76, w: 38, h: 5 },
-    { id: 5, name: 'スタンドライト', emoji: '💡', cost: 90,  happinessBonus: 3, floorOnly: true,  owned: false, equipped: false, x: 75, y: 53, w: 5,  h: 14 },
-    { id: 6, name: '観葉植物',       emoji: '🪴', cost: 70,  happinessBonus: 4, floorOnly: true,  owned: true,  equipped: true,  x: 82, y: 58, w: 7,  h: 12 },
-    { id: 7, name: 'ぬいぐるみ',     emoji: '🧸', cost: 110, happinessBonus: 5, floorOnly: true,  owned: false, equipped: false, x: 52, y: 62, w: 7,  h: 8 },
-  ],
   // 直近2週間ぶんの、それらしいログ
   logs: Array.from({ length: 26 }, (_, i) => ({
     id: 100 - i,
@@ -41,6 +36,37 @@ const state = {
     coinsEarned: 10 + (i % 4),
     completedAt: minutesAgo(40 + i * 11 * 60 + (i % 3) * 30),
   })),
+}
+
+// ?form=melted のように指定すると、その姿で始まる（状態ごとの絵をスクショで見るため）
+const FORM_STATE: Record<string, [number, number, number]> = {
+  melted: [8, 50, 50], hungry: [25, 50, 50], sulky: [60, 15, 50], chubby: [90, 70, 85], fit: [80, 70, 15], happy: [85, 80, 50], normal: [50, 50, 50],
+}
+const formParam = new URLSearchParams(location.search).get('form')
+if (formParam && FORM_STATE[formParam]) {
+  const [h, m, w] = FORM_STATE[formParam]
+  Object.assign(state.slime, { hunger: h, mood: m, weight: w, form: formParam })
+}
+// ?seen=all でずかんを全部見た状態にする
+if (new URLSearchParams(location.search).get('seen') === 'all') {
+  localStorage.setItem('pomo-slime:seen-forms', JSON.stringify(Object.keys(FORM_STATE)))
+}
+
+// ?outfit=5 のように指定すると、その着せ替えを着た状態で始まる（帽子の見え方をスクショで見るため）
+const outfitParam = Number(new URLSearchParams(location.search).get('outfit') ?? 0)
+if (outfitParam) state.outfits.forEach(o => { o.equipped = o.id === outfitParam })
+
+// サーバー（backend/model/care.go）と同じ世話の効き方と、姿の決まり方
+const clamp = (v: number) => Math.max(0, Math.min(100, v))
+let pendingCare = 'food'
+function applyCare(care: string, h: number, m: number, w: number, a = 25): [number, number, number] {
+  if (care === 'food') { const n = h + a; if (n > 100) w += Math.floor((n - 100) / 2); h = n }
+  if (care === 'play') { m += a; h -= Math.floor(a / 5) }
+  if (care === 'train') { w -= Math.floor(a / 2); h -= Math.floor(a / 3); m += Math.floor(a / 5) }
+  return [clamp(h), clamp(m), clamp(w)]
+}
+function calcForm(h: number, m: number, w: number) {
+  return h < 15 ? 'melted' : h < 35 ? 'hungry' : m < 30 ? 'sulky' : w >= 75 ? 'chubby' : w <= 25 ? 'fit' : h >= 60 && m >= 60 ? 'happy' : 'normal'
 }
 
 function ok(body: Json, status = 200): Response {
@@ -54,29 +80,27 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/slime')   return ok(s)
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
   if (method === 'GET'  && path === '/api/outfits') return ok(state.outfits)
-  if (method === 'GET'  && path === '/api/furniture') return ok(state.furniture)
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(s) }
-  if (method === 'POST' && path === '/api/pomodoro/start') return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) })
-  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; s.hunger = Math.min(100, s.hunger + 25); s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
-  if (method === 'POST' && path === '/api/feed') { s.coins = Math.max(0, s.coins - 15); s.hunger = Math.min(100, s.hunger + 30); return ok(s) }
-  if (method === 'POST' && path === '/api/minigame/reward') { s.coins += 30; return ok({ awarded: 30, slime: s }) }
-  if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/(buy|equip)$/))) {
+  if (method === 'POST' && path === '/api/pomodoro/start') { pendingCare = String(body.care ?? 'food'); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
+  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
+    const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
+    s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
+    Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, w), lastCare: pendingCare, petsLeft: 3 })
+    s.care[pendingCare as 'food'] += 1
+    s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
+  if (method === 'POST' && path === '/api/pet') {
+    if (s.petsLeft <= 0) return ok({ error: 'pet_not_now' }, 409)
+    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.weight); return ok(s)
+  }
+  if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/equip$/))) {
     const id = Number(m[1])
-    state.outfits.forEach(o => {
-      if (m![2] === 'buy' && o.id === id) o.owned = true
-      if (m![2] === 'equip' && o.owned) o.equipped = o.id === id
-    })
+    // 以前買ったものか、集中した回数で解放されたものだけ着られる（サーバーと同じ）
+    if (!state.outfits.some(o => o.id === id && (o.owned || s.unlocks.outfits.includes(id)))) return ok({ error: 'not_owned' }, 409)
+    state.outfits.forEach(o => { o.equipped = o.id === id })
     return ok(state.outfits)
   }
-  if (method === 'POST' && (m = path.match(/^\/api\/furniture\/(\d+)\/(buy|toggle)$/))) {
-    const f = state.furniture.find(x => x.id === Number(m![1]))
-    if (f && m[2] === 'buy') f.owned = true
-    if (f && m[2] === 'toggle' && f.owned) f.equipped = !f.equipped
-    return ok(state.furniture)
-  }
-  if (method === 'PUT' && /^\/api\/furniture\/\d+\/layout$/.test(path)) return ok({ ok: true })
   return ok({ error: 'not found in demo' }, 404)
 }
 

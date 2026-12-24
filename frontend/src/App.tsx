@@ -3,6 +3,9 @@ import type { Session } from '@supabase/supabase-js'
 import { PomodoroTimer } from './components/PomodoroTimer'
 import { THEMES } from './components/RoomSettings'
 import { AuthPage } from './components/AuthPage'
+import type { WardrobeTab } from './components/Wardrobe'
+import { markSeen } from './lib/formBook'
+import { FORM_BOOK } from './art/slimeArt'
 import { Onboarding } from './components/Onboarding'
 import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 import { initSupabase, getSupabase } from './lib/supabase'
@@ -11,11 +14,15 @@ import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
+import { CARES, careMessage, type Care, type CareResult, type Form } from './lib/care'
+import { playSE } from './lib/se'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
 const SlimeRoom   = lazy(() => import('./components/SlimeRoom').then(m => ({ default: m.SlimeRoom })))
 const PomodoroLog = lazy(() => import('./components/PomodoroLog').then(m => ({ default: m.PomodoroLog })))
+const Wardrobe    = lazy(() => import('./components/Wardrobe').then(m => ({ default: m.Wardrobe })))
+const SlimeBook   = lazy(() => import('./components/SlimeBook').then(m => ({ default: m.SlimeBook })))
 const Settings    = lazy(() => import('./components/Settings').then(m => ({ default: m.Settings })))
 
 function Loading() {
@@ -30,6 +37,9 @@ interface SlimeData {
   pomodoroCount: number; todayCount: number; streak: number; status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
   updatedAt: string; happinessBonus: number
   unlocks: Unlocks
+  mood: number; weight: number; form: Form
+  care: Record<Care, number>; lastCare: Care; petsLeft: number
+  result?: CareResult
 }
 
 interface Outfit { id: number; bodyColor: string; hatType: string; equipped: boolean }
@@ -51,6 +61,13 @@ export default function App() {
   const [timerRunning, setTimerRunning] = useState(false)
   const [theme,        setTheme]        = useState('warm')
   const [outfit,       setOutfit]       = useState<Outfit | null>(null)
+  // 今回の集中でする世話。最初は前回と同じものを選んでおく（そのまま1タップで始められるように）
+  const [care,         setCare]         = useState<Care | null>(null)
+  // スライムの反応（世話・触れ合いのあと）
+  const [reaction,     setReaction]     = useState<{ key: number; text: string } | undefined>()
+  // きせかえ・へやの画面（開いているときはどちらのタブか）
+  const [wardrobe,     setWardrobe]     = useState<WardrobeTab | null>(null)
+  const [showBook,     setShowBook]     = useState(false)
   // 初めての人向けの案内。見たことがなければ出す（せっていからもう一度開ける）
   const [showGuide,    setShowGuide]    = useState(() => !hasSeenOnboarding())
 
@@ -99,16 +116,27 @@ export default function App() {
     return () => clearInterval(id)
   }, [session, fetchSlime, fetchOutfit])
 
+  // イラスト帳: 今の姿を「見た」として記録する。初めて見た姿なら知らせる
+  useEffect(() => {
+    if (!slime?.form) return
+    markSeen('normal')
+    if (markSeen(slime.form) && slime.form !== 'normal') {
+      const name = FORM_BOOK.find(f => f.form === slime.form)?.name
+      if (name) setTimeout(() => showNotif(`ずかんに「${name}」がのった`), 3200)
+    }
+  }, [slime?.form])
+
   function showNotif(msg: string) { setNotification(msg); setTimeout(() => setNotification(null), 3000) }
 
   // 子コンポーネントからの通知（lib/api.ts の notify / notifyError）もここで表示する
   useEffect(() => onNotify(showNotif), [])
 
   async function handleWorkStart(durationMin: number) {
+    playSE('start')
     // 失敗しても作業は止めない（完了時にサーバーが判定する）
     await apiJson('/api/pomodoro/start', {
       method: 'POST',
-      body: JSON.stringify({ durationMin }),
+      body: JSON.stringify({ durationMin, care: care ?? slime?.lastCare ?? 'food' }),
     }).catch(notifyError)
   }
 
@@ -118,19 +146,34 @@ export default function App() {
     try {
       const next = await apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' })
       setSlime(next)
-      const gained = prev ? Math.max(0, next.hunger - prev.hunger) : 0
       const added  = prev ? newlyUnlocked(prev.pomodoroCount, next.pomodoroCount) : []
-      showNotif(added.length > 0
-        ? `おつかれさま！${added.join('・')}がふえた`
-        : `おつかれさま！${next.name}が元気になった${gained > 0 ? `（+${gained}）` : ''}`)
+      const msg = next.result ? careMessage(next.name, next.result) : `おつかれさま！${next.name}が元気になった`
+      showNotif(added.length > 0 ? `${msg}。${added.join('・')}がふえた` : msg)
+      // 世話の音のあとに、増えたものがあればきらきら
+      if (next.result) playSE(next.result.care)
+      if (added.length > 0) setTimeout(() => playSE('unlock'), 700)
+      setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
     } catch (e) {
       // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
       notifyError(e)
     }
   }
 
+  // 休憩中の触れ合い（なでる）。休憩が延びないよう、サーバーが回数と時間を絞っている
+  async function handlePet() {
+    try {
+      setSlime(await apiJson<SlimeData>('/api/pet', { method: 'POST' }))
+      playSE('pet')
+      setReaction({ key: Date.now(), text: 'えへへ' })
+    } catch (e) {
+      notifyError(e)
+      fetchSlime()
+    }
+  }
+
   function handleTabChange(t: Tab) {
-    if (timerRunning && t !== 'home') { showNotif('集中中です。終わるか止めると開けます'); return }
+    if (timerRunning && t !== 'home') { playSE('error'); showNotif('集中中です。終わるか止めると開けます'); return }
+    if (t !== tab) playSE('tab')
     setTab(t)
   }
 
@@ -204,9 +247,29 @@ export default function App() {
 
       {/* 通知 */}
       {notification && (
-        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--ui-font)', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, whiteSpace:'nowrap' }}>
+        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--ui-font)', fontSize:13, fontWeight:700, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, width:'max-content', maxWidth:'90vw', textAlign:'center', lineHeight:1.6 }}>
           {notification}
         </div>
+      )}
+
+      {wardrobe && (
+        <Suspense fallback={<Loading />}>
+        <Wardrobe
+          initialTab={wardrobe}
+          count={slime.pomodoroCount}
+          furniture={slime.unlocks?.furniture ?? []}
+          themeId={theme}
+          onThemeChange={setTheme}
+          onOutfitChange={() => { fetchSlime(); fetchOutfit() }}
+          onClose={() => setWardrobe(null)}
+        />
+        </Suspense>
+      )}
+
+      {showBook && (
+        <Suspense fallback={<Loading />}>
+          <SlimeBook bodyColor={outfit?.bodyColor} onClose={() => setShowBook(false)} />
+        </Suspense>
       )}
 
       {showGuide && <Onboarding onDone={() => { markOnboardingSeen(); setShowGuide(false) }} />}
@@ -222,8 +285,9 @@ export default function App() {
             themeId={theme}
             height="min(56vh, 520px)"
             onNameUpdate={name => setSlime(s => s ? { ...s, name } : s)}
-            onThemeChange={setTheme}
-            onUpdate={() => { fetchSlime(); fetchOutfit() }}
+            reaction={reaction}
+            onOpenWardrobe={setWardrobe}
+            onOpenBook={() => setShowBook(true)}
           />
           </Suspense>
         </div>
@@ -232,6 +296,31 @@ export default function App() {
       <div style={{ maxWidth:560, margin:'0 auto', padding: tab === 'home' && !timerRunning ? '16px 16px 48px' : '0 16px 48px', position:'relative', zIndex:2 }}>
 
         <div style={{ display: tab === 'home' ? 'flex' : 'none', flexDirection:'column', gap:14 }}>
+          {/* 休憩中だけ、スライムと触れ合える */}
+          {!timerRunning && slime.petsLeft > 0 && (
+            <button onClick={handlePet} className="pixel-btn pet-btn">
+              <Icon name="heart" size="1.1em" />{slime.name}をなでる<span className="pet-left">あと{slime.petsLeft}回</span>
+            </button>
+          )}
+          {/* 今回の世話。最後まで集中すると、この世話をしてあげられる */}
+          {!timerRunning && (
+            <div className="pixel-box care-pick" role="radiogroup" aria-label="今回の世話">
+              <div className="care-pick-title">今回の世話</div>
+              <div className="care-pick-row">
+                {CARES.map(c => {
+                  const on = (care ?? slime.lastCare ?? 'food') === c.id
+                  return (
+                    <button key={c.id} role="radio" aria-checked={on} onClick={() => { playSE('select'); setCare(c.id) }}
+                      className={`pixel-btn care-btn${on ? ' is-on' : ''}`}>
+                      <Icon name={c.icon} size="1.4em" />
+                      <span className="care-name">{c.label}</span>
+                      <span className="care-effect">{c.effect}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
           <PomodoroTimer
             onPomodoroComplete={handlePomodoroComplete}
             onWorkStart={handleWorkStart}

@@ -611,17 +611,6 @@ body {
 
 /* 家具を選んでいる間に出すマス目（線の間隔は lib/roomGrid.ts の数で SlimeRoom が描く） */
 /* 着せ替えの選択肢: その色のスライム */
-.outfit-preview {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-.outfit-slime { width: 44px; height: 44px; image-rendering: pixelated; }
-.outfit-hat { position: absolute; top: 0; left: 50%; width: 22px; height: 16px; transform: translateX(-50%); z-index: 1; }
 
 .settings-stepper { display: flex; gap: var(--sp-2); flex-shrink: 0; }
 
@@ -648,3 +637,70 @@ body {
 .onb-title { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-family: var(--ui-font); font-weight: 700; font-size: var(--fs-l); color: var(--c-accent); }
 .onb-body { margin: 0; font-family: var(--text-font); font-size: var(--fs-m); line-height: 1.8; color: var(--c-text-sub); text-align: left; }
 .onb-actions { display: flex; gap: var(--sp-3); margin-top: var(--sp-2); }
+
+/* ホーム: 今回の世話を選ぶ */
+.care-pick { padding: 12px 14px; }
+.care-pick-title { font-family: var(--ui-font); font-size: var(--fs-s); color: var(--c-text-sub); margin-bottom: var(--sp-2); }
+.care-pick-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.care-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 4px;
+  background: var(--c-surface-2); color: var(--c-text-sub); border-color: var(--c-line);
+}
+.care-btn.is-on { background: rgba(242, 162, 58, 0.14); color: var(--c-accent); border-color: var(--c-accent); }
+.care-name { font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; }
+.care-effect { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); }
+
+/* 休憩中の触れ合い */
+.pet-btn {
+  display: flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  padding: 12px; font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700;
+  background: var(--c-surface); color: var(--c-good); border-color: var(--c-good);
+}
+.pet-left { font-weight: normal; font-size: var(--fs-xs); color: var(--c-text-faint); }
+/* スマホでは「トレーニング」が折り返さないよう、世話の名前を少し小さくする */
+@media (max-width: 480px) {
+  .care-name { font-size: var(--fs-s); white-space: nowrap; }
+}
+
+/* ── きせかえ・へや（#93）: 上にプレビュー、下に横に流れるカード ── */
+.wd {
+  --phase: var(--c-accent);
+  position: fixed; inset: 0; z-index: 150;
+  display: flex; flex-direction: column;
+  background: var(--c-bg);
+}
+.wd-head { display: flex; justify-content: space-between; align-items: center; gap: var(--sp-3); padding: 10px 12px; }
+.wd-tabs { display: flex; gap: var(--sp-2); }
+.wd-tab { padding: 8px 18px; font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; background: var(--c-surface-2); color: var(--c-text-sub); border-color: var(--c-line); }
+.wd-tab.is-on { background: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
+.wd-close { padding: 8px 12px; font-family: var(--ui-font); font-size: var(--fs-s); }
+.wd-preview { position: relative; flex: 1; min-height: 220px; overflow: hidden; border-top: 2px solid var(--c-line); border-bottom: 2px solid var(--c-line); }
+.wd-slime { position: absolute !important; left: 50%; top: 82%; transform: translate(-50%, -100%); z-index: 10; }
+.wd-list {
+  display: flex; gap: var(--sp-2); overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 12px; background: var(--c-surface);
+}
+.wd-card {
+  flex: 0 0 auto; width: 112px; scroll-snap-align: start;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px;
+  background: var(--c-surface-2); color: var(--c-text); border-color: var(--c-line);
+}
+.wd-card.is-on { border-color: var(--c-accent); background: rgba(242, 162, 58, 0.14); }
+.wd-card.is-locked { opacity: 0.5; }
+.wd-card-name { font-family: var(--ui-font); font-size: var(--fs-s); font-weight: 700; white-space: nowrap; }
+.wd-card-sub { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); min-height: 1.4em; text-align: center; }
+.wd-swatch { position: relative; width: 64px; height: 48px; border: 2px solid rgba(255,255,255,0.12); overflow: hidden; display: block; }
+.wd-swatch > span { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; }
+.wd-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--c-surface); display: flex; justify-content: center; }
+.wd-decide { min-width: 200px; font-family: var(--ui-font); font-weight: 700; }
+.wd-decide:disabled { opacity: 0.4; }
+
+/* ── スライムずかん（#87） ── */
+.book-title { font-family: var(--ui-font); font-size: var(--fs-l); font-weight: 700; color: var(--c-accent); }
+.book-count { font-family: var(--num-font); font-size: var(--fs-xs); color: var(--c-text-sub); margin-left: var(--sp-2); }
+.book-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); padding: 12px; align-content: start; }
+.book-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; text-align: center; }
+.book-name { font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; color: var(--c-text); }
+.book-card.is-unknown .book-name { color: var(--c-text-faint); }
+.book-how { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-sub); line-height: 1.6; }

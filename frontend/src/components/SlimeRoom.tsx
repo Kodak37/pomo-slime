@@ -1,20 +1,21 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Customization } from './Customization'
-import { RoomSettings, THEMES } from './RoomSettings'
+import { THEMES } from './RoomSettings'
 import { apiJson, notifyError } from '../lib/api'
 import { Icon } from '../art/Icon'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
-import { ITEM_ART } from '../art/items'
+import { SlimeFigure } from './SlimeFigure'
+import { slimeArtFor } from '../art/slimeArt'
+import { FORM_LABEL, type Form } from '../lib/care'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { DECAY_PER_MIN } from '../lib/hunger'
+import { playSE } from '../lib/se'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
 const WINDOW_UNIT = 1.4
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
-type ActivePanel = 'outfit' | 'room' | null
 
 interface SlimeData {
   name: string
@@ -23,6 +24,8 @@ interface SlimeData {
   status: SlimeStatus
   updatedAt: string
   unlocks?: { furniture: number[] }
+  mood?: number
+  form?: Form
 }
 
 interface Props {
@@ -33,24 +36,27 @@ interface Props {
   onNameUpdate: (name: string) => void
   /** 部屋の高さ（CSSの値）。ホームではタイマーの上に収まる高さにする */
   height?: string
-  onThemeChange?: (theme: string) => void
-  onUpdate?: () => void
+  /** スライムの反応（世話・触れ合いのあと）。key が変わるたびに、ひとことを出して少し跳ねる */
+  reaction?: { key: number; text: string }
+  /** きせかえ・へやの画面を開く */
+  onOpenWardrobe?: (tab: 'outfit' | 'room') => void
+  /** スライムずかん（#87）を開く */
+  onOpenBook?: () => void
 }
 
 // ────────────── 定数 ──────────────
 const WALL_RATIO  = 0.65
 const FLOOR_MAX_Y = 88  // 床エリアの下限（%）。ボトムバー分を除く
 
-const SPEED: Record<SlimeStatus, number> = {
-  dying: 0.04, hungry: 0.14, normal: 0.28, slightly_happy: 0.48, happy: 0.82,
+// 姿ごとの歩く速さ。とけているときはほとんど動かない
+const SPEED: Record<Form, number> = {
+  melted: 0.03, hungry: 0.12, sulky: 0.14, chubby: 0.18, normal: 0.28, fit: 0.6, happy: 0.82,
 }
 
-const STATUS_CFG: Record<SlimeStatus, { gif: string; label: string; color: string; extraFilter: string; opacity: number }> = {
-  dying:          { gif: '/slime/idle.gif', label: '元気がない…',       color: 'var(--c-text-faint)', extraFilter: 'grayscale(85%) brightness(0.45)', opacity: 0.5  },
-  hungry:         { gif: '/slime/idle.gif', label: 'おなかすいた…',     color: 'var(--c-bad)', extraFilter: 'saturate(0.5) brightness(0.7)',   opacity: 0.8  },
-  normal:         { gif: '/slime/idle.gif', label: 'ふつう〜',           color: 'var(--c-text-sub)', extraFilter: '',                                opacity: 1    },
-  slightly_happy: { gif: '/slime/jump.gif', label: 'たのしいな！',       color: 'var(--c-good)', extraFilter: '',                                opacity: 1    },
-  happy:          { gif: '/slime/move.gif', label: '元気いっぱい！！',   color: 'var(--c-good)', extraFilter: '',                                opacity: 1    },
+// ひとことの色（よい・わるい・ふつう）
+const FORM_COLOR: Record<Form, string> = {
+  melted: 'var(--c-bad)', hungry: 'var(--c-bad)', sulky: 'var(--c-text-sub)',
+  chubby: 'var(--c-text-sub)', normal: 'var(--c-text-sub)', fit: 'var(--c-good)', happy: 'var(--c-good)',
 }
 
 
@@ -60,11 +66,6 @@ const THRESHOLDS    = [
 ]
 
 // ────────────── ユーティリティ ──────────────
-function buildFilter(bodyColor: string, status: SlimeStatus): string {
-  const extra = STATUS_CFG[status].extraFilter
-  if (status === 'dying') return extra
-  return `${slimeColorFilter(bodyColor)}${extra ? ' ' + extra : ''}`
-}
 
 function calcTimeMsg(hunger: number, updatedAt: string): string | null {
   const elapsed = (Date.now() - new Date(updatedAt).getTime()) / 60000
@@ -77,19 +78,28 @@ function calcTimeMsg(hunger: number, updatedAt: string): string | null {
   return `約${Math.floor(min / 60)}時間後に${next.label}`
 }
 
-// ────────────── 帽子 ──────────────
-function Hat({ type }: { type: string }) {
-  // 帽子もドット絵（スライムの頭にのるよう、下を少し重ねる）
-  if (type === 'crown' || type === 'santa' || type === 'helmet') {
-    return <PixelArt art={ITEM_ART[type]} style={{ display: 'block', width: 26, height: 20, margin: '0 auto -6px' }} />
-  }
-  return null
+// ────────────── 状態のメーター ──────────────
+function StatBar({ label, value, segs }: { label: string; value: number; segs: number }) {
+  const filled = Math.round((value / 100) * segs)
+  const color = value >= 60 ? 'var(--c-good)' : value >= 30 ? 'var(--c-accent)' : 'var(--c-bad)'
+  return (
+    <div style={{ marginBottom: 6 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 4 }}>
+        <span>{label}</span><span style={{ fontFamily: 'var(--num-font)', fontSize: 10 }}>{value}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 2 }} role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+        {Array.from({ length: segs }).map((_, i) => (
+          <div key={i} style={{ width: 13, height: 8, background: i < filled ? color : 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.06)' }} />
+        ))}
+      </div>
+    </div>
+  )
 }
 
 // ────────────── 部屋（壁・巾木・床） ──────────────
 // 以前は画面全体の背景に床の帯を描いていたが、部屋の高さと位置がずれ、境目が2本あるように見えていた。
 // 部屋の中で壁と床を描き分け、境目には巾木（壁の下の板）を置く
-function RoomDecorations({ themeId }: { themeId: string }) {
+export function RoomDecorations({ themeId }: { themeId: string }) {
   const t = THEMES.find(x => x.id === themeId) ?? THEMES[0]
   const scene = THEME_SCENES[t.id] ?? THEME_SCENES.warm
   const floor = floorBackground(scene.floor, t.boardLine)
@@ -152,7 +162,7 @@ const FURNITURE_SPOTS: Record<number, { left: number; base?: number; top?: numbe
   7: { left: 68, base: 80 },             // ぬいぐるみ（床）
 }
 
-function RoomFurniture({ ids }: { ids: number[] }) {
+export function RoomFurniture({ ids }: { ids: number[] }) {
   return <>
     {ids.map(id => {
       const art = FURNITURE_ART[id]
@@ -174,85 +184,15 @@ function RoomFurniture({ ids }: { ids: number[] }) {
   </>
 }
 
-// ────────────── パネルモーダル ──────────────
-function PanelModal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  const [height, setHeight] = useState(320)
-  const dragging = useRef(false)
-  const startY   = useRef(0)
-  const startH   = useRef(0)
-
-  useEffect(() => {
-    function onKeyDown(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
-
-  function onDragDown(e: React.PointerEvent) {
-    dragging.current = true
-    startY.current   = e.clientY
-    startH.current   = height
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  }
-  function onDragMove(e: React.PointerEvent) {
-    if (!dragging.current) return
-    const newH = Math.max(120, Math.min(560, startH.current + (startY.current - e.clientY)))
-    setHeight(newH)
-  }
-  function onDragUp() { dragging.current = false }
-
-  return (
-    <>
-      {/* パネル本体 */}
-      {/* 下の操作ボタン（room-dock）の上に出す。以前は bottom: 0 で、パネルの下の方がボタンに隠れていた */}
-      <div style={{
-        position: 'absolute', bottom: 'var(--dock-h)', left: 0, right: 0,
-        height, zIndex: 21,
-        background: 'rgba(10,5,1,0.96)',
-        borderTop: '2px solid rgba(255,255,255,0.12)',
-        backdropFilter: 'blur(4px)',
-        display: 'flex', flexDirection: 'column',
-      }}>
-        {/* ドラッグハンドル */}
-        <div
-          onPointerDown={onDragDown}
-          onPointerMove={onDragMove}
-          onPointerUp={onDragUp}
-          onPointerCancel={onDragUp}
-          style={{
-            width: '100%', height: 22, flexShrink: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            cursor: 'ns-resize', touchAction: 'none',
-          }}
-        >
-          <div style={{ width: 44, height: 4, background: 'rgba(255,255,255,0.2)', borderRadius: 2 }} />
-        </div>
-        {/* ヘッダー */}
-        <div style={{
-          padding: '0 16px 10px',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          flexShrink: 0,
-        }}>
-          <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{title}</div>
-          <button onClick={onClose} className="pixel-btn" style={{ padding: '4px 12px', fontSize: 10 }}>✕ とじる</button>
-        </div>
-        {/* コンテンツ */}
-        <div style={{ flex: 1, overflowY: 'scroll', padding: '0 12px 24px', WebkitOverflowScrolling: 'touch' } as React.CSSProperties}>
-          {children}
-        </div>
-      </div>
-    </>
-  )
-}
 
 // ────────────── メインコンポーネント ──────────────
 export function SlimeRoom({
   slime, bodyColor = '#4ade80', hatType = 'none', themeId = 'warm',
-  onNameUpdate, onThemeChange, onUpdate, height = 'calc(100vh - 155px)',
+  onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe, onOpenBook,
 }: Props) {
   const roomRef        = useRef<HTMLDivElement>(null)
   const [editing, setEditing]       = useState(false)
   const [nameInput, setNameInput]   = useState(slime.name)
-  const [activePanel, setActivePanel] = useState<ActivePanel>(null)
   const [isDragging, setIsDragging] = useState(false)
   const isDraggingRef               = useRef(false)
 
@@ -265,15 +205,23 @@ export function SlimeRoom({
   const idleTimer             = useRef<ReturnType<typeof setTimeout> | null>(null)
   const idleScheduled         = useRef(false)
 
-  const cfg        = STATUS_CFG[slime.status] ?? STATUS_CFG.normal
-  const imgFilter  = buildFilter(bodyColor, slime.status)
+  // 姿は絵そのもので表す（#87）。色は着せ替えの色だけ
+  const form: Form = slime.form ?? 'normal'
+  const imgFilter  = slimeColorFilter(bodyColor)
   const timeMsg    = calcTimeMsg(slime.hunger, slime.updatedAt)
   const isCritical = slime.status === 'hungry' || slime.status === 'dying'
-  const speed      = SPEED[slime.status] ?? 0.3
+  const speed      = SPEED[form] ?? 0.3
 
   const segs   = 12
-  const filled = Math.round((slime.hunger / 100) * segs)
-  const barColor = slime.hunger >= 60 ? 'var(--c-good)' : slime.hunger >= 30 ? 'var(--c-accent)' : 'var(--c-bad)'
+
+  // 世話・触れ合いの反応: しばらくひとことを出して跳ねる
+  const [reacting, setReacting] = useState<string | null>(null)
+  useEffect(() => {
+    if (!reaction) return
+    setReacting(reaction.text)
+    const id = setTimeout(() => setReacting(null), 2200)
+    return () => clearTimeout(id)
+  }, [reaction])
 
   const pickTarget = useCallback(() => {
     setTarget({
@@ -322,12 +270,10 @@ export function SlimeRoom({
   }, [target, speed, pickTarget, floorY])
 
   // idle 中・dying・hungry は待機。happy は歩き、slightly_happy はジャンプ。
-  const activeGif =
-    !isIdle && slime.status === 'happy'          ? '/slime/move.gif'
-    : !isIdle && slime.status === 'slightly_happy' ? '/slime/jump.gif'
-    : '/slime/idle.gif'
+  const art = slimeArtFor(form, !isIdle, !!reacting)
 
   function handleSlimePointerDown(e: React.PointerEvent) {
+    playSE('squish')
     e.preventDefault()
     isDraggingRef.current = true
     setIsDragging(true)
@@ -366,9 +312,6 @@ export function SlimeRoom({
     }
   }
 
-  function togglePanel(panel: ActivePanel) {
-    setActivePanel(v => v === panel ? null : panel)
-  }
 
 
   return (
@@ -425,17 +368,8 @@ export function SlimeRoom({
             </div>
           )}
 
-          <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 6 }}>げんき</div>
-          <div style={{ display: 'flex', gap: 2, marginBottom: 5 }}>
-            {Array.from({ length: segs }).map((_, i) => (
-              <div key={i} style={{
-                width: 13, height: 10,
-                background: i < filled ? barColor : 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.06)',
-              }} />
-            ))}
-          </div>
-          <div style={{ fontFamily: 'var(--num-font)', fontSize: 12, color: 'var(--c-text-faint)' }}>{slime.hunger}/100</div>
+          <StatBar label="おなか" value={slime.hunger} segs={segs} />
+          {slime.mood !== undefined && <StatBar label="ごきげん" value={slime.mood} segs={segs} />}
 
           {timeMsg && (
             <div style={{ marginTop: 8, fontFamily: 'var(--ui-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
@@ -465,23 +399,16 @@ export function SlimeRoom({
           touchAction: 'none',
         }}
       >
-        <div className="slime-bubble" style={{ color: cfg.color }}>{cfg.label}</div>
+        <div className="slime-bubble" style={{ color: reacting ? 'var(--c-good)' : FORM_COLOR[form] }}>
+          {reacting ?? FORM_LABEL[form]}
+        </div>
 
-        <Hat type={hatType} />
-        <img
-          src={activeGif}
-          alt="slime"
-          style={{
-            width: 120,
-            height: 120,
-            objectFit: 'contain',
-            imageRendering: 'pixelated',
-            filter: imgFilter,
-            opacity: cfg.opacity,
-            transform: facingLeft && !isIdle ? 'scaleX(-1)' : 'scaleX(1)',
-            transition: 'opacity 0.4s',
-            display: 'block',
-          }}
+        <SlimeFigure
+          art={art}
+          size={120}
+          filter={imgFilter}
+          flip={facingLeft && !isIdle}
+          hatType={hatType}
         />
 
         <div style={{
@@ -494,27 +421,21 @@ export function SlimeRoom({
       </div>
 
       {/* ────── オーバーレイパネル ────── */}
-      {activePanel === 'outfit' && (
-        <PanelModal title="きせかえ" onClose={() => setActivePanel(null)}>
-          <Customization count={slime.pomodoroCount} onUpdate={() => { onUpdate?.() }} />
-        </PanelModal>
-      )}
-
-      {activePanel === 'room' && onThemeChange && (
-        <PanelModal title="へやのテーマ" onClose={() => setActivePanel(null)}>
-          <RoomSettings currentTheme={themeId} count={slime.pomodoroCount} onThemeChange={t => { onThemeChange(t); }} />
-        </PanelModal>
-      )}
 
       {/* ────── HUD: 下部 ──────
           5つを1列に並べる。狭い画面でも折り返さないよう、アイコンの下に文字を置く */}
       <nav className="room-dock">
-        <button onClick={() => togglePanel('outfit')} className={`pixel-btn room-dock-btn${activePanel === 'outfit' ? ' is-active' : ''}`}>
+        <button onClick={() => { playSE('tap'); onOpenWardrobe?.('outfit') }} className="pixel-btn room-dock-btn">
           <span className="room-dock-icon"><Icon name="shirt" /></span>きせかえ
         </button>
-        {onThemeChange && (
-          <button onClick={() => togglePanel('room')} className={`pixel-btn room-dock-btn${activePanel === 'room' ? ' is-active' : ''}`}>
+        {onOpenWardrobe && (
+          <button onClick={() => { playSE('tap'); onOpenWardrobe('room') }} className="pixel-btn room-dock-btn">
             <span className="room-dock-icon"><Icon name="house" /></span>へや
+          </button>
+        )}
+        {onOpenBook && (
+          <button onClick={() => { playSE('tap'); onOpenBook() }} className="pixel-btn room-dock-btn">
+            <span className="room-dock-icon"><Icon name="log" /></span>ずかん
           </button>
         )}
       </nav>

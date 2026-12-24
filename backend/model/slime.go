@@ -39,51 +39,31 @@ func focusFeed(durationMin int) int {
 	return ClampDuration(durationMin)
 }
 
-// ErrNotEnoughCoins はコインが足りないことを表す（餌やり・購入）。
-// 以前は黙って現状を返していたので、画面で理由が分からなかった。
-var ErrNotEnoughCoins = errors.New("not enough coins")
-
-// ErrMinigameCooldown はミニゲーム報酬のクールダウン中であることを表す。
-var ErrMinigameCooldown = errors.New("minigame cooldown")
-
-// ErrUnknownGame は未知のミニゲームIDが指定されたことを表す。
-var ErrUnknownGame = errors.New("unknown game")
-
-// minigameCooldown は連続請求による稼ぎを防ぐためのクールダウン。
-const minigameCooldown = 20 * time.Second
-
-// feedFoods は餌の cost -> 空腹回復量 のサーバー固定定義。
-// クライアントは cost で餌を選ぶだけで、コスト・回復量はここで確定させる。
-var feedFoods = map[int]int{
-	5:  10, // きのこ
-	15: 30, // おにぎり
-	30: 60, // ステーキ
-}
-
-type gameRule struct {
-	rate        int // 生スコア1点あたりのコイン
-	maxPerClaim int // 1回の請求で獲得できるコイン上限
-}
-
-// gameRules は各ミニゲームの単価と上限のサーバー定数。
-// 2026-12-24 にミニゲームを「スライムあわせ」1つに作り直した（#60）。
-// スコアは 15手で 50〜150 点くらいになるので、1点=1コイン・1回100コインまでにしている。
-var gameRules = map[string]gameRule{
-	"merge": {rate: 1, maxPerClaim: 100},
-}
-
 type Slime struct {
-	ID             string    `json:"id"`
-	Name           string    `json:"name"`
-	Hunger         int       `json:"hunger"` // 取得した時点（UpdatedAt）の空腹度
-	Coins          int       `json:"coins"`
-	PomodoroCount  int       `json:"pomodoroCount"` // 累計の完了回数
-	TodayCount     int       `json:"todayCount"`    // 今日（日本時間）の完了回数
-	Streak         int       `json:"streak"`        // 今続いている連続回数（途切れていれば0）
-	HappinessBonus int       `json:"happinessBonus"`
-	UpdatedAt      time.Time `json:"updatedAt"` // Hunger を計算した時刻。フロントはここからの経過で減り方を見積もる
-	Status         string    `json:"status"`
-	Unlocks        Unlocks   `json:"unlocks"` // 集中した回数で解放された家具・着せ替え・テーマ
+	ID             string      `json:"id"`
+	Name           string      `json:"name"`
+	Hunger         int         `json:"hunger"` // 取得した時点（UpdatedAt）の空腹度
+	Coins          int         `json:"coins"`
+	PomodoroCount  int         `json:"pomodoroCount"` // 累計の完了回数
+	TodayCount     int         `json:"todayCount"`    // 今日（日本時間）の完了回数
+	Streak         int         `json:"streak"`        // 今続いている連続回数（途切れていれば0）
+	HappinessBonus int         `json:"happinessBonus"`
+	UpdatedAt      time.Time   `json:"updatedAt"` // Hunger を計算した時刻。フロントはここからの経過で減り方を見積もる
+	Status         string      `json:"status"`
+	Unlocks        Unlocks     `json:"unlocks"`          // 集中した回数で解放された家具・着せ替え・テーマ
+	Mood           int         `json:"mood"`             // ごきげん（UpdatedAt 時点）
+	Weight         int         `json:"weight"`           // 体つき 0=ひきしまる〜100=ぽっちゃり
+	Form           string      `json:"form"`             // 今の姿（calcForm）
+	Care           CareCount   `json:"care"`             // これまでにした世話の回数
+	LastCare       string      `json:"lastCare"`         // 前回選んだ世話（次も最初からこれを選んでおく）
+	PetsLeft       int         `json:"petsLeft"`         // 今の休憩で、あと何回触れ合えるか（休憩中でなければ0）
+	Result         *CareResult `json:"result,omitempty"` // 集中を終えた直後だけ: した世話と変化
+}
+
+type CareCount struct {
+	Food  int `json:"food"`
+	Play  int `json:"play"`
+	Train int `json:"train"`
 }
 
 // GetOrCreateSlime は初回ログイン時にスライムを作成する
@@ -107,6 +87,10 @@ func GetOrCreateSlime(userID string) (*Slime, error) {
 func GetSlime(userID string) (*Slime, error) {
 	row := db.DB.QueryRow(`
 		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW(),
+			`+moodSQL+`, weight, care_food, care_play, care_train,
+			COALESCE((SELECT care FROM pomodoro_logs l WHERE l.user_id = s.user_id AND care IS NOT NULL ORDER BY completed_at DESC LIMIT 1), 'food'),
+			CASE WHEN (SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id) >= NOW() - make_interval(mins => `+petWindowSQL+`)
+				THEN GREATEST(0, `+petLimitSQL+` - pets_since_done) ELSE 0 END,
 			(SELECT COUNT(*) FROM pomodoro_logs l WHERE l.user_id = s.user_id
 				AND l.completed_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') AT TIME ZONE 'Asia/Tokyo'),
 			-- 最後の完了から間が空いていれば連続は途切れている
@@ -116,11 +100,14 @@ func GetSlime(userID string) (*Slime, error) {
 		FROM slimes s WHERE user_id = $1
 	`, userID)
 	s := &Slime{}
-	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt, &s.TodayCount, &s.Streak); err != nil {
+	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
+		&s.Mood, &s.Weight, &s.Care.Food, &s.Care.Play, &s.Care.Train, &s.LastCare, &s.PetsLeft,
+		&s.TodayCount, &s.Streak); err != nil {
 		return nil, err
 	}
 	s.Status = calcStatus(s.Hunger)
 	s.Unlocks = unlocksFor(s.PomodoroCount)
+	s.Form = calcForm(s.Hunger, s.Mood, s.Weight)
 	return s, nil
 }
 
@@ -183,14 +170,20 @@ func pomodoroReward(streak, durationMin, happinessBonus int) int {
 // StartPomodoro はポモドーロの開始をサーバーに記録する。
 // 完了の請求はこの記録から設定時間が経っていないと通らない。
 // すでに進行中でも上書きする（リセットしてやり直したときなど）。
-func StartPomodoro(userID string, durationMin int) (time.Time, int, error) {
+func StartPomodoro(userID string, durationMin int, care string) (time.Time, int, error) {
 	durationMin = ClampDuration(durationMin)
+	if care == "" {
+		care = CareFood
+	}
+	if !validCare(care) {
+		return time.Time{}, 0, ErrUnknownCare
+	}
 	var startedAt time.Time
 	err := db.DB.QueryRow(`
-		UPDATE slimes SET pomodoro_started_at = NOW(), pomodoro_planned_min = $1
+		UPDATE slimes SET pomodoro_started_at = NOW(), pomodoro_planned_min = $1, pomodoro_care = $3
 		WHERE user_id = $2
 		RETURNING pomodoro_started_at
-	`, durationMin, userID).Scan(&startedAt)
+	`, durationMin, userID, care).Scan(&startedAt)
 	return startedAt, durationMin, err
 }
 
@@ -220,13 +213,15 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 	// 報酬に効く数値・開始記録はクライアントではなくサーバーのslimesから取得する。
 	// FOR UPDATE でこのユーザーの行をロックし、同じユーザーの同時リクエストを直列化する。
 	// （ロックなしだと、2リクエストが同時に判定を通り、二重に付与される）
-	var prevStreak, happinessBonus int
+	var prevStreak, happinessBonus, hunger, mood, weight int
 	var startedAt sql.NullTime
 	var plannedMin sql.NullInt64
+	var care sql.NullString
 	if err := tx.QueryRow(`
-		SELECT pomodoro_streak, happiness_bonus, pomodoro_started_at, pomodoro_planned_min
+		SELECT pomodoro_streak, happiness_bonus, pomodoro_started_at, pomodoro_planned_min, pomodoro_care,
+			`+effectiveHungerSQL+`, `+moodSQL+`, weight
 		FROM slimes WHERE user_id = $1 FOR UPDATE
-	`, userID).Scan(&prevStreak, &happinessBonus, &startedAt, &plannedMin); err != nil {
+	`, userID).Scan(&prevStreak, &happinessBonus, &startedAt, &plannedMin, &care, &hunger, &mood, &weight); err != nil {
 		return nil, err
 	}
 
@@ -248,127 +243,40 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 
 	coins := pomodoroReward(streak, durationMin, happinessBonus)
 
+	// 選んでいた世話をする（2026-12-24 23時の見直し）。以前の版の画面から始めた回は、ごはんにする
+	careKind := care.String
+	if !validCare(careKind) {
+		careKind = CareFood
+	}
+	nh, nm, nw := applyCare(careKind, hunger, mood, weight, focusFeed(durationMin))
+	result := &CareResult{Care: careKind, Hunger: nh - hunger, Mood: nm - mood, Weight: nw - weight}
+
 	if _, err := tx.Exec(`
 		UPDATE slimes SET coins = coins + $1, pomodoro_count = pomodoro_count + 1, pomodoro_streak = $2,
-			pomodoro_started_at = NULL, pomodoro_planned_min = NULL, updated_at = NOW(),
-			-- 集中を終えたら、その場でスライムが元気になる（2026-12-24 の見直しで、ごはんを買う手順をやめた）
-			hunger = LEAST(100, `+effectiveHungerSQL+` + $4), hunger_updated_at = NOW()
+			pomodoro_started_at = NULL, pomodoro_planned_min = NULL, pomodoro_care = NULL, updated_at = NOW(),
+			hunger = $4, hunger_updated_at = NOW(), mood = $5, mood_updated_at = NOW(), weight = $6,
+			care_food  = care_food  + CASE WHEN $7 = 'food'  THEN 1 ELSE 0 END,
+			care_play  = care_play  + CASE WHEN $7 = 'play'  THEN 1 ELSE 0 END,
+			care_train = care_train + CASE WHEN $7 = 'train' THEN 1 ELSE 0 END,
+			pets_since_done = 0
 		WHERE user_id = $3
-	`, coins, streak, userID, focusFeed(durationMin)); err != nil {
+	`, coins, streak, userID, nh, nm, nw, careKind); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(`
-		INSERT INTO pomodoro_logs (user_id, duration_min, coins_earned) VALUES ($1, $2, $3)
-	`, userID, durationMin, coins); err != nil {
+		INSERT INTO pomodoro_logs (user_id, duration_min, coins_earned, care) VALUES ($1, $2, $3, $4)
+	`, userID, durationMin, coins, careKind); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
-	}
-	return GetSlime(userID)
-}
-
-// feedFood はクライアントが指定した cost をサーバー定義の餌に解決する。
-// 未知の cost は最安の餌にフォールバックし、クライアントの任意値は信用しない。
-func feedFood(cost int) (int, int) {
-	if gain, ok := feedFoods[cost]; ok {
-		return cost, gain
-	}
-	return 5, feedFoods[5]
-}
-
-// Feed は餌やりを行う。コスト・空腹回復量はサーバー固定定数で確定させ、
-// 「残高チェック＋減算」を1文にまとめてTOCTOUを防ぐ。
-func Feed(userID string, reqCost int) (*Slime, error) {
-	cost, gain := feedFood(reqCost)
-
-	res, err := db.DB.Exec(`
-		UPDATE slimes SET hunger = LEAST(100, `+effectiveHungerSQL+` + $1), hunger_updated_at = NOW(),
-			coins = coins - $2, updated_at = NOW()
-		WHERE user_id = $3 AND coins >= $2
-	`, gain, cost, userID)
-	if err != nil {
-		return nil, err
-	}
-	if n, err := res.RowsAffected(); err != nil {
-		return nil, err
-	} else if n == 0 {
-		return nil, ErrNotEnoughCoins
-	}
-	return GetSlime(userID)
-}
-
-// minigameReward はミニゲームの生スコアからコインを算出する純粋関数。
-// clamp(score * rate, 0, maxPerClaim)。未知ゲームは ok=false。
-func minigameReward(game string, score int) (int, bool) {
-	rule, ok := gameRules[game]
-	if !ok {
-		return 0, false
-	}
-	if score < 0 {
-		score = 0
-	}
-	coins := score * rule.rate
-	if coins > rule.maxPerClaim {
-		coins = rule.maxPerClaim
-	}
-	if coins < 0 {
-		coins = 0
-	}
-	return coins, true
-}
-
-// ClaimMinigameReward はミニゲーム報酬を付与する。
-// コイン額はクライアントから受け取らず、生スコアとゲームIDからサーバーで算出する。
-// クールダウン判定とコイン加算を1トランザクションで原子的に行う。
-func ClaimMinigameReward(userID, game string, score int) (*Slime, int, error) {
-	coins, ok := minigameReward(game, score)
-	if !ok {
-		return nil, 0, ErrUnknownGame
-	}
-
-	tx, err := db.DB.Begin()
-	if err != nil {
-		return nil, 0, err
-	}
-	defer tx.Rollback()
-
-	// FOR UPDATE で行をロックしてからクールダウンを判定する（同時請求の二重付与を防ぐ）
-	var last sql.NullTime
-	if err := tx.QueryRow(`SELECT last_minigame_at FROM slimes WHERE user_id = $1 FOR UPDATE`, userID).Scan(&last); err != nil {
-		return nil, 0, err
-	}
-	if last.Valid && time.Since(last.Time) < minigameCooldown {
-		return nil, 0, ErrMinigameCooldown
-	}
-
-	if _, err := tx.Exec(`
-		UPDATE slimes SET coins = coins + $1, last_minigame_at = NOW(), updated_at = NOW()
-		WHERE user_id = $2
-	`, coins, userID); err != nil {
-		return nil, 0, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, 0, err
 	}
 	s, err := GetSlime(userID)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	return s, coins, nil
-}
-
-func UpdateHappinessBonus(userID string) error {
-	_, err := db.DB.Exec(`
-		UPDATE slimes SET happiness_bonus = (
-			SELECT COALESCE(SUM(fc.happiness_bonus), 0)
-			FROM user_furniture uf
-			JOIN furniture_catalog fc ON fc.id = uf.furniture_id
-			WHERE uf.user_id = $1 AND uf.equipped = TRUE
-		)
-		WHERE user_id = $1
-	`, userID)
-	return err
+	s.Result = result
+	return s, nil
 }
 
 func calcStatus(hunger int) string {

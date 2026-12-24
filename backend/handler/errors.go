@@ -16,17 +16,15 @@ import (
 func writeError(w http.ResponseWriter, err error) {
 	status, code := http.StatusInternalServerError, "internal"
 	switch err {
-	case model.ErrNotEnoughCoins:
-		status, code = http.StatusConflict, "not_enough_coins"
 	case model.ErrNotOwned, model.ErrLocked:
 		status, code = http.StatusConflict, "not_owned"
 	case model.ErrNotStarted:
 		status, code = http.StatusConflict, "pomodoro_not_started"
 	case model.ErrTooEarly:
 		status, code = http.StatusConflict, "pomodoro_too_early"
-	case model.ErrMinigameCooldown:
-		status, code = http.StatusTooManyRequests, "cooldown"
-	case model.ErrUnknownGame, model.ErrUnknownTheme, model.ErrInvalidLayout:
+	case model.ErrPetNotNow:
+		status, code = http.StatusConflict, "pet_not_now"
+	case model.ErrUnknownTheme, model.ErrUnknownCare:
 		status, code = http.StatusBadRequest, "invalid_input"
 	default:
 		if errors.Is(err, sql.ErrNoRows) {

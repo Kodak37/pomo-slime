@@ -4,7 +4,7 @@
 
 方針・優先順位は [`docs/VISION.md`](docs/VISION.md)。改善の判断はこれに照らす。
 
-集中（ポモドーロ）を終えるとスライムが元気になり、集中した回数で部屋や着せ替えが増えていくWebアプリ。
+集中（ポモドーロ）1回がスライムの世話1回になるWebアプリ。始める前に世話（ごはん・あそぶ・トレーニング）を選び、最後まで集中するとその世話がされる。たまごっちのように世話を楽しみ、その手段が集中になっている（docs/VISION.md、2026-12-24 23時の見直し）。
 2026-12-24 にアプリの価値から見直し、コイン・ごはん選び・ミニゲーム・家具ショップをやめた（docs/VISION.md）。
 タスクバーヒーローのようにながら作業で楽しめるコンセプト。
 
@@ -107,25 +107,20 @@ main / dev への push と PR で CI（GitHub Actions）が自動実行される
 ```
 GET  /api/slime              スライムの状態取得
 PUT  /api/slime/name         名前変更
-POST /api/pomodoro/done      ポモドーロ完了→コイン加算
-POST /api/feed               餌やり→空腹度回復・コイン消費
+POST /api/pomodoro/start     ポモドーロ開始（サーバーが開始時刻を記録）
+POST /api/pomodoro/done      ポモドーロ完了→スライムが元気に・回数+1（解放は GET /api/slime の unlocks）
 GET  /api/logs               ポモドーロ履歴
 GET  /api/outfits            着せ替え一覧
-POST /api/outfits/{id}/buy   着せ替え購入
-POST /api/outfits/{id}/equip 着せ替え装備
-GET  /api/furniture          家具一覧
-POST /api/furniture/{id}/buy     家具購入
-POST /api/furniture/{id}/toggle  家具設置/撤去
+POST /api/outfits/{id}/equip 着せ替え装備（以前買ったものか、回数で解放されたもの）
 GET  /api/room               部屋テーマ取得
 PUT  /api/room               部屋テーマ変更
 ```
 
-## デザイン方針（v2）
+## デザイン方針（v3、2026-12-24。詳しくは docs/VISION.md）
 
-- **ドット調UI**: フォントは "Press Start 2P"（Google Fonts）、ピクセルボーダー、レトロカラーパレット
-- **画面分離**: タブ切り替えで「作業モード（タイマーのみ）」と「スライムモード（育成）」を分ける
-  - 作業中は集中のためスライムを見せない
-  - 休憩タイムになったら自動でスライムタブへの通知
+- **文字**: 本文・ボタンは Noto Sans JP。ドット調（Press Start 2P / DotGothic16）は数字とタイトルだけ
+- **ドット絵**: スライムと部屋の世界（家具・小物・アイコン）だけ。すべて自作の文字列ドット絵（`frontend/src/art/`）
+- **画面**: ホーム（部屋＋「はじめる」）／きろく／せってい。集中中はタイマーだけにして、スライムは見せない
 - **スライムアセット**: CC0ライセンスの cute-slime（itch.io: zhengxiaoyao0716）
   - 色変更は CSS `hue-rotate()` フィルターで実現（ベースHue: 200°）
   - 状態別GIF: idle（dying/hungry/normal/待機中）、jump（slightly_happy）、move（happy）

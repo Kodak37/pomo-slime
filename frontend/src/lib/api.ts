@@ -18,11 +18,10 @@ export function apiFetch(url: string, options?: RequestInit): Promise<Response> 
 
 // サーバーが返すエラーコード（backend/handler/errors.go）→ 画面に出す理由
 const ERROR_MESSAGES: Record<string, string> = {
-  not_enough_coins:     'コインが足りない…',
-  not_owned:            'まだ持っていないアイテムです',
-  pomodoro_not_started: '開始が記録されていないため、コインはもらえませんでした',
-  pomodoro_too_early:   'まだ時間が経っていないため、コインはもらえませんでした',
-  cooldown:             '少し待ってからもう一度どうぞ',
+  not_owned:            'まだ選べません（集中した回数で増えます）',
+  pet_not_now:          '触れ合えるのは、集中を終えたあとの休憩中です',
+  pomodoro_not_started: '開始が記録されていないため、今回は数えられませんでした',
+  pomodoro_too_early:   'まだ時間が経っていないため、今回は数えられませんでした',
   invalid_input:        '入力が正しくありません',
   not_found:            '見つかりませんでした',
   unauthorized:         'ログインし直してください',

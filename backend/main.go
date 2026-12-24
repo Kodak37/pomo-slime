@@ -74,19 +74,12 @@ func main() {
 		r.Put("/api/slime/name", handler.UpdateName)
 		r.Post("/api/pomodoro/start", handler.PomodoroStart)
 		r.Post("/api/pomodoro/done", handler.PomodoroComplete)
-		r.Post("/api/feed", handler.Feed)
-		r.Post("/api/minigame/reward", handler.MinigameReward)
+		r.Post("/api/pet", handler.Pet)
 
 		r.Get("/api/logs", handler.GetLogs)
 
 		r.Get("/api/outfits", handler.GetOutfits)
-		r.Post("/api/outfits/{id}/buy", handler.BuyOutfit)
 		r.Post("/api/outfits/{id}/equip", handler.EquipOutfit)
-
-		r.Get("/api/furniture", handler.GetFurniture)
-		r.Post("/api/furniture/{id}/buy", handler.BuyFurniture)
-		r.Post("/api/furniture/{id}/toggle", handler.ToggleFurniture)
-		r.Put("/api/furniture/{id}/layout", handler.UpdateFurnitureLayout)
 
 		r.Get("/api/room", handler.GetRoom)
 		r.Put("/api/room", handler.UpdateRoom)
