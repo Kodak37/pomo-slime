@@ -642,7 +642,7 @@ body {
 
 /* ── 初めての人向けの案内 ── */
 .onb-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
-.onb-box { width: 100%; max-width: 360px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
+.onb-box { --phase: var(--c-accent); width: 100%; max-width: 360px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
 .onb-step { align-self: flex-end; font-family: var(--num-font); font-size: var(--fs-xs); color: var(--c-text-faint); }
 .onb-slime { width: 96px; height: 96px; image-rendering: pixelated; }
 .onb-title { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-family: var(--ui-font); font-weight: 700; font-size: var(--fs-l); color: var(--c-accent); }
