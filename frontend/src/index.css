@@ -620,8 +620,6 @@ body {
   align-items: flex-end;
   justify-content: center;
 }
-.outfit-slime { width: 44px; height: 44px; image-rendering: pixelated; }
-.outfit-hat { position: absolute; top: 0; left: 50%; width: 22px; height: 16px; transform: translateX(-50%); z-index: 1; }
 
 .settings-stepper { display: flex; gap: var(--sp-2); flex-shrink: 0; }
 

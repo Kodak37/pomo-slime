@@ -5,7 +5,7 @@ import { apiJson, notifyError } from '../lib/api'
 import { Icon } from '../art/Icon'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
-import { ITEM_ART } from '../art/items'
+import { SlimeFigure } from './SlimeFigure'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { DECAY_PER_MIN } from '../lib/hunger'
@@ -75,15 +75,6 @@ function calcTimeMsg(hunger: number, updatedAt: string): string | null {
   if (min < 1)  return `まもなく${next.label}！`
   if (min < 60) return `約${Math.floor(min)}分後に${next.label}`
   return `約${Math.floor(min / 60)}時間後に${next.label}`
-}
-
-// ────────────── 帽子 ──────────────
-function Hat({ type }: { type: string }) {
-  // 帽子もドット絵（スライムの頭にのるよう、下を少し重ねる）
-  if (type === 'crown' || type === 'santa' || type === 'helmet') {
-    return <PixelArt art={ITEM_ART[type]} style={{ display: 'block', width: 26, height: 20, margin: '0 auto -6px' }} />
-  }
-  return null
 }
 
 // ────────────── 部屋（壁・巾木・床） ──────────────
@@ -467,21 +458,13 @@ export function SlimeRoom({
       >
         <div className="slime-bubble" style={{ color: cfg.color }}>{cfg.label}</div>
 
-        <Hat type={hatType} />
-        <img
+        <SlimeFigure
           src={activeGif}
-          alt="slime"
-          style={{
-            width: 120,
-            height: 120,
-            objectFit: 'contain',
-            imageRendering: 'pixelated',
-            filter: imgFilter,
-            opacity: cfg.opacity,
-            transform: facingLeft && !isIdle ? 'scaleX(-1)' : 'scaleX(1)',
-            transition: 'opacity 0.4s',
-            display: 'block',
-          }}
+          size={120}
+          filter={imgFilter}
+          opacity={cfg.opacity}
+          flip={facingLeft && !isIdle}
+          hatType={hatType}
         />
 
         <div style={{

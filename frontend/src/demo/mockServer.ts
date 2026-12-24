@@ -34,6 +34,10 @@ const state = {
   })),
 }
 
+// ?outfit=5 のように指定すると、その着せ替えを着た状態で始まる（帽子の見え方をスクショで見るため）
+const outfitParam = Number(new URLSearchParams(location.search).get('outfit') ?? 0)
+if (outfitParam) state.outfits.forEach(o => { o.equipped = o.id === outfitParam })
+
 function ok(body: Json, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
