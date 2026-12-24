@@ -387,3 +387,42 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.15);
   white-space: nowrap;
 }
+
+/* ── 設定タブ ─────────────────────────────── */
+.settings { display: flex; flex-direction: column; gap: 18px; }
+.settings-card { padding: var(--sp-4) 20px; }
+.settings-title {
+  font-family: var(--pixel-font);
+  font-size: var(--fs-s);
+  font-weight: normal;
+  color: var(--text-dim);
+  margin: 0 0 var(--sp-2);
+}
+.settings-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-3) 0;
+  border-top: 2px dashed rgba(139, 69, 19, 0.4);
+}
+.settings-label { font-family: var(--pixel-font); font-size: var(--fs-m); color: var(--text); }
+.settings-help {
+  font-family: var(--text-font);
+  font-size: var(--fs-s);
+  color: var(--text-muted);
+  line-height: 1.7;
+  margin-top: 2px;
+}
+.settings-switch {
+  flex-shrink: 0;
+  min-width: 76px;
+  padding: 8px 12px;
+  font-size: var(--fs-s);
+  background: #1a0f06;
+  color: var(--text-dim);
+  border-color: var(--border-lit);
+}
+.settings-switch.is-on { background: var(--green); border-color: var(--green); color: #000; }
+.settings-state { flex-shrink: 0; font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--text-muted); }
+.settings-state.is-on { color: var(--green); }
