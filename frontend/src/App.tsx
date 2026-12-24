@@ -4,6 +4,8 @@ import { PomodoroTimer } from './components/PomodoroTimer'
 import { THEMES } from './components/RoomSettings'
 import { AuthPage } from './components/AuthPage'
 import type { WardrobeTab } from './components/Wardrobe'
+import { markSeen } from './lib/formBook'
+import { FORM_BOOK } from './art/slimeArt'
 import { Onboarding } from './components/Onboarding'
 import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 import { initSupabase, getSupabase } from './lib/supabase'
@@ -20,6 +22,7 @@ import { playSE } from './lib/se'
 const SlimeRoom   = lazy(() => import('./components/SlimeRoom').then(m => ({ default: m.SlimeRoom })))
 const PomodoroLog = lazy(() => import('./components/PomodoroLog').then(m => ({ default: m.PomodoroLog })))
 const Wardrobe    = lazy(() => import('./components/Wardrobe').then(m => ({ default: m.Wardrobe })))
+const SlimeBook   = lazy(() => import('./components/SlimeBook').then(m => ({ default: m.SlimeBook })))
 const Settings    = lazy(() => import('./components/Settings').then(m => ({ default: m.Settings })))
 
 function Loading() {
@@ -64,6 +67,7 @@ export default function App() {
   const [reaction,     setReaction]     = useState<{ key: number; text: string } | undefined>()
   // きせかえ・へやの画面（開いているときはどちらのタブか）
   const [wardrobe,     setWardrobe]     = useState<WardrobeTab | null>(null)
+  const [showBook,     setShowBook]     = useState(false)
   // 初めての人向けの案内。見たことがなければ出す（せっていからもう一度開ける）
   const [showGuide,    setShowGuide]    = useState(() => !hasSeenOnboarding())
 
@@ -111,6 +115,16 @@ export default function App() {
     const id = setInterval(fetchSlime, 10000)
     return () => clearInterval(id)
   }, [session, fetchSlime, fetchOutfit])
+
+  // イラスト帳: 今の姿を「見た」として記録する。初めて見た姿なら知らせる
+  useEffect(() => {
+    if (!slime?.form) return
+    markSeen('normal')
+    if (markSeen(slime.form) && slime.form !== 'normal') {
+      const name = FORM_BOOK.find(f => f.form === slime.form)?.name
+      if (name) setTimeout(() => showNotif(`ずかんに「${name}」がのった`), 3200)
+    }
+  }, [slime?.form])
 
   function showNotif(msg: string) { setNotification(msg); setTimeout(() => setNotification(null), 3000) }
 
@@ -252,6 +266,12 @@ export default function App() {
         </Suspense>
       )}
 
+      {showBook && (
+        <Suspense fallback={<Loading />}>
+          <SlimeBook bodyColor={outfit?.bodyColor} onClose={() => setShowBook(false)} />
+        </Suspense>
+      )}
+
       {showGuide && <Onboarding onDone={() => { markOnboardingSeen(); setShowGuide(false) }} />}
 
       {/* ホーム: 部屋とスライム、その下にタイマー。集中中はタイマーだけにする（VISION: 作業の邪魔をしない） */}
@@ -267,6 +287,7 @@ export default function App() {
             onNameUpdate={name => setSlime(s => s ? { ...s, name } : s)}
             reaction={reaction}
             onOpenWardrobe={setWardrobe}
+            onOpenBook={() => setShowBook(true)}
           />
           </Suspense>
         </div>

@@ -695,3 +695,12 @@ body {
 .wd-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--c-surface); display: flex; justify-content: center; }
 .wd-decide { min-width: 200px; font-family: var(--ui-font); font-weight: 700; }
 .wd-decide:disabled { opacity: 0.4; }
+
+/* ── スライムずかん（#87） ── */
+.book-title { font-family: var(--ui-font); font-size: var(--fs-l); font-weight: 700; color: var(--c-accent); }
+.book-count { font-family: var(--num-font); font-size: var(--fs-xs); color: var(--c-text-sub); margin-left: var(--sp-2); }
+.book-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); padding: 12px; align-content: start; }
+.book-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; text-align: center; }
+.book-name { font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; color: var(--c-text); }
+.book-card.is-unknown .book-name { color: var(--c-text-faint); }
+.book-how { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-sub); line-height: 1.6; }

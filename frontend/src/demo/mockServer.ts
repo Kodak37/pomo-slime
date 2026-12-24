@@ -38,6 +38,20 @@ const state = {
   })),
 }
 
+// ?form=melted のように指定すると、その姿で始まる（状態ごとの絵をスクショで見るため）
+const FORM_STATE: Record<string, [number, number, number]> = {
+  melted: [8, 50, 50], hungry: [25, 50, 50], sulky: [60, 15, 50], chubby: [90, 70, 85], fit: [80, 70, 15], happy: [85, 80, 50], normal: [50, 50, 50],
+}
+const formParam = new URLSearchParams(location.search).get('form')
+if (formParam && FORM_STATE[formParam]) {
+  const [h, m, w] = FORM_STATE[formParam]
+  Object.assign(state.slime, { hunger: h, mood: m, weight: w, form: formParam })
+}
+// ?seen=all でずかんを全部見た状態にする
+if (new URLSearchParams(location.search).get('seen') === 'all') {
+  localStorage.setItem('pomo-slime:seen-forms', JSON.stringify(Object.keys(FORM_STATE)))
+}
+
 // ?outfit=5 のように指定すると、その着せ替えを着た状態で始まる（帽子の見え方をスクショで見るため）
 const outfitParam = Number(new URLSearchParams(location.search).get('outfit') ?? 0)
 if (outfitParam) state.outfits.forEach(o => { o.equipped = o.id === outfitParam })
