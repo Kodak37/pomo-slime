@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from './logStats'
+import { careCounts, countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from './logStats'
 
 // 端末の時刻で日を区切るので、テストもローカル時刻の Date から ISO 文字列を作る
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).toISOString()
@@ -53,5 +53,14 @@ describe('heatmapWeeks', () => {
     for (let i = 1; i < all.length; i++) {
       expect(Math.round((all[i].getTime() - all[i - 1].getTime()) / 86_400_000)).toBe(1)
     }
+  })
+})
+
+describe('careCounts（#100）', () => {
+  it('世話ごとに数え、世話のない古い記録は数えない', () => {
+    expect(careCounts(['food', 'play', 'food', '', 'train', 'sleep'])).toEqual({ food: 2, play: 1, train: 1, total: 4 })
+  })
+  it('記録がなければ全部0', () => {
+    expect(careCounts([])).toEqual({ food: 0, play: 0, train: 0, total: 0 })
   })
 })

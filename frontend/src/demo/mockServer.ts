@@ -35,6 +35,8 @@ const state = {
     durationMin: i % 5 === 0 ? 30 : 25,
     coinsEarned: 10 + (i % 4),
     completedAt: minutesAgo(40 + i * 11 * 60 + (i % 3) * 30),
+    // 古い記録（世話を選ぶ前）も混ぜる
+    care: i >= 22 ? '' : (['food', 'food', 'play', 'train', 'food', 'play'] as const)[i % 6],
   })),
 }
 
