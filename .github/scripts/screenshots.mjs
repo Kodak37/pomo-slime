@@ -17,6 +17,7 @@ const SCREENS = [
   { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
   { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
   { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
+  { id: 'minigame-play', label: 'ミニゲーム（遊んでいるところ）', tab: 'スライム', click: ['あそぶ', 'はじめる'] },
   { id: 'outfit',   label: '着せ替え',     tab: 'スライム', click: 'きせかえ' },
   // 部屋のテーマ（暖かい部屋は「スライムタブ」で撮れている）
   { id: 'theme-forest', label: 'テーマ: 夜の森',   query: '?theme=forest', tab: 'スライム' },
@@ -46,8 +47,9 @@ for (const vp of VIEWPORTS) {
         await page.getByRole('button', { name: new RegExp(s.tab + '$') }).first().click()
         await page.waitForTimeout(800)
       }
-      if (s.click) {
-        await page.getByRole('button', { name: s.click }).first().click()
+      // click は1つのボタン名か、順に押すボタン名の配列
+      for (const name of [s.click ?? []].flat()) {
+        await page.getByRole('button', { name }).first().click()
         await page.waitForTimeout(600)
       }
       // Webフォントは使う文字の範囲ごとに後から読み込まれる（日本語フォントは特に分割が細かい）。

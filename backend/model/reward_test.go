@@ -46,12 +46,12 @@ func TestMinigameReward(t *testing.T) {
 		want   int
 		wantOK bool
 	}{
-		{"catch", 5, 15, true},     // 5 * 3
-		{"catch", 1000, 100, true}, // 上限100でクランプ
-		{"mole", 4, 16, true},      // 4 * 4
-		{"dodge", 30, 30, true},    // 30 * 1
-		{"dodge", 1000, 60, true},  // 上限60でクランプ
-		{"catch", -5, 0, true},     // 負スコアは0
+		{"merge", 5, 5, true},      // 5 * 1
+		{"merge", 1000, 100, true}, // 上限100でクランプ
+		{"catch", 5, 0, false},     // 作り直す前のゲームはもう受け付けない
+		{"merge", 80, 80, true},    // 80 * 1
+		{"dodge", 10, 0, false},    // 同上
+		{"merge", -5, 0, true},     // 負スコアは0
 		{"unknown", 100, 0, false}, // 未知ゲームは付与しない
 	}
 	for _, c := range cases {
