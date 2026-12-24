@@ -66,7 +66,7 @@ export function Settings({ onGoSlime, onLogout, onShowGuide }: Props) {
         <div className="settings-row">
           <div>
             <div className="settings-label">音を鳴らす</div>
-            <div className="settings-help">ピコピコと3回鳴ります</div>
+            <div className="settings-help">ボタンや世話の効果音と、集中が終わったときの音。集中中は鳴りません</div>
           </div>
           <button onClick={toggleSound} className={`pixel-btn settings-switch${sound ? ' is-on' : ''}`} aria-pressed={sound}>
             {sound ? 'ON' : 'OFF'}

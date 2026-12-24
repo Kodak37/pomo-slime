@@ -3,6 +3,7 @@ import { apiJson, notifyError } from '../lib/api'
 import { SlimeFigure } from './SlimeFigure'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { unlockAt } from '../lib/unlocks'
+import { playSE } from '../lib/se'
 
 interface Outfit {
   id: number
@@ -31,6 +32,7 @@ export function Customization({ count, onUpdate }: Props) {
   useEffect(() => { load() }, [])
 
   async function equip(id: number) {
+    playSE('select')
     try {
       setOutfits(await apiJson<Outfit[]>(`/api/outfits/${id}/equip`, { method: 'POST' }))
       onUpdate()
