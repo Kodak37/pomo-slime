@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { apiJson, notifyError } from '../lib/api'
 import { PixelArt } from '../art/PixelArt'
 import { ITEM_ART, type ItemName } from '../art/items'
+import { Icon } from '../art/Icon'
 
 interface Props {
   onClose: () => void
@@ -64,7 +65,7 @@ function CatchGame({ onResult }: { onResult: (coins: number) => void }) {
         <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-sub)', lineHeight: 2.2 }}>
             <div>落ちてくる食べ物をタップ！</div>
-            <div>制限時間: {DURATION}秒 ／ 1個 = 🪙{REWARD}</div>
+            <div>制限時間: {DURATION}秒 ／ 1個 = <Icon name="coin" size="1em" className="icon-inline" />{REWARD}</div>
           </div>
           <button onClick={() => setPhase('playing')} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', borderColor:'var(--c-accent)' }}>スタート！</button>
         </div>
@@ -141,7 +142,7 @@ function MoleGame({ onResult }: { onResult: (coins: number) => void }) {
         <div style={{ textAlign:'center', display:'flex', flexDirection:'column', gap:14 }}>
           <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-text-sub)', lineHeight:2.2 }}>
             <div>飛び出たスライムをタップ！</div>
-            <div>制限時間: {DURATION}秒 ／ 1匹 = 🪙{REWARD}</div>
+            <div>制限時間: {DURATION}秒 ／ 1匹 = <Icon name="coin" size="1em" className="icon-inline" />{REWARD}</div>
           </div>
           <button onClick={() => setPhase('playing')} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', borderColor:'var(--c-accent)' }}>スタート！</button>
         </div>
@@ -333,9 +334,9 @@ function DodgeGame({ onResult }: { onResult: (coins: number) => void }) {
 // メイン：ゲームロビー＋結果画面
 // ─────────────────────────────────────────────
 const GAME_LIST = [
-  { id: 'catch', label: '🍎 食べ物キャッチ', desc: '落ちてくる食べ物をタップ' },
-  { id: 'mole',  label: '🐾 もぐらたたき',  desc: '飛び出たスライムをたたけ' },
-  { id: 'dodge', label: '🏃 障害物よけ',    desc: 'ジャンプして障害物をよけろ' },
+  { id: 'catch', label: '食べ物キャッチ', desc: '落ちてくる食べ物をタップ' },
+  { id: 'mole',  label: 'もぐらたたき',  desc: '飛び出たスライムをたたけ' },
+  { id: 'dodge', label: '障害物よけ',    desc: 'ジャンプして障害物をよけろ' },
 ] as const
 type GameId = typeof GAME_LIST[number]['id']
 
@@ -381,7 +382,7 @@ export function MiniGame({ onClose, onReward }: Props) {
         {awarded !== null ? (
           <div style={{ textAlign:'center', display:'flex', flexDirection:'column', gap:16 }}>
             <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-accent)' }}>ゲーム終了！</div>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:30, color:'var(--c-accent)' }}>🪙 {awarded}</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:30, color:'var(--c-accent)' }}><Icon name="coin" size="1em" className="icon-inline" /> {awarded}</div>
             <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--c-text-sub)' }}>コイン獲得！</div>
             <div style={{ display:'flex', gap:10, justifyContent:'center' }}>
               <button onClick={() => { onReward(awarded); onClose() }} className="pixel-btn" style={{ padding:'12px 24px', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', borderColor:'var(--c-accent)' }}>うけとる！</button>
@@ -391,7 +392,7 @@ export function MiniGame({ onClose, onReward }: Props) {
         ) : selected === null ? (
           /* ────── ゲーム選択ロビー ────── */
           <>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-accent)', textAlign:'center', marginBottom:20 }}>🎮 ゲームえらんで！</div>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-accent)', textAlign:'center', marginBottom:20 }}>ゲームをえらんでね</div>
             <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
               {GAME_LIST.map(g => (
                 <button key={g.id} onClick={() => startGame(g.id)} className="pixel-btn" style={{ padding:'14px 20px', fontSize:12, textAlign:'left', display:'flex', flexDirection:'column', gap:6 }}>

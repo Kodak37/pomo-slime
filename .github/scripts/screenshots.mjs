@@ -17,6 +17,11 @@ const SCREENS = [
   { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
   { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
   { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
+  // 部屋のテーマ（暖かい部屋は「スライムタブ」で撮れている）
+  { id: 'theme-forest', label: 'テーマ: 夜の森',   query: '?theme=forest', tab: 'スライム' },
+  { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean',  tab: 'スライム' },
+  { id: 'theme-sakura', label: 'テーマ: 桜の部屋', query: '?theme=sakura', tab: 'スライム' },
+  { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night',  tab: 'スライム' },
   // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
   { id: 'running',  label: '作業中',       tab: '作業', click: 'スタート' },
 ]

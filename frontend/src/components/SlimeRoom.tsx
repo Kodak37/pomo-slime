@@ -3,9 +3,14 @@ import { Customization } from './Customization'
 import { Shop } from './Shop'
 import { RoomSettings, THEMES } from './RoomSettings'
 import { apiFetch, apiJson, notifyError } from '../lib/api'
+import { Icon } from '../art/Icon'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
 import { ITEM_ART } from '../art/items'
+import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
+
+// 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
+const WINDOW_UNIT = 1.4
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
 type ActivePanel = 'feed' | 'outfit' | 'furniture' | 'room' | null
@@ -119,30 +124,40 @@ function Hat({ type }: { type: string }) {
 // 部屋の中で壁と床を描き分け、境目には巾木（壁の下の板）を置く
 function RoomDecorations({ themeId }: { themeId: string }) {
   const t = THEMES.find(x => x.id === themeId) ?? THEMES[0]
+  const scene = THEME_SCENES[t.id] ?? THEME_SCENES.warm
+  const floor = floorBackground(scene.floor, t.boardLine)
+  const view  = windowArt(scene.view)
   const wallPct = WALL_RATIO * 100
   return (
     <>
-      {/* 壁: テーマ色に、細い縦じまの壁紙 */}
+      {/* 壁: テーマの色と柄（壁紙・丸太・板・障子・金属パネル） */}
       <div style={{
         position: 'absolute', left: 0, right: 0, top: 0, height: `${wallPct}%`,
         backgroundColor: t.wall,
-        backgroundImage: [
-          `radial-gradient(circle, ${t.dot} 1px, transparent 1px)`,
-          'repeating-linear-gradient(to right, rgba(255,255,255,0.035) 0 3px, transparent 3px 28px)',
-        ].join(', '),
-        backgroundSize: '14px 14px, auto',
+        backgroundImage: scene.wallPattern,
+        backgroundSize: scene.wallPatternSize ?? 'auto',
       }} />
 
-      {/* 床: 壁より明るい板張り。横の継ぎ目と、ずらした縦の継ぎ目 */}
+      {/* 窓の外の景色（テーマごと）。家具ではないので動かせない */}
+      <PixelArt art={view} style={{
+        position: 'absolute', left: '56%', top: '10%',
+        height: `${artSize(view).rows * WINDOW_UNIT}%`, aspectRatio: `${artSize(view).cols} / ${artSize(view).rows}`,
+        filter: 'drop-shadow(3px 3px 0 rgba(0,0,0,0.4))', pointerEvents: 'none',
+      }} />
+
+      {/* 壁の小物（テーマごと） */}
+      <PixelArt art={scene.decor} style={{
+        position: 'absolute', left: `${scene.decor.x}%`, top: `${scene.decor.y}%`,
+        height: `${artSize(scene.decor).rows * UNIT}%`, aspectRatio: `${artSize(scene.decor).cols} / ${artSize(scene.decor).rows}`,
+        filter: 'drop-shadow(2px 2px 0 rgba(0,0,0,0.4))', pointerEvents: 'none',
+      }} />
+
+      {/* 床: テーマの柄（板張り・砂・たたみ・金属の格子）。壁よりはっきり明るい色 */}
       <div style={{
         position: 'absolute', left: 0, right: 0, top: `${wallPct}%`, bottom: 0,
         backgroundColor: t.board,
-        backgroundImage: [
-          'linear-gradient(to bottom, rgba(0,0,0,0.35), transparent 18px)', // 巾木の影
-          `repeating-linear-gradient(to bottom, transparent 0 16px, ${t.boardLine} 16px 18px)`,
-          `repeating-linear-gradient(to right, transparent 0 94px, ${t.boardLine} 94px 96px)`,
-        ].join(', '),
-        backgroundSize: 'auto, auto, 192px 36px',
+        backgroundImage: floor.image,
+        backgroundSize: floor.size,
       }} />
 
       {/* 巾木: 境目に太い板。上に明るい線を入れて、壁から浮いて見えるようにする */}
@@ -587,7 +602,7 @@ export function SlimeRoom({
               onClick={() => { setNameInput(slime.name); setEditing(true) }}
               style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', cursor: 'pointer', marginBottom: 10 }}
             >
-              {slime.name} ✏️
+              {slime.name} <Icon name="pencil" size="1em" className="icon-inline" />
             </div>
           )}
 
@@ -605,7 +620,7 @@ export function SlimeRoom({
 
           {timeMsg && (
             <div style={{ marginTop: 8, fontFamily: 'var(--pixel-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
-              ⏱ {timeMsg}
+              {timeMsg}
             </div>
           )}
         </div>
@@ -670,7 +685,7 @@ export function SlimeRoom({
 
       {/* ────── オーバーレイパネル ────── */}
       {activePanel === 'feed' && (
-        <PanelModal title="🍽 ごはんをあげる" onClose={() => setActivePanel(null)}>
+        <PanelModal title="ごはんをあげる" onClose={() => setActivePanel(null)}>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', paddingTop: 8 }}>
             {FOODS.map(food => {
               const ok = slime.coins >= food.cost
@@ -693,7 +708,7 @@ export function SlimeRoom({
                   <PixelArt art={ITEM_ART[food.art]} style={{ width: 32, height: 32 }} />
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10 }}>{food.name}</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)' }}>満腹{food.desc}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--c-accent)' : 'var(--c-text-faint)' }}>🪙{food.cost}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--c-accent)' : 'var(--c-text-faint)' }}><Icon name="coin" size="1em" className="icon-inline" />{food.cost}</div>
                 </button>
               )
             })}
@@ -702,19 +717,19 @@ export function SlimeRoom({
       )}
 
       {activePanel === 'outfit' && (
-        <PanelModal title="👗 きせかえ" onClose={() => setActivePanel(null)}>
+        <PanelModal title="きせかえ" onClose={() => setActivePanel(null)}>
           <Customization coins={slime.coins} onUpdate={() => { onUpdate?.() }} />
         </PanelModal>
       )}
 
       {activePanel === 'furniture' && (
-        <PanelModal title="🪑 かぐショップ" onClose={() => { fetchFurniture(); setActivePanel(null) }}>
+        <PanelModal title="かぐショップ" onClose={() => { fetchFurniture(); setActivePanel(null) }}>
           <Shop coins={slime.coins} onUpdate={() => { onUpdate?.(); fetchFurniture() }} />
         </PanelModal>
       )}
 
       {activePanel === 'room' && onThemeChange && (
-        <PanelModal title="🏠 へやのテーマ" onClose={() => setActivePanel(null)}>
+        <PanelModal title="へやのテーマ" onClose={() => setActivePanel(null)}>
           <RoomSettings currentTheme={themeId} onThemeChange={t => { onThemeChange(t); }} />
         </PanelModal>
       )}
@@ -728,7 +743,7 @@ export function SlimeRoom({
           fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)',
           pointerEvents: 'none',
         }}>
-          📦 空きスペースをクリックで選択解除
+          空いているところを押すと選択をやめます
         </div>
       )}
 
@@ -736,22 +751,22 @@ export function SlimeRoom({
           5つを1列に並べる。狭い画面でも折り返さないよう、アイコンの下に文字を置く */}
       <nav className="room-dock">
         <button onClick={() => togglePanel('feed')} className={`pixel-btn room-dock-btn${activePanel === 'feed' ? ' is-active' : ''}`}>
-          <span className="room-dock-icon">🍽</span>ごはん
+          <span className="room-dock-icon"><Icon name="bowl" /></span>ごはん
         </button>
         <button onClick={() => togglePanel('outfit')} className={`pixel-btn room-dock-btn${activePanel === 'outfit' ? ' is-active' : ''}`}>
-          <span className="room-dock-icon">👗</span>きせかえ
+          <span className="room-dock-icon"><Icon name="shirt" /></span>きせかえ
         </button>
         <button onClick={() => togglePanel('furniture')} className={`pixel-btn room-dock-btn${activePanel === 'furniture' ? ' is-active' : ''}`}>
-          <span className="room-dock-icon">🪑</span>かぐ
+          <span className="room-dock-icon"><Icon name="chair" /></span>かぐ
         </button>
         {onThemeChange && (
           <button onClick={() => togglePanel('room')} className={`pixel-btn room-dock-btn${activePanel === 'room' ? ' is-active' : ''}`}>
-            <span className="room-dock-icon">🏠</span>へや
+            <span className="room-dock-icon"><Icon name="house" /></span>へや
           </button>
         )}
         {onGameOpen && (
           <button onClick={onGameOpen} className="pixel-btn room-dock-btn">
-            <span className="room-dock-icon">🎮</span>あそぶ
+            <span className="room-dock-icon"><Icon name="game" /></span>あそぶ
           </button>
         )}
       </nav>

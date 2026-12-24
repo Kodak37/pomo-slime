@@ -587,3 +587,17 @@ body {
   font-size: var(--fs-s);
   color: var(--c-text-faint);
 }
+
+/* ── ドット絵アイコン（src/art/Icon.tsx） ── */
+.pixel-icon { display: inline-block; vertical-align: middle; flex-shrink: 0; }
+.icon-inline { margin: 0 2px; vertical-align: -0.15em; }
+.app-title { display: flex; align-items: center; gap: var(--sp-2); }
+.app-logo { color: var(--c-accent); }
+.timer-phase { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.tomato { display: inline-flex; justify-content: center; color: var(--c-accent); }
+.tomato:not(.is-done) { opacity: 0.2; }
+.auth-steps li .pixel-icon { color: var(--c-accent); }
+/* ほのおは水色だと水滴に見えるので、アクセント色で描く */
+.timer-streak .pixel-icon, .icon-fire { color: var(--c-accent); }
+/* スマホ幅では「Space」の目印を出さない（ボタンの文字が折り返すため） */
+@media (max-width: 480px) { .kbd-hint { display: none; } }

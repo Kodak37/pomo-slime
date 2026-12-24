@@ -12,7 +12,8 @@ const state = {
     id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
     pomodoroCount: 7, todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
   },
-  theme: 'warm',
+  // ?theme=forest のように指定すると、そのテーマで始まる（スクショCIでテーマごとに撮るため）
+  theme: new URLSearchParams(location.search).get('theme') ?? 'warm',
   outfits: [
     { id: 1, name: 'デフォルト',   description: 'みどりのスライム',     cost: 0,   bodyColor: '#4ade80', hatType: 'none',   owned: true,  equipped: false },
     { id: 2, name: 'ブルーベリー', description: 'すずしげなあおいろ',   cost: 80,  bodyColor: '#60a5fa', hatType: 'none',   owned: true,  equipped: true },
