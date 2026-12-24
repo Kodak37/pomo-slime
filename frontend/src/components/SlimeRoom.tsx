@@ -245,7 +245,7 @@ function PlacedItem({
         width: `${item.w}%`, height: `${item.h}%`,
         zIndex: selected ? 12 : 8,
         cursor: 'grab',
-        outline: selected ? '2px dashed rgba(251,191,36,0.8)' : '1px dashed rgba(255,255,255,0.07)',
+        outline: selected ? '2px dashed rgba(251,191,36,0.8)' : 'none', // 選んでいないときは枠を出さない（部屋が散らかって見えるため）
         outlineOffset: 2,
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         touchAction: 'none', userSelect: 'none',
@@ -505,18 +505,6 @@ export function SlimeRoom({
     setActivePanel(v => v === panel ? null : panel)
   }
 
-  const btnBase: React.CSSProperties = {
-    padding: '10px 16px', fontSize: 12,
-    background: 'rgba(0,0,0,0.45)',
-    borderColor: 'var(--border-lit)',
-    color: 'var(--text-dim)',
-  }
-  const btnActive: React.CSSProperties = {
-    padding: '10px 16px', fontSize: 12,
-    background: 'rgba(0,0,0,0.45)',
-    borderColor: 'var(--accent)',
-    color: 'var(--accent)',
-  }
 
   return (
     <div
@@ -633,14 +621,7 @@ export function SlimeRoom({
           touchAction: 'none',
         }}
       >
-        <div style={{
-          fontFamily: 'var(--pixel-font)', fontSize: 10, color: cfg.color,
-          textAlign: 'center', marginBottom: 2,
-          textShadow: '1px 1px 0 rgba(0,0,0,0.8)',
-          whiteSpace: 'nowrap',
-        }}>
-          {cfg.label}
-        </div>
+        <div className="slime-bubble" style={{ color: cfg.color }}>{cfg.label}</div>
 
         <Hat type={hatType} />
         <img
@@ -732,57 +713,29 @@ export function SlimeRoom({
         </div>
       )}
 
-      {/* ────── HUD: 下部 ────── */}
-      <div style={{
-        position: 'absolute', bottom: 0, left: 0, right: 0,
-        zIndex: 25,
-        background: 'rgba(0,0,0,0.6)',
-        borderTop: '2px solid rgba(255,255,255,0.08)',
-        backdropFilter: 'blur(4px)',
-        padding: '10px 16px',
-      }}>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <button
-            onClick={() => togglePanel('feed')}
-            className="pixel-btn"
-            style={activePanel === 'feed' ? btnActive : btnBase}
-          >
-            🍽 ごはん
+      {/* ────── HUD: 下部 ──────
+          5つを1列に並べる。狭い画面でも折り返さないよう、アイコンの下に文字を置く */}
+      <nav className="room-dock">
+        <button onClick={() => togglePanel('feed')} className={`pixel-btn room-dock-btn${activePanel === 'feed' ? ' is-active' : ''}`}>
+          <span className="room-dock-icon">🍽</span>ごはん
+        </button>
+        <button onClick={() => togglePanel('outfit')} className={`pixel-btn room-dock-btn${activePanel === 'outfit' ? ' is-active' : ''}`}>
+          <span className="room-dock-icon">👗</span>きせかえ
+        </button>
+        <button onClick={() => togglePanel('furniture')} className={`pixel-btn room-dock-btn${activePanel === 'furniture' ? ' is-active' : ''}`}>
+          <span className="room-dock-icon">🪑</span>かぐ
+        </button>
+        {onThemeChange && (
+          <button onClick={() => togglePanel('room')} className={`pixel-btn room-dock-btn${activePanel === 'room' ? ' is-active' : ''}`}>
+            <span className="room-dock-icon">🏠</span>へや
           </button>
-          <button
-            onClick={() => togglePanel('outfit')}
-            className="pixel-btn"
-            style={activePanel === 'outfit' ? btnActive : btnBase}
-          >
-            👗 きせかえ
+        )}
+        {onGameOpen && (
+          <button onClick={onGameOpen} className="pixel-btn room-dock-btn">
+            <span className="room-dock-icon">🎮</span>あそぶ
           </button>
-          <button
-            onClick={() => togglePanel('furniture')}
-            className="pixel-btn"
-            style={activePanel === 'furniture' ? btnActive : btnBase}
-          >
-            🪑 かぐ
-          </button>
-          {onThemeChange && (
-            <button
-              onClick={() => togglePanel('room')}
-              className="pixel-btn"
-              style={activePanel === 'room' ? btnActive : btnBase}
-            >
-              🏠 へや
-            </button>
-          )}
-          {onGameOpen && (
-            <button
-              onClick={onGameOpen}
-              className="pixel-btn"
-              style={btnBase}
-            >
-              🎮 あそぶ
-            </button>
-          )}
-        </div>
-      </div>
+        )}
+      </nav>
     </div>
   )
 }
