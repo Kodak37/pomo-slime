@@ -392,8 +392,8 @@ export function SlimeRoom({
         display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
         zIndex: 10, pointerEvents: 'none',
       }}>
-        {/* 左: 名前 + 空腹 */}
-        <div style={{
+        {/* 左: 名前 + 元気 */}
+        <div className="room-hud" style={{
           background: 'rgba(0,0,0,0.55)', border: '2px solid rgba(255,255,255,0.1)',
           padding: '10px 14px', backdropFilter: 'blur(2px)',
           pointerEvents: 'auto',

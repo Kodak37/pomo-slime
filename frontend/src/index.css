@@ -634,3 +634,8 @@ body {
   line-height: 1.8;
 }
 .home-next strong { color: var(--c-accent); font-weight: 700; }
+
+/* 部屋の左上（名前と元気）。スマホでは部屋が狭いので、壁の時計や窓を隠しすぎないよう小さくする */
+@media (max-width: 480px) {
+  .room-hud { padding: 6px 10px !important; max-width: 62%; }
+}
