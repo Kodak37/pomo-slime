@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { PomodoroTimer } from './components/PomodoroTimer'
 import { THEMES } from './components/RoomSettings'
 import { AuthPage } from './components/AuthPage'
+import type { WardrobeTab } from './components/Wardrobe'
 import { Onboarding } from './components/Onboarding'
 import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 import { initSupabase, getSupabase } from './lib/supabase'
@@ -18,6 +19,7 @@ import { playSE } from './lib/se'
 // named export なので default に付け替えて React.lazy に渡す
 const SlimeRoom   = lazy(() => import('./components/SlimeRoom').then(m => ({ default: m.SlimeRoom })))
 const PomodoroLog = lazy(() => import('./components/PomodoroLog').then(m => ({ default: m.PomodoroLog })))
+const Wardrobe    = lazy(() => import('./components/Wardrobe').then(m => ({ default: m.Wardrobe })))
 const Settings    = lazy(() => import('./components/Settings').then(m => ({ default: m.Settings })))
 
 function Loading() {
@@ -60,6 +62,8 @@ export default function App() {
   const [care,         setCare]         = useState<Care | null>(null)
   // スライムの反応（世話・触れ合いのあと）
   const [reaction,     setReaction]     = useState<{ key: number; text: string } | undefined>()
+  // きせかえ・へやの画面（開いているときはどちらのタブか）
+  const [wardrobe,     setWardrobe]     = useState<WardrobeTab | null>(null)
   // 初めての人向けの案内。見たことがなければ出す（せっていからもう一度開ける）
   const [showGuide,    setShowGuide]    = useState(() => !hasSeenOnboarding())
 
@@ -234,6 +238,20 @@ export default function App() {
         </div>
       )}
 
+      {wardrobe && (
+        <Suspense fallback={<Loading />}>
+        <Wardrobe
+          initialTab={wardrobe}
+          count={slime.pomodoroCount}
+          furniture={slime.unlocks?.furniture ?? []}
+          themeId={theme}
+          onThemeChange={setTheme}
+          onOutfitChange={() => { fetchSlime(); fetchOutfit() }}
+          onClose={() => setWardrobe(null)}
+        />
+        </Suspense>
+      )}
+
       {showGuide && <Onboarding onDone={() => { markOnboardingSeen(); setShowGuide(false) }} />}
 
       {/* ホーム: 部屋とスライム、その下にタイマー。集中中はタイマーだけにする（VISION: 作業の邪魔をしない） */}
@@ -247,9 +265,8 @@ export default function App() {
             themeId={theme}
             height="min(56vh, 520px)"
             onNameUpdate={name => setSlime(s => s ? { ...s, name } : s)}
-            onThemeChange={setTheme}
-            onUpdate={() => { fetchSlime(); fetchOutfit() }}
             reaction={reaction}
+            onOpenWardrobe={setWardrobe}
           />
           </Suspense>
         </div>
