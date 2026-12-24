@@ -33,10 +33,10 @@ function fmt(iso: string) {
 
 function effLabel(min: number) {
   const dev = Math.abs(min - 25)
-  if (dev === 0) return { text: '最高効率', color: 'var(--green)' }
-  if (dev <= 5)  return { text: '良好',     color: 'var(--accent)' }
-  if (dev <= 10) return { text: '普通',     color: 'var(--text-dim)' }
-  return             { text: '低効率',     color: 'var(--red)' }
+  if (dev === 0) return { text: '最高効率', color: 'var(--c-good)' }
+  if (dev <= 5)  return { text: '良好',     color: 'var(--c-accent)' }
+  if (dev <= 10) return { text: '普通',     color: 'var(--c-text-sub)' }
+  return             { text: '低効率',     color: 'var(--c-bad)' }
 }
 
 function BarChart({ data, labels, color }: { data: number[]; labels: string[]; color: string }) {
@@ -52,7 +52,7 @@ function BarChart({ data, labels, color }: { data: number[]; labels: string[]; c
             background: v > 0 ? color : 'rgba(255,255,255,0.06)',
             imageRendering: 'pixelated',
           }} />
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: labels[i] ? 'var(--text-muted)' : 'transparent', lineHeight: 1 }}>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: labels[i] ? 'var(--c-text-faint)' : 'transparent', lineHeight: 1 }}>
             {labels[i] || '·'}
           </div>
         </div>
@@ -144,9 +144,9 @@ export function PomodoroLog() {
             className="pixel-btn"
             style={{
               flex: 1, padding: '9px 4px', fontSize: 11,
-              background:   period === p.id ? 'var(--accent)' : '#1a0f06',
-              color:        period === p.id ? '#000'          : 'var(--text-dim)',
-              borderColor:  period === p.id ? 'var(--accent)' : 'var(--border)',
+              background:   period === p.id ? 'var(--c-accent)' : 'var(--c-surface-2)',
+              color:        period === p.id ? 'var(--c-on-accent)'          : 'var(--c-text-sub)',
+              borderColor:  period === p.id ? 'var(--c-accent)' : 'var(--c-line)',
             }}
           >
             {p.label}
@@ -158,16 +158,16 @@ export function PomodoroLog() {
 
       {/* サマリーカード */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-dim)', marginBottom: 14 }}>📊 サマリー</div>
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>📊 サマリー</div>
         <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
           {[
-            { label: '完了',   value: `${totalSessions}回`,  color: 'var(--accent)' },
-            { label: '時間',   value: `${totalMin}分`,        color: 'var(--accent2)' },
-            { label: 'コイン', value: `🪙${totalCoins}`,      color: 'var(--accent)' },
-            { label: '連続',   value: `🔥${streak}日`,        color: 'var(--red)' },
+            { label: '完了',   value: `${totalSessions}回`,  color: 'var(--c-accent)' },
+            { label: '時間',   value: `${totalMin}分`,        color: 'var(--c-accent)' },
+            { label: 'コイン', value: `🪙${totalCoins}`,      color: 'var(--c-accent)' },
+            { label: '連続',   value: `🔥${streak}日`,        color: 'var(--c-good)' },
           ].map(item => (
             <div key={item.label}>
-              <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-muted)', marginBottom: 5 }}>{item.label}</div>
+              <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)', marginBottom: 5 }}>{item.label}</div>
               <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 17, color: item.color }}>{item.value}</div>
             </div>
           ))}
@@ -176,21 +176,21 @@ export function PomodoroLog() {
 
       {/* 時間帯グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-dim)', marginBottom: 12 }}>⏰ 時間帯別（0〜23時）</div>
-        <BarChart data={hourData} labels={hourLabels} color="var(--accent)" />
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>⏰ 時間帯別（0〜23時）</div>
+        <BarChart data={hourData} labels={hourLabels} color="var(--c-accent)" />
       </div>
 
       {/* 曜日別グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-dim)', marginBottom: 12 }}>📅 曜日別</div>
-        <BarChart data={dowData} labels={['月','火','水','木','金','土','日']} color="var(--accent2)" />
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>📅 曜日別</div>
+        <BarChart data={dowData} labels={['月','火','水','木','金','土','日']} color="var(--c-accent)" />
       </div>
 
       {/* ポモドーロ履歴 */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-dim)', marginBottom: 14 }}>🍅 ポモドーロ履歴</div>
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>🍅 ポモドーロ履歴</div>
         {filtered.length === 0 ? (
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', padding: 20 }}>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)', textAlign: 'center', padding: 20 }}>
             まだ記録がありません
           </div>
         ) : (
@@ -202,12 +202,12 @@ export function PomodoroLog() {
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   padding: '10px 12px',
                   background: 'rgba(0,0,0,0.2)',
-                  border: '1px solid var(--border)',
+                  border: '1px solid var(--c-line)',
                 }}>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--text-muted)' }}>{fmt(l.completedAt)}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--text-dim)' }}>{l.durationMin}分</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>{fmt(l.completedAt)}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{l.durationMin}分</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: eff.color }}>{eff.text}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--accent)' }}>🪙{l.coinsEarned}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-accent)' }}>🪙{l.coinsEarned}</div>
                 </div>
               )
             })}
