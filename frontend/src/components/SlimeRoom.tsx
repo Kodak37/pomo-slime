@@ -8,6 +8,7 @@ import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
 import { ITEM_ART } from '../art/items'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
+import { CELL_H, CELL_W, GRID_COLS, GRID_ROWS, snapSize, snapX, snapY } from '../lib/roomGrid'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
 const WINDOW_UNIT = 1.4
@@ -194,7 +195,6 @@ function PlacedItem({
     const r = roomRef.current!.getBoundingClientRect()
     return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }
   }
-  function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)) }
 
   function applyFloor(ny: number, nh: number) {
     if (!item.floorOnly) return ny
@@ -216,8 +216,9 @@ function PlacedItem({
     if (!bodyDrag.current) return
     const { x: mx, y: my } = pct(e)
     const { wPct, hPct } = bodyDrag.current
-    const nx = clamp(bodyDrag.current.sx + (mx - bodyDrag.current.smx), 0, 100 - wPct)
-    let ny = clamp(bodyDrag.current.sy + (my - bodyDrag.current.smy), 0, 100 - hPct)
+    // マス目に吸いつかせる（左端と、家具が立つ下端をマスの線にそろえる）
+    const nx = snapX(bodyDrag.current.sx + (mx - bodyDrag.current.smx), wPct)
+    let ny = snapY(bodyDrag.current.sy + (my - bodyDrag.current.smy), hPct)
     ny = applyFloor(ny, hPct)
     onChange({ x: nx, y: ny })
   }
@@ -249,7 +250,9 @@ function PlacedItem({
     if (dir.includes('w')) { nw = Math.max(MIN, sw - dx); nx = sx + sw - nw }
     if (dir.includes('n')) { nh = Math.max(MIN, sh - dy); ny = sy + sh - nh }
 
-    nx = Math.max(0, nx); ny = Math.max(0, ny)
+    // 窓の大きさと位置もマス目にそろえる
+    nw = snapSize(nw, CELL_W); nh = snapSize(nh, CELL_H)
+    nx = snapX(nx, nw); ny = snapY(ny, nh)
     nw = Math.min(nw, 100 - nx); nh = Math.min(nh, 100 - ny)
     ny = applyFloor(ny, nh)
     onChange({ x: nx, y: ny, w: nw, h: nh })
@@ -284,6 +287,7 @@ function PlacedItem({
         touchAction: 'none', userSelect: 'none',
         filter: 'drop-shadow(0 3px 0 rgba(0,0,0,0.35))',
       }}
+      data-testid="furniture"
       onPointerDown={onBodyDown}
       onPointerMove={onBodyMove}
       onPointerUp={onBodyUp}
@@ -735,6 +739,16 @@ export function SlimeRoom({
       )}
 
       {/* ────── 家具選択中ヒント ────── */}
+      {/* 家具を選んでいる間だけ、マス目を表示する */}
+      {selectedFurnitureId !== null && (
+        <div className="room-grid" style={{
+          backgroundImage: [
+            `repeating-linear-gradient(to right, rgba(255,255,255,0.14) 0 1px, transparent 1px calc(100% / ${GRID_COLS}))`,
+            `repeating-linear-gradient(to bottom, rgba(255,255,255,0.14) 0 1px, transparent 1px calc(100% / ${GRID_ROWS}))`,
+          ].join(', '),
+        }} />
+      )}
+
       {selectedFurnitureId !== null && (
         <div style={{
           position: 'absolute', bottom: 58, left: '50%', transform: 'translateX(-50%)',
