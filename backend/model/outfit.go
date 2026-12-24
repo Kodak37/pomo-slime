@@ -1,6 +1,10 @@
 package model
 
-import "pomodoro-slime/db"
+import (
+	"errors"
+
+	"pomodoro-slime/db"
+)
 
 type Outfit struct {
 	ID          int    `json:"id"`
@@ -88,11 +92,30 @@ func BuyOutfit(userID string, id int) ([]Outfit, error) {
 	return GetOutfits(userID)
 }
 
+// ErrNotOwned は所持していないアイテムを操作しようとしたことを表す。
+var ErrNotOwned = errors.New("not owned")
+
+// EquipOutfit は所持している着せ替えを1つだけ装備する。
+// 「全部外す → 1つ付ける」を1トランザクションで行い、未所持なら何も変えずに ErrNotOwned を返す。
+// （以前は未所持IDを指定すると全部外れて何も着ていない状態になっていた）
 func EquipOutfit(userID string, id int) ([]Outfit, error) {
-	if _, err := db.DB.Exec(`UPDATE user_outfits SET equipped = FALSE WHERE user_id = $1`, userID); err != nil {
+	tx, err := db.DB.Begin()
+	if err != nil {
 		return nil, err
 	}
-	if _, err := db.DB.Exec(`UPDATE user_outfits SET equipped = TRUE WHERE user_id = $1 AND outfit_id = $2`, userID, id); err != nil {
+	defer tx.Rollback()
+
+	var owned bool
+	if err := tx.QueryRow(`SELECT EXISTS (SELECT 1 FROM user_outfits WHERE user_id = $1 AND outfit_id = $2)`, userID, id).Scan(&owned); err != nil {
+		return nil, err
+	}
+	if !owned {
+		return nil, ErrNotOwned
+	}
+	if _, err := tx.Exec(`UPDATE user_outfits SET equipped = (outfit_id = $2) WHERE user_id = $1`, userID, id); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return GetOutfits(userID)

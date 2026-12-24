@@ -4,9 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"pomodoro-slime/model"
-	"strconv"
-
-	"github.com/go-chi/chi/v5"
 )
 
 func GetOutfits(w http.ResponseWriter, r *http.Request) {
@@ -21,7 +18,10 @@ func GetOutfits(w http.ResponseWriter, r *http.Request) {
 
 func BuyOutfit(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
 	list, err := model.BuyOutfit(uid, id)
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -32,8 +32,15 @@ func BuyOutfit(w http.ResponseWriter, r *http.Request) {
 
 func EquipOutfit(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	id, _ := strconv.Atoi(chi.URLParam(r, "id"))
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
 	list, err := model.EquipOutfit(uid, id)
+	if err == model.ErrNotOwned {
+		http.Error(w, "not owned", http.StatusConflict)
+		return
+	}
 	if err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
