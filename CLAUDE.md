@@ -107,15 +107,11 @@ main / dev への push と PR で CI（GitHub Actions）が自動実行される
 ```
 GET  /api/slime              スライムの状態取得
 PUT  /api/slime/name         名前変更
-POST /api/pomodoro/done      ポモドーロ完了→コイン加算
-POST /api/feed               餌やり→空腹度回復・コイン消費
+POST /api/pomodoro/start     ポモドーロ開始（サーバーが開始時刻を記録）
+POST /api/pomodoro/done      ポモドーロ完了→スライムが元気に・回数+1（解放は GET /api/slime の unlocks）
 GET  /api/logs               ポモドーロ履歴
 GET  /api/outfits            着せ替え一覧
-POST /api/outfits/{id}/buy   着せ替え購入
-POST /api/outfits/{id}/equip 着せ替え装備
-GET  /api/furniture          家具一覧
-POST /api/furniture/{id}/buy     家具購入
-POST /api/furniture/{id}/toggle  家具設置/撤去
+POST /api/outfits/{id}/equip 着せ替え装備（以前買ったものか、回数で解放されたもの）
 GET  /api/room               部屋テーマ取得
 PUT  /api/room               部屋テーマ変更
 ```

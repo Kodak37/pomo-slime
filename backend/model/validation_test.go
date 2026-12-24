@@ -6,28 +6,6 @@ import (
 	"pomodoro-slime/db"
 )
 
-func TestValidLayout(t *testing.T) {
-	cases := []struct {
-		name       string
-		x, y, w, h float64
-		want       bool
-	}{
-		{"ふつう", 24, 55, 16, 12, true},
-		{"端ちょうど", 0, 0, 100, 100, true},
-		{"xがマイナス", -1, 50, 10, 10, false},
-		{"yが100超え", 50, 101, 10, 10, false},
-		{"幅0", 50, 50, 0, 10, false},
-		{"高さが巨大", 50, 50, 10, 1e9, false},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if got := validLayout(c.x, c.y, c.w, c.h); got != c.want {
-				t.Fatalf("validLayout = %v, want %v", got, c.want)
-			}
-		})
-	}
-}
-
 func TestEquipNotOwnedOutfitKeepsCurrentOne(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t) // デフォルト衣装(id=1)を装備した状態
