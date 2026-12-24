@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { isSoundOn, playBeep } from '../lib/sound'
+import { coinMultiplier, remainingSec, streakBonus } from '../lib/timerMath'
+import { Icon } from '../art/Icon'
 
 type Phase = 'work' | 'break'
 
@@ -21,10 +23,6 @@ interface Props {
 const DAILY_GOAL = 4
 const BREAK_SEC = 5 * 60
 
-function coinMultiplier(min: number): number {
-  const dev = Math.abs(min - 25)
-  return Math.max(0.2, 1 - dev * 0.04)
-}
 
 // 進行中のタイマーをブラウザに保存しておくキー（リロード・タブを閉じても続きから動くように）
 const STORAGE_KEY = 'pomo-slime:timer'
@@ -48,9 +46,6 @@ function loadTimer(): SavedTimer | null {
   }
 }
 
-function remainingSec(endAt: number): number {
-  return Math.max(0, Math.ceil((endAt - Date.now()) / 1000))
-}
 
 /** フェーズ終了をブラウザ通知と短い音で知らせる（別タブで作業していても気づけるように） */
 function announce(message: string) {
@@ -82,6 +77,24 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   const handlePhaseEndRef = useRef(handlePhaseEnd)
   useEffect(() => { handlePhaseEndRef.current = handlePhaseEnd })
 
+  // スペースキーでスタート／一時停止（作業タブが見えているときだけ）。
+  // ボタンや入力欄にフォーカスがあるときは、そちらの操作を優先して何もしない
+  const cardRef = useRef<HTMLDivElement>(null)
+  const toggleRef = useRef(toggle)
+  useEffect(() => { toggleRef.current = toggle })
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      const el = e.target as HTMLElement | null
+      if (el?.closest('button, a, input, textarea, select, [contenteditable="true"]')) return
+      if (!cardRef.current || cardRef.current.offsetParent === null) return // 別のタブを表示中
+      e.preventDefault() // ページのスクロールを止める
+      toggleRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   // 同じ終了時刻で2回フェーズ終了しないための印（再描画の前に次のtickが来ても二重に完了しない）
   const endedForRef = useRef<number | null>(null)
 
@@ -104,7 +117,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   useEffect(() => {
     const mm = String(Math.floor(seconds / 60)).padStart(2, '0')
     const ss = String(seconds % 60).padStart(2, '0')
-    document.title = running ? `${mm}:${ss} ${phase === 'work' ? '🍅' : '☕'} ポモスライム` : 'ポモスライム'
+    document.title = running ? `${mm}:${ss} ${phase === 'work' ? '作業' : '休憩'} | ポモスライム` : 'ポモスライム'
     return () => { document.title = 'ポモスライム' }
   }, [seconds, running, phase])
 
@@ -161,8 +174,8 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   const slots = Math.min(12, Math.max(DAILY_GOAL, todayCount))
 
   return (
-    <div className={`pixel-box timer-card ${isWork ? 'is-work' : 'is-break'} ${running ? 'is-running' : ''}`}>
-      <div className="timer-phase">{isWork ? '🍅 作業タイム' : '☕ 休憩タイム'}</div>
+    <div ref={cardRef} className={`pixel-box timer-card ${isWork ? 'is-work' : 'is-break'} ${running ? 'is-running' : ''}`}>
+      <div className="timer-phase"><Icon name={isWork ? 'timer' : 'cup'} size="1.1em" />{isWork ? '作業タイム' : '休憩タイム'}</div>
 
       <div className="timer-digits" aria-live="off">
         {String(minutes).padStart(2, '0')}:{String(secs).padStart(2, '0')}
@@ -176,7 +189,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
 
       <div className="timer-actions">
         <button onClick={toggle} className={`pixel-btn timer-main ${running ? 'is-pause' : ''}`}>
-          {running ? '⏸ 一時停止' : '▶ スタート'}
+          {running ? '⏸ 一時停止' : '▶ スタート'}<kbd className="kbd-hint">Space</kbd>
         </button>
         <button onClick={reset} className="pixel-btn btn-ghost">↺ リセット</button>
       </div>
@@ -198,13 +211,13 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
         <span className="timer-label">今日</span>
         <span className="tomatoes" aria-label={`今日 ${todayCount} 回完了`}>
           {Array.from({ length: slots }).map((_, i) => (
-            <span key={i} className={i < todayCount ? 'tomato is-done' : 'tomato'}>{i < todayCount ? '🍅' : '・'}</span>
+            <span key={i} className={i < todayCount ? 'tomato is-done' : 'tomato'}><Icon name="tomato" size={16} /></span>
           ))}
           {todayCount > slots && <span className="tomato-more">+{todayCount - slots}</span>}
         </span>
         {streak >= 1 && (
           <span className="timer-streak">
-            🔥連続{streak}回{streak >= 2 && `（+${Math.min(10, (streak - 1) * 2)}コイン）`}
+            <Icon name="fire" size="1em" className="icon-inline" />連続{streak}回{streak >= 2 && `（+${streakBonus(streak)}コイン）`}
           </span>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { apiJson, notifyError } from '../lib/api'
+import { Icon } from '../art/Icon'
 
 interface Outfit {
   id: number
@@ -43,8 +44,8 @@ export function Customization({ coins, onUpdate }: Props) {
 
   return (
     <div className="pixel-box" style={{ padding: '18px 20px' }}>
-      <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--text-dim)', marginBottom: 16 }}>
-        👗 着せ替え
+      <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', marginBottom: 16 }}>
+        着せ替え
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {outfits.map(o => {
@@ -55,7 +56,7 @@ export function Customization({ coins, onUpdate }: Props) {
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               padding: '10px 14px',
               background: o.equipped ? 'rgba(245,158,11,0.1)' : 'rgba(0,0,0,0.2)',
-              border: `2px solid ${o.equipped ? 'var(--accent)' : 'var(--border)'}`,
+              border: `2px solid ${o.equipped ? 'var(--c-accent)' : 'var(--c-line)'}`,
               opacity: cantAfford ? 0.35 : 1,
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -68,10 +69,10 @@ export function Customization({ coins, onUpdate }: Props) {
                   flexShrink: 0,
                 }} />
                 <div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: o.equipped ? 'var(--accent)' : 'var(--text)' }}>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: o.equipped ? 'var(--c-accent)' : 'var(--c-text)' }}>
                     {o.name} {o.equipped && '✓'}
                   </div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--text-muted)', marginTop: 4 }}>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)', marginTop: 4 }}>
                     {o.description}
                   </div>
                 </div>
@@ -79,15 +80,15 @@ export function Customization({ coins, onUpdate }: Props) {
               <div style={{ flexShrink: 0 }}>
                 {o.owned ? (
                   o.equipped ? (
-                    <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--accent)' }}>装備中</div>
+                    <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-accent)' }}>装備中</div>
                   ) : (
-                    <button onClick={() => equip(o.id)} className="pixel-btn" style={{ padding: '7px 14px', fontSize: 11, background: '#1a0f06', color: 'var(--text-dim)', borderColor: 'var(--border-lit)' }}>
+                    <button onClick={() => equip(o.id)} className="pixel-btn" style={{ padding: '7px 14px', fontSize: 11, background: 'var(--c-surface-2)', color: 'var(--c-text-sub)', borderColor: 'var(--c-line-strong)' }}>
                       装備
                     </button>
                   )
                 ) : (
-                  <button onClick={() => buy(o.id)} disabled={cantAfford} className="pixel-btn" style={{ padding: '7px 14px', fontSize: 11, background: canBuy ? 'var(--accent)' : '#1a0f06', color: canBuy ? '#000' : 'var(--text-muted)', borderColor: canBuy ? 'var(--accent)' : 'var(--border)' }}>
-                    🪙{o.cost}
+                  <button onClick={() => buy(o.id)} disabled={cantAfford} className="pixel-btn" style={{ padding: '7px 14px', fontSize: 11, background: canBuy ? 'var(--c-accent)' : 'var(--c-surface-2)', color: canBuy ? 'var(--c-on-accent)' : 'var(--c-text-faint)', borderColor: canBuy ? 'var(--c-accent)' : 'var(--c-line)' }}>
+                    <Icon name="coin" size="1em" className="icon-inline" />{o.cost}
                   </button>
                 )}
               </div>

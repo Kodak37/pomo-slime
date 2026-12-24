@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { apiJson, notifyError } from '../lib/api'
+import { countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from '../lib/logStats'
+import { Icon } from '../art/Icon'
 
 interface Log {
   id: number
@@ -32,10 +34,10 @@ function fmt(iso: string) {
 
 function effLabel(min: number) {
   const dev = Math.abs(min - 25)
-  if (dev === 0) return { text: '最高効率', color: 'var(--green)' }
-  if (dev <= 5)  return { text: '良好',     color: 'var(--accent)' }
-  if (dev <= 10) return { text: '普通',     color: 'var(--text-dim)' }
-  return             { text: '低効率',     color: 'var(--red)' }
+  if (dev === 0) return { text: '最高効率', color: 'var(--c-good)' }
+  if (dev <= 5)  return { text: '良好',     color: 'var(--c-accent)' }
+  if (dev <= 10) return { text: '普通',     color: 'var(--c-text-sub)' }
+  return             { text: '低効率',     color: 'var(--c-bad)' }
 }
 
 function BarChart({ data, labels, color }: { data: number[]; labels: string[]; color: string }) {
@@ -51,7 +53,7 @@ function BarChart({ data, labels, color }: { data: number[]; labels: string[]; c
             background: v > 0 ? color : 'rgba(255,255,255,0.06)',
             imageRendering: 'pixelated',
           }} />
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: labels[i] ? 'var(--text-muted)' : 'transparent', lineHeight: 1 }}>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: labels[i] ? 'var(--c-text-faint)' : 'transparent', lineHeight: 1 }}>
             {labels[i] || '·'}
           </div>
         </div>
@@ -62,34 +64,19 @@ function BarChart({ data, labels, color }: { data: number[]; labels: string[]; c
 
 // ── 12週間の記録（1マス=1日）。GitHubの草のように、続けた日が一目で分かる ──
 const WEEKS = 12
-function dayKey(d: Date) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` }
-function heatLevel(n: number) { return n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3 }
 
 function Heatmap({ logs }: { logs: Log[] }) {
-  const counts = useMemo(() => {
-    const m = new Map<string, number>()
-    logs.forEach(l => { const k = dayKey(new Date(l.completedAt)); m.set(k, (m.get(k) ?? 0) + 1) })
-    return m
-  }, [logs])
+  const counts = useMemo(() => countByDay(logs.map(l => l.completedAt)), [logs])
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const mondayOffset = (today.getDay() + 6) % 7 // 月曜=0
-  const start = new Date(today)
-  start.setDate(today.getDate() - mondayOffset - (WEEKS - 1) * 7)
-
-  const cols = Array.from({ length: WEEKS }, (_, w) =>
-    Array.from({ length: 7 }, (_, d) => {
-      const day = new Date(start)
-      day.setDate(start.getDate() + w * 7 + d)
-      const n = counts.get(dayKey(day)) ?? 0
-      return { day, n, future: day > today }
-    }))
+  const cols = heatmapWeeks(today, WEEKS).map(week =>
+    week.map(day => ({ day, n: counts.get(dayKey(day)) ?? 0, future: day > today })))
   const activeDays = cols.flat().filter(c => c.n > 0).length
 
   return (
     <div className="pixel-box log-card">
-      <div className="log-title">🌱 12週間の記録 <span className="log-sub">{activeDays}日 続けた</span></div>
+      <div className="log-title">12週間の記録 <span className="log-sub">{activeDays}日 続けた</span></div>
       <div className="heatmap" role="img" aria-label={`直近12週間でポモドーロをした日は${activeDays}日`}>
         <div className="heatmap-dows">{['月', '', '水', '', '金', '', '日'].map((d, i) => <span key={i}>{d}</span>)}</div>
         {cols.map((col, w) => (
@@ -123,21 +110,7 @@ export function PomodoroLog() {
   }, [logs, period])
 
   // ストリーク（全ログ対象・今日から遡る）
-  const streak = useMemo(() => {
-    const dates = new Set(logs.map(l => {
-      const d = new Date(l.completedAt)
-      return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-    }))
-    const today = new Date()
-    let count = 0
-    for (let i = 0; i < 365; i++) {
-      const d = new Date(today)
-      d.setDate(d.getDate() - i)
-      if (dates.has(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`)) count++
-      else if (i > 0) break  // 今日ゼロでも翌日以降に途切れたら終わり
-    }
-    return count
-  }, [logs])
+  const streak = useMemo(() => streakDays(logs.map(l => l.completedAt)), [logs])
 
   // 時間帯別（0〜23時）
   const hourData = useMemo(() => {
@@ -172,9 +145,9 @@ export function PomodoroLog() {
             className="pixel-btn"
             style={{
               flex: 1, padding: '9px 4px', fontSize: 11,
-              background:   period === p.id ? 'var(--accent)' : '#1a0f06',
-              color:        period === p.id ? '#000'          : 'var(--text-dim)',
-              borderColor:  period === p.id ? 'var(--accent)' : 'var(--border)',
+              background:   period === p.id ? 'var(--c-accent)' : 'var(--c-surface-2)',
+              color:        period === p.id ? 'var(--c-on-accent)'          : 'var(--c-text-sub)',
+              borderColor:  period === p.id ? 'var(--c-accent)' : 'var(--c-line)',
             }}
           >
             {p.label}
@@ -186,16 +159,16 @@ export function PomodoroLog() {
 
       {/* サマリーカード */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-dim)', marginBottom: 14 }}>📊 サマリー</div>
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>サマリー</div>
         <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
           {[
-            { label: '完了',   value: `${totalSessions}回`,  color: 'var(--accent)' },
-            { label: '時間',   value: `${totalMin}分`,        color: 'var(--accent2)' },
-            { label: 'コイン', value: `🪙${totalCoins}`,      color: 'var(--accent)' },
-            { label: '連続',   value: `🔥${streak}日`,        color: 'var(--red)' },
+            { label: '完了',   value: `${totalSessions}回`,  color: 'var(--c-accent)' },
+            { label: '時間',   value: `${totalMin}分`,        color: 'var(--c-accent)' },
+            { label: 'コイン', value: <><Icon name="coin" size="1em" className="icon-inline" />{totalCoins}</>,      color: 'var(--c-accent)' },
+            { label: '連続',   value: <><Icon name="fire" size="1em" className="icon-inline icon-fire" />{streak}日</>,        color: 'var(--c-good)' },
           ].map(item => (
             <div key={item.label}>
-              <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-muted)', marginBottom: 5 }}>{item.label}</div>
+              <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)', marginBottom: 5 }}>{item.label}</div>
               <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 17, color: item.color }}>{item.value}</div>
             </div>
           ))}
@@ -204,21 +177,21 @@ export function PomodoroLog() {
 
       {/* 時間帯グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-dim)', marginBottom: 12 }}>⏰ 時間帯別（0〜23時）</div>
-        <BarChart data={hourData} labels={hourLabels} color="var(--accent)" />
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>時間帯別（0〜23時）</div>
+        <BarChart data={hourData} labels={hourLabels} color="var(--c-accent)" />
       </div>
 
       {/* 曜日別グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-dim)', marginBottom: 12 }}>📅 曜日別</div>
-        <BarChart data={dowData} labels={['月','火','水','木','金','土','日']} color="var(--accent2)" />
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>曜日別</div>
+        <BarChart data={dowData} labels={['月','火','水','木','金','土','日']} color="var(--c-accent)" />
       </div>
 
       {/* ポモドーロ履歴 */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-dim)', marginBottom: 14 }}>🍅 ポモドーロ履歴</div>
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>ポモドーロ履歴</div>
         {filtered.length === 0 ? (
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--text-muted)', textAlign: 'center', padding: 20 }}>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)', textAlign: 'center', padding: 20 }}>
             まだ記録がありません
           </div>
         ) : (
@@ -230,12 +203,12 @@ export function PomodoroLog() {
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                   padding: '10px 12px',
                   background: 'rgba(0,0,0,0.2)',
-                  border: '1px solid var(--border)',
+                  border: '1px solid var(--c-line)',
                 }}>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--text-muted)' }}>{fmt(l.completedAt)}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--text-dim)' }}>{l.durationMin}分</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>{fmt(l.completedAt)}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{l.durationMin}分</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: eff.color }}>{eff.text}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--accent)' }}>🪙{l.coinsEarned}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-accent)' }}><Icon name="coin" size="1em" className="icon-inline" />{l.coinsEarned}</div>
                 </div>
               )
             })}

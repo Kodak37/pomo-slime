@@ -39,7 +39,7 @@ export function Settings({ onGoSlime, onLogout }: Props) {
   return (
     <div className="settings">
       <section className="pixel-box settings-card">
-        <h2 className="settings-title">🔔 タイマーが終わったとき</h2>
+        <h2 className="settings-title">タイマーが終わったとき</h2>
 
         <div className="settings-row">
           <div>
@@ -67,7 +67,7 @@ export function Settings({ onGoSlime, onLogout }: Props) {
       </section>
 
       <section className="pixel-box settings-card">
-        <h2 className="settings-title">🟢 スライムと部屋</h2>
+        <h2 className="settings-title">スライムと部屋</h2>
         <div className="settings-row">
           <div className="settings-help">きせかえ・家具・部屋のテーマは、スライムの部屋の下のボタンから変えられます。名前は部屋の左上の ✏️ から変えられます</div>
           <button onClick={onGoSlime} className="pixel-btn settings-switch">部屋へ</button>
@@ -75,7 +75,7 @@ export function Settings({ onGoSlime, onLogout }: Props) {
       </section>
 
       <section className="pixel-box settings-card">
-        <h2 className="settings-title">👤 アカウント</h2>
+        <h2 className="settings-title">アカウント</h2>
         <div className="settings-row">
           <div className="settings-help">ログアウトしても、スライムと記録は消えません</div>
           <button onClick={onLogout} className="pixel-btn settings-switch">ログアウト</button>
