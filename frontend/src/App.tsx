@@ -147,7 +147,7 @@ export default function App() {
   // 初期化待ち
   if (!authReady) return (
     <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'var(--bg-wall)' }}>
-      <div style={{ fontFamily:'var(--pixel-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
+      <div style={{ fontFamily:'var(--ui-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
     </div>
   )
 
@@ -157,7 +157,7 @@ export default function App() {
   // スライムデータ読み込み待ち
   if (!slime) return (
     <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'var(--bg-wall)' }}>
-      <div style={{ fontFamily:'var(--pixel-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
+      <div style={{ fontFamily:'var(--ui-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
     </div>
   )
 
@@ -200,7 +200,7 @@ export default function App() {
 
       {/* 通知 */}
       {notification && (
-        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--pixel-font)', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, whiteSpace:'nowrap' }}>
+        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--ui-font)', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, whiteSpace:'nowrap' }}>
           {notification}
         </div>
       )}

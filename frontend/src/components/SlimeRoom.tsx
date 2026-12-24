@@ -232,7 +232,7 @@ function PanelModal({ title, onClose, children }: { title: string; onClose: () =
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           flexShrink: 0,
         }}>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{title}</div>
+          <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{title}</div>
           <button onClick={onClose} className="pixel-btn" style={{ padding: '4px 12px', fontSize: 10 }}>✕ とじる</button>
         </div>
         {/* コンテンツ */}
@@ -392,8 +392,8 @@ export function SlimeRoom({
         display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
         zIndex: 10, pointerEvents: 'none',
       }}>
-        {/* 左: 名前 + 空腹 */}
-        <div style={{
+        {/* 左: 名前 + 元気 */}
+        <div className="room-hud" style={{
           background: 'rgba(0,0,0,0.55)', border: '2px solid rgba(255,255,255,0.1)',
           padding: '10px 14px', backdropFilter: 'blur(2px)',
           pointerEvents: 'auto',
@@ -407,7 +407,7 @@ export function SlimeRoom({
                 maxLength={12}
                 autoFocus
                 style={{
-                  fontFamily: 'var(--pixel-font)', fontSize: 10,
+                  fontFamily: 'var(--ui-font)', fontSize: 10,
                   color: 'var(--c-text)', background: 'rgba(0,0,0,0.6)',
                   border: '1px solid var(--c-line-strong)', padding: '4px 8px',
                   outline: 'none', width: 120,
@@ -419,13 +419,13 @@ export function SlimeRoom({
           ) : (
             <div
               onClick={() => { setNameInput(slime.name); setEditing(true) }}
-              style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', cursor: 'pointer', marginBottom: 10 }}
+              style={{ fontFamily: 'var(--ui-font)', fontSize: 13, color: 'var(--c-text-sub)', cursor: 'pointer', marginBottom: 10 }}
             >
               {slime.name} <Icon name="pencil" size="1em" className="icon-inline" />
             </div>
           )}
 
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 6 }}>げんき</div>
+          <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 6 }}>げんき</div>
           <div style={{ display: 'flex', gap: 2, marginBottom: 5 }}>
             {Array.from({ length: segs }).map((_, i) => (
               <div key={i} style={{
@@ -435,10 +435,10 @@ export function SlimeRoom({
               }} />
             ))}
           </div>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-faint)' }}>{slime.hunger}/100</div>
+          <div style={{ fontFamily: 'var(--num-font)', fontSize: 12, color: 'var(--c-text-faint)' }}>{slime.hunger}/100</div>
 
           {timeMsg && (
-            <div style={{ marginTop: 8, fontFamily: 'var(--pixel-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
+            <div style={{ marginTop: 8, fontFamily: 'var(--ui-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
               {timeMsg}
             </div>
           )}
