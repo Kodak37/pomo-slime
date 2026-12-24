@@ -52,5 +52,6 @@ jobs:
           check /api/config 200 || ok=false
           check /api/health 200 || ok=false   # DBまで届いている
           check /slime/idle.gif 200 || ok=false
+          check /manifest.webmanifest 200 || ok=false   # ホーム画面に追加するための設定
           check /api/slime 401 || ok=false   # 未ログインで401＝サーバーと認証が動いている
           $ok || { echo "::error::本番の確認に失敗しました"; exit 1; }
