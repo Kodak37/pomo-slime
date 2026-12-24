@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { apiJson, notifyError } from '../lib/api'
 import { Icon } from '../art/Icon'
+import { FURNITURE_ART } from '../art/furniture'
+import { PixelArt } from '../art/PixelArt'
 
 interface Furniture {
   id: number
@@ -71,7 +73,9 @@ export function Shop({ coins, onUpdate }: Props) {
                 opacity: cantAfford ? 0.35 : 1,
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span style={{ fontSize: 24 }}>{item.emoji}</span>
+                  {FURNITURE_ART[item.id]
+                    ? <PixelArt art={FURNITURE_ART[item.id]} style={{ width: 40, height: 40 }} />
+                    : <span style={{ fontSize: 24 }}>{item.emoji}</span>}
                   <div>
                     <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: item.equipped ? 'var(--c-good)' : 'var(--c-text)' }}>
                       {item.name} {item.equipped && '✓'}

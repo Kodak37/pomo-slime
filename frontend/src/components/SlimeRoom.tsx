@@ -4,6 +4,8 @@ import { Shop } from './Shop'
 import { RoomSettings, THEMES } from './RoomSettings'
 import { apiFetch, apiJson, notifyError } from '../lib/api'
 import { Icon } from '../art/Icon'
+import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
+import { PixelArt } from '../art/PixelArt'
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
 type ActivePanel = 'feed' | 'outfit' | 'furniture' | 'room' | null
@@ -165,7 +167,9 @@ function PlacedItem({
   onChange: (u: Partial<PlacedFurniture>) => void
   onSave: (pos: { x: number; y: number; w: number; h: number }) => void
 }) {
-  const bodyDrag = useRef<{ smx: number; smy: number; sx: number; sy: number } | null>(null)
+  const bodyDrag = useRef<{ smx: number; smy: number; sx: number; sy: number; wPct: number; hPct: number } | null>(null)
+  const art      = FURNITURE_ART[item.id]
+  const fixed    = art && !art.stretch // 形が決まった家具は大きさを変えない
   const resDrag  = useRef<{ smx: number; smy: number; sx: number; sy: number; sw: number; sh: number; dir: string } | null>(null)
   const latest   = useRef({ x: item.x, y: item.y, w: item.w, h: item.h })
   latest.current = { x: item.x, y: item.y, w: item.w, h: item.h }
@@ -186,15 +190,19 @@ function PlacedItem({
     e.stopPropagation()
     onSelect()
     const { x: mx, y: my } = pct(e)
-    bodyDrag.current = { smx: mx, smy: my, sx: item.x, sy: item.y }
+    // 形が決まった家具の大きさは絵から決まるので、実際に描かれた大きさを測って、はみ出し判定に使う
+    const r  = roomRef.current!.getBoundingClientRect()
+    const el = (e.currentTarget as HTMLElement).getBoundingClientRect()
+    bodyDrag.current = { smx: mx, smy: my, sx: item.x, sy: item.y, wPct: (el.width / r.width) * 100, hPct: (el.height / r.height) * 100 }
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
   }
   function onBodyMove(e: React.PointerEvent) {
     if (!bodyDrag.current) return
     const { x: mx, y: my } = pct(e)
-    let nx = clamp(bodyDrag.current.sx + (mx - bodyDrag.current.smx), 0, 100 - item.w)
-    let ny = clamp(bodyDrag.current.sy + (my - bodyDrag.current.smy), 0, 100 - item.h)
-    ny = applyFloor(ny, item.h)
+    const { wPct, hPct } = bodyDrag.current
+    const nx = clamp(bodyDrag.current.sx + (mx - bodyDrag.current.smx), 0, 100 - wPct)
+    let ny = clamp(bodyDrag.current.sy + (my - bodyDrag.current.smy), 0, 100 - hPct)
+    ny = applyFloor(ny, hPct)
     onChange({ x: nx, y: ny })
   }
   function onBodyUp() {
@@ -242,18 +250,23 @@ function PlacedItem({
     zIndex: 31, touchAction: 'none',
   }
 
+  // 形が決まった家具: 高さ＝ドット数×UNIT、幅は絵の縦横比から自動で決まる（aspect-ratio）
+  const size: React.CSSProperties = fixed
+    ? { height: `${artSize(art).rows * UNIT}%`, aspectRatio: `${artSize(art).cols} / ${artSize(art).rows}` }
+    : { width: `${item.w}%`, height: `${item.h}%` }
+
   return (
     <div
       style={{
         position: 'absolute',
         left: `${item.x}%`, top: `${item.y}%`,
-        width: `${item.w}%`, height: `${item.h}%`,
+        ...size,
         zIndex: selected ? 12 : 8,
         cursor: 'grab',
         outline: selected ? '2px dashed rgba(251,191,36,0.8)' : 'none', // 選んでいないときは枠を出さない（部屋が散らかって見えるため）
         outlineOffset: 2,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
         touchAction: 'none', userSelect: 'none',
+        filter: 'drop-shadow(0 3px 0 rgba(0,0,0,0.35))',
       }}
       onPointerDown={onBodyDown}
       onPointerMove={onBodyMove}
@@ -261,11 +274,11 @@ function PlacedItem({
       onPointerCancel={onBodyUp}
       onClick={e => e.stopPropagation()}
     >
-      <span style={{ fontSize: `min(${Math.min(item.w, item.h * 2) * 1.1}vw, ${Math.min(item.h * 1.5, item.w * 0.6) * 1.0}vh)`, lineHeight: 1, pointerEvents: 'none' }}>
-        {item.emoji}
-      </span>
+      {art
+        ? <PixelArt art={art} style={{ width: '100%', height: '100%', display: 'block', pointerEvents: 'none' }} />
+        : <span style={{ fontSize: 32, lineHeight: 1, pointerEvents: 'none' }}>{item.emoji}</span>}
 
-      {selected && (['nw','ne','sw','se'] as const).map(dir => (
+      {selected && !fixed && (['nw','ne','sw','se'] as const).map(dir => (
         <div
           key={dir}
           style={{
