@@ -30,9 +30,9 @@ export function AuthPage() {
 
       {/* しくみを3行で（面接官や初めての人がログイン前に分かるように） */}
       <ol className="auth-steps">
-        <li><Icon name="timer" />25分集中するとコインがもらえる</li>
-        <li><Icon name="bowl" />コインでスライムにごはんをあげる</li>
-        <li><Icon name="sleep" />サボるとおなかがすいて弱っていく</li>
+        <li><Icon name="timer" />世話を選んで、25分集中する</li>
+        <li><Icon name="bowl" />最後まで集中すると、スライムの世話ができる</li>
+        <li><Icon name="sleep" />しばらく会えないと、とけてしまう（世話ですぐ戻る）</li>
       </ol>
 
       {/* ログインカード */}
