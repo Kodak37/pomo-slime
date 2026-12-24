@@ -1,14 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Customization } from './Customization'
-import { Shop } from './Shop'
 import { RoomSettings, THEMES } from './RoomSettings'
-import { apiFetch, apiJson, notifyError } from '../lib/api'
+import { apiJson, notifyError } from '../lib/api'
 import { Icon } from '../art/Icon'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
 import { ITEM_ART } from '../art/items'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
-import { CELL_H, CELL_W, GRID_COLS, GRID_ROWS, snapSize, snapX, snapY } from '../lib/roomGrid'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { DECAY_PER_MIN } from '../lib/hunger'
 
@@ -16,18 +14,7 @@ import { DECAY_PER_MIN } from '../lib/hunger'
 const WINDOW_UNIT = 1.4
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
-type ActivePanel = 'feed' | 'outfit' | 'furniture' | 'room' | null
-
-interface PlacedFurniture {
-  id: number
-  name: string
-  emoji: string
-  x: number   // 左端 % (room width 基準)
-  y: number   // 上端 % (room height 基準)
-  w: number   // 幅 %
-  h: number   // 高さ %
-  floorOnly: boolean
-}
+type ActivePanel = 'feed' | 'outfit' | 'room' | null
 
 interface SlimeData {
   name: string
@@ -36,6 +23,7 @@ interface SlimeData {
   pomodoroCount: number
   status: SlimeStatus
   updatedAt: string
+  unlocks?: { furniture: number[] }
 }
 
 interface Props {
@@ -158,149 +146,39 @@ function RoomDecorations({ themeId }: { themeId: string }) {
   )
 }
 
-// ────────────── 配置済み家具（ドラッグ＆リサイズ） ──────────────
-function PlacedItem({
-  item, roomRef, selected, onSelect, onChange, onSave,
-}: {
-  item: PlacedFurniture
-  roomRef: React.RefObject<HTMLDivElement | null>
-  selected: boolean
-  onSelect: () => void
-  onChange: (u: Partial<PlacedFurniture>) => void
-  onSave: (pos: { x: number; y: number; w: number; h: number }) => void
-}) {
-  const bodyDrag = useRef<{ smx: number; smy: number; sx: number; sy: number; wPct: number; hPct: number } | null>(null)
-  const art      = FURNITURE_ART[item.id]
-  const fixed    = art && !art.stretch // 形が決まった家具は大きさを変えない
-  const resDrag  = useRef<{ smx: number; smy: number; sx: number; sy: number; sw: number; sh: number; dir: string } | null>(null)
-  const latest   = useRef({ x: item.x, y: item.y, w: item.w, h: item.h })
-  latest.current = { x: item.x, y: item.y, w: item.w, h: item.h }
+// ────────────── 家具（集中した回数で増え、決まった場所に置かれる） ──────────────
+// 以前は家具を買ってドラッグで置いていたが、置き場所に悩む手間が「始めやすさ」の邪魔になっていた（docs/VISION.md）。
+// 家具ごとに置き場所を決め、壁ぎわ（床との境目）か床の上に立たせる。base は家具の下端（部屋の高さに対する%）
+const FURNITURE_SPOTS: Record<number, { left: number; base?: number; top?: number; w?: number; h?: number }> = {
+  3: { left: 39, top: 27, w: 11, h: 30 }, // カーテン付きの窓（壁。左上は名前と元気の表示に隠れるので、時計の下に置く）
+  2: { left: 2,  base: 70 },             // 本棚
+  1: { left: 22, base: 72 },             // 木の机
+  5: { left: 54, base: 70 },             // スタンドライト
+  6: { left: 86, base: 71 },             // 観葉植物
+  4: { left: 30, base: 88 },             // ラグ（床）
+  7: { left: 68, base: 80 },             // ぬいぐるみ（床）
+}
 
-  function pct(e: React.PointerEvent) {
-    const r = roomRef.current!.getBoundingClientRect()
-    return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }
-  }
-
-  function applyFloor(ny: number, nh: number) {
-    if (!item.floorOnly) return ny
-    return Math.max(WALL_RATIO * 100 - nh, ny)
-  }
-
-  // ─── body drag ───
-  function onBodyDown(e: React.PointerEvent) {
-    e.stopPropagation()
-    onSelect()
-    const { x: mx, y: my } = pct(e)
-    // 形が決まった家具の大きさは絵から決まるので、実際に描かれた大きさを測って、はみ出し判定に使う
-    const r  = roomRef.current!.getBoundingClientRect()
-    const el = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    bodyDrag.current = { smx: mx, smy: my, sx: item.x, sy: item.y, wPct: (el.width / r.width) * 100, hPct: (el.height / r.height) * 100 }
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  }
-  function onBodyMove(e: React.PointerEvent) {
-    if (!bodyDrag.current) return
-    const { x: mx, y: my } = pct(e)
-    const { wPct, hPct } = bodyDrag.current
-    // マス目に吸いつかせる（左端と、家具が立つ下端をマスの線にそろえる）
-    const nx = snapX(bodyDrag.current.sx + (mx - bodyDrag.current.smx), wPct)
-    let ny = snapY(bodyDrag.current.sy + (my - bodyDrag.current.smy), hPct)
-    ny = applyFloor(ny, hPct)
-    onChange({ x: nx, y: ny })
-  }
-  function onBodyUp() {
-    if (!bodyDrag.current) return
-    bodyDrag.current = null
-    onSave(latest.current)
-  }
-
-  // ─── resize ───
-  function onHandleDown(e: React.PointerEvent, dir: string) {
-    e.stopPropagation()
-    e.preventDefault()
-    const { x: mx, y: my } = pct(e)
-    resDrag.current = { smx: mx, smy: my, sx: item.x, sy: item.y, sw: item.w, sh: item.h, dir }
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-  }
-  function onHandleMove(e: React.PointerEvent) {
-    if (!resDrag.current) return
-    const { x: mx, y: my } = pct(e)
-    const dx = mx - resDrag.current.smx
-    const dy = my - resDrag.current.smy
-    const { sx, sy, sw, sh, dir } = resDrag.current
-    const MIN = 4
-    let nx = sx, ny = sy, nw = sw, nh = sh
-
-    if (dir.includes('e')) nw = Math.max(MIN, sw + dx)
-    if (dir.includes('s')) nh = Math.max(MIN, sh + dy)
-    if (dir.includes('w')) { nw = Math.max(MIN, sw - dx); nx = sx + sw - nw }
-    if (dir.includes('n')) { nh = Math.max(MIN, sh - dy); ny = sy + sh - nh }
-
-    // 窓の大きさと位置もマス目にそろえる
-    nw = snapSize(nw, CELL_W); nh = snapSize(nh, CELL_H)
-    nx = snapX(nx, nw); ny = snapY(ny, nh)
-    nw = Math.min(nw, 100 - nx); nh = Math.min(nh, 100 - ny)
-    ny = applyFloor(ny, nh)
-    onChange({ x: nx, y: ny, w: nw, h: nh })
-  }
-  function onHandleUp() {
-    if (!resDrag.current) return
-    resDrag.current = null
-    onSave(latest.current)
-  }
-
-  const handle: React.CSSProperties = {
-    position: 'absolute', width: 10, height: 10,
-    background: 'var(--c-accent)', border: '2px solid rgba(0,0,0,0.7)',
-    zIndex: 31, touchAction: 'none',
-  }
-
-  // 形が決まった家具: 高さ＝ドット数×UNIT、幅は絵の縦横比から自動で決まる（aspect-ratio）
-  const size: React.CSSProperties = fixed
-    ? { height: `${artSize(art).rows * UNIT}%`, aspectRatio: `${artSize(art).cols} / ${artSize(art).rows}` }
-    : { width: `${item.w}%`, height: `${item.h}%` }
-
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: `${item.x}%`, top: `${item.y}%`,
-        ...size,
-        zIndex: selected ? 12 : 8,
-        cursor: 'grab',
-        outline: selected ? '2px dashed rgba(251,191,36,0.8)' : 'none', // 選んでいないときは枠を出さない（部屋が散らかって見えるため）
-        outlineOffset: 2,
-        touchAction: 'none', userSelect: 'none',
-        filter: 'drop-shadow(0 3px 0 rgba(0,0,0,0.35))',
-      }}
-      data-testid="furniture"
-      onPointerDown={onBodyDown}
-      onPointerMove={onBodyMove}
-      onPointerUp={onBodyUp}
-      onPointerCancel={onBodyUp}
-      onClick={e => e.stopPropagation()}
-    >
-      {art
-        ? <PixelArt art={art} style={{ width: '100%', height: '100%', display: 'block', pointerEvents: 'none' }} />
-        : <span style={{ fontSize: 32, lineHeight: 1, pointerEvents: 'none' }}>{item.emoji}</span>}
-
-      {selected && !fixed && (['nw','ne','sw','se'] as const).map(dir => (
-        <div
-          key={dir}
-          style={{
-            ...handle,
-            ...(dir.includes('n') ? { top: 4 } : { bottom: 4 }),
-            ...(dir.includes('w') ? { left: 4 } : { right: 4 }),
-            cursor: `${dir}-resize`,
-          }}
-          onPointerDown={e => onHandleDown(e, dir)}
-          onPointerMove={onHandleMove}
-          onPointerUp={onHandleUp}
-          onPointerCancel={onHandleUp}
-          onClick={e => e.stopPropagation()}
-        />
-      ))}
-    </div>
-  )
+function RoomFurniture({ ids }: { ids: number[] }) {
+  return <>
+    {ids.map(id => {
+      const art = FURNITURE_ART[id]
+      const spot = FURNITURE_SPOTS[id]
+      if (!art || !spot) return null
+      const { cols, rows } = artSize(art)
+      const style: React.CSSProperties = art.stretch
+        ? { left: `${spot.left}%`, top: `${spot.top}%`, width: `${spot.w}%`, height: `${spot.h}%` }
+        : { left: `${spot.left}%`, top: `${spot.base}%`, height: `${rows * UNIT}%`, aspectRatio: `${cols} / ${rows}`, transform: 'translateY(-100%)' }
+      return (
+        <PixelArt key={id} art={art} testId="furniture" style={{
+          position: 'absolute', ...style,
+          // ラグは床に敷くのでスライムより下、ほかも同じ高さに置く（スライムが前を通れるように）
+          zIndex: id === 4 ? 4 : 8,
+          filter: 'drop-shadow(0 3px 0 rgba(0,0,0,0.35))', pointerEvents: 'none',
+        }} />
+      )
+    })}
+  </>
 }
 
 // ────────────── パネルモーダル ──────────────
@@ -385,24 +263,6 @@ export function SlimeRoom({
   const [isDragging, setIsDragging] = useState(false)
   const isDraggingRef               = useRef(false)
 
-  // ── 配置家具 ──
-  const [placedItems, setPlacedItems]   = useState<PlacedFurniture[]>([])
-  const [selectedFurnitureId, setSelectedFurnitureId] = useState<number | null>(null)
-
-  const fetchFurniture = useCallback(() => {
-    apiFetch('/api/furniture')
-      .then(r => r.json())
-      .then((items: Array<{ id: number; name: string; emoji: string; owned: boolean; equipped: boolean; x: number; y: number; w: number; h: number; floorOnly: boolean }>) => {
-        setPlacedItems(items.filter(f => f.owned && f.equipped).map(f => ({
-          id: f.id, name: f.name, emoji: f.emoji,
-          x: f.x, y: f.y, w: f.w, h: f.h, floorOnly: f.floorOnly,
-        })))
-      })
-      .catch(() => {})
-  }, [])
-
-  useEffect(() => { fetchFurniture() }, [fetchFurniture])
-
   const floorY = WALL_RATIO * 100 + 5
   const [pos, setPos]         = useState({ x: 45, y: floorY })
   const posRef                = useRef({ x: 45, y: floorY })
@@ -474,18 +334,6 @@ export function SlimeRoom({
     : !isIdle && slime.status === 'slightly_happy' ? '/slime/jump.gif'
     : '/slime/idle.gif'
 
-  function updatePlacedItem(id: number, updates: Partial<PlacedFurniture>) {
-    setPlacedItems(prev => prev.map(i => i.id === id ? { ...i, ...updates } : i))
-  }
-
-  function saveLayout(id: number, pos: { x: number; y: number; w: number; h: number }) {
-    apiFetch(`/api/furniture/${id}/layout`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(pos),
-    }).catch(() => {})
-  }
-
   function handleSlimePointerDown(e: React.PointerEvent) {
     e.preventDefault()
     isDraggingRef.current = true
@@ -533,7 +381,6 @@ export function SlimeRoom({
   return (
     <div
       ref={roomRef}
-      onClick={() => setSelectedFurnitureId(null)}
       style={{
         position: 'relative',
         width: '100%',
@@ -543,19 +390,8 @@ export function SlimeRoom({
       }}
     >
       <RoomDecorations themeId={themeId} />
+      <RoomFurniture ids={slime.unlocks?.furniture ?? []} />
 
-      {/* ────── 配置済み家具 ────── */}
-      {placedItems.map(item => (
-        <PlacedItem
-          key={item.id}
-          item={item}
-          roomRef={roomRef}
-          selected={selectedFurnitureId === item.id}
-          onSelect={() => setSelectedFurnitureId(item.id)}
-          onChange={u => updatePlacedItem(item.id, u)}
-          onSave={pos => saveLayout(item.id, pos)}
-        />
-      ))}
 
       {/* ────── HUD: 上部 ────── */}
       <div style={{
@@ -712,39 +548,10 @@ export function SlimeRoom({
         </PanelModal>
       )}
 
-      {activePanel === 'furniture' && (
-        <PanelModal title="かぐショップ" onClose={() => { fetchFurniture(); setActivePanel(null) }}>
-          <Shop coins={slime.coins} onUpdate={() => { onUpdate?.(); fetchFurniture() }} />
-        </PanelModal>
-      )}
-
       {activePanel === 'room' && onThemeChange && (
         <PanelModal title="へやのテーマ" onClose={() => setActivePanel(null)}>
           <RoomSettings currentTheme={themeId} onThemeChange={t => { onThemeChange(t); }} />
         </PanelModal>
-      )}
-
-      {/* ────── 家具選択中ヒント ────── */}
-      {/* 家具を選んでいる間だけ、マス目を表示する */}
-      {selectedFurnitureId !== null && (
-        <div className="room-grid" style={{
-          backgroundImage: [
-            `repeating-linear-gradient(to right, rgba(255,255,255,0.14) 0 1px, transparent 1px calc(100% / ${GRID_COLS}))`,
-            `repeating-linear-gradient(to bottom, rgba(255,255,255,0.14) 0 1px, transparent 1px calc(100% / ${GRID_ROWS}))`,
-          ].join(', '),
-        }} />
-      )}
-
-      {selectedFurnitureId !== null && (
-        <div style={{
-          position: 'absolute', bottom: 58, left: '50%', transform: 'translateX(-50%)',
-          background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)',
-          padding: '4px 14px', zIndex: 15, whiteSpace: 'nowrap',
-          fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)',
-          pointerEvents: 'none',
-        }}>
-          空いているところを押すと選択をやめます
-        </div>
       )}
 
       {/* ────── HUD: 下部 ──────
@@ -755,9 +562,6 @@ export function SlimeRoom({
         </button>
         <button onClick={() => togglePanel('outfit')} className={`pixel-btn room-dock-btn${activePanel === 'outfit' ? ' is-active' : ''}`}>
           <span className="room-dock-icon"><Icon name="shirt" /></span>きせかえ
-        </button>
-        <button onClick={() => togglePanel('furniture')} className={`pixel-btn room-dock-btn${activePanel === 'furniture' ? ' is-active' : ''}`}>
-          <span className="room-dock-icon"><Icon name="chair" /></span>かぐ
         </button>
         {onThemeChange && (
           <button onClick={() => togglePanel('room')} className={`pixel-btn room-dock-btn${activePanel === 'room' ? ' is-active' : ''}`}>
