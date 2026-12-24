@@ -2,7 +2,7 @@ import type { CSSProperties, ReactElement } from 'react'
 import { artSize, type Art } from './furniture'
 
 /** 横に同じ色が続くところを1つの四角にまとめて描く（要素数を減らすため） */
-export function PixelArt({ art, style, className }: { art: Art; style?: CSSProperties; className?: string }) {
+export function PixelArt({ art, style, className, testId }: { art: Art; style?: CSSProperties; className?: string; testId?: string }) {
   const { cols, rows } = artSize(art)
   const rects: ReactElement[] = []
   art.rows.forEach((row, y) => {
@@ -24,6 +24,7 @@ export function PixelArt({ art, style, className }: { art: Art; style?: CSSPrope
       className={className}
       style={style}
       aria-hidden="true"
+      data-testid={testId}
     >
       {rects}
     </svg>

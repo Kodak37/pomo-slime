@@ -18,7 +18,10 @@ const SCREENS = [
   { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
   { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
   { id: 'minigame-play', label: 'ミニゲーム（遊んでいるところ）', tab: 'スライム', click: ['あそぶ', 'はじめる'] },
-  { id: 'grid',     label: '家具の配置（マス目）', tab: 'スライム', clickSelector: '[data-testid=furniture]' },
+  // 集中した回数で部屋が育つ（1回目・20回・60回）
+  { id: 'room-1',   label: '部屋: 1回集中',  query: '?count=1',  tab: 'スライム' },
+  { id: 'room-20',  label: '部屋: 20回集中', query: '?count=20', tab: 'スライム' },
+  { id: 'room-60',  label: '部屋: 60回集中', query: '?count=60', tab: 'スライム' },
   { id: 'outfit',   label: '着せ替え',     tab: 'スライム', click: 'きせかえ' },
   // 部屋のテーマ（暖かい部屋は「スライムタブ」で撮れている）
   { id: 'theme-forest', label: 'テーマ: 夜の森',   query: '?theme=forest', tab: 'スライム' },

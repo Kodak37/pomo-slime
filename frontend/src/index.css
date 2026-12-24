@@ -609,8 +609,6 @@ body {
 @media (max-width: 480px) { .kbd-hint { display: none; } }
 
 /* 家具を選んでいる間に出すマス目（線の間隔は lib/roomGrid.ts の数で SlimeRoom が描く） */
-.room-grid { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
-
 /* 着せ替えの選択肢: その色のスライム */
 .outfit-preview {
   position: relative;

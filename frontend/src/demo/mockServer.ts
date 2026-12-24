@@ -1,6 +1,7 @@
 // デモモード専用（VITE_DEMO=1 のときだけ読み込まれる）。
 // バックエンドとSupabaseなしで全画面を表示するため、/api/* を手元の仮データで返す。
 // CIのスクリーンショット撮影（.github/workflows/pr-screenshots.yml）で使う。
+import { unlocksFor } from '../lib/unlocks'
 
 type Json = Record<string, unknown> | unknown[]
 
@@ -10,7 +11,8 @@ const minutesAgo = (m: number) => new Date(now - m * 60_000).toISOString()
 const state = {
   slime: {
     id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
-    pomodoroCount: 7, todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
+    // ?count=30 のように指定すると、その回数集中した状態で始まる（部屋の育ち方をスクショで見るため）
+    pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
   },
   // ?theme=forest のように指定すると、そのテーマで始まる（スクショCIでテーマごとに撮るため）
   theme: new URLSearchParams(location.search).get('theme') ?? 'warm',
@@ -46,7 +48,7 @@ function ok(body: Json, status = 200): Response {
 }
 
 function route(method: string, path: string, body: Record<string, unknown>): Response {
-  const s = state.slime
+  const s = Object.assign(state.slime, { unlocks: unlocksFor(state.slime.pomodoroCount) })
   let m: RegExpMatchArray | null
   if (method === 'GET'  && path === '/api/config')  return ok({ supabaseUrl: 'https://demo.invalid', supabaseKey: 'demo' })
   if (method === 'GET'  && path === '/api/slime')   return ok(s)
@@ -57,7 +59,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(s) }
   if (method === 'POST' && path === '/api/pomodoro/start') return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) })
-  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; s.hunger = Math.min(100, s.hunger + 25); return ok(s) }
+  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; s.hunger = Math.min(100, s.hunger + 25); s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
   if (method === 'POST' && path === '/api/feed') { s.coins = Math.max(0, s.coins - 15); s.hunger = Math.min(100, s.hunger + 30); return ok(s) }
   if (method === 'POST' && path === '/api/minigame/reward') { s.coins += 30; return ok({ awarded: 30, slime: s }) }
   if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/(buy|equip)$/))) {

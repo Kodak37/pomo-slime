@@ -9,6 +9,7 @@ import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { DECAY_PER_MIN } from './lib/hunger'
+import type { Unlocks } from './lib/unlocks'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
@@ -27,6 +28,7 @@ interface SlimeData {
   id: string; name: string; hunger: number; coins: number
   pomodoroCount: number; todayCount: number; streak: number; status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
   updatedAt: string; happinessBonus: number
+  unlocks: Unlocks
 }
 
 interface Outfit { id: number; bodyColor: string; hatType: string; equipped: boolean }
