@@ -553,3 +553,12 @@ body {
 .settings-switch.is-on { background: var(--green); border-color: var(--green); color: #000; }
 .settings-state { flex-shrink: 0; font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--text-muted); }
 .settings-state.is-on { color: var(--green); }
+
+/* 画面の読み込み待ち（分割読み込み中に一瞬だけ出る） */
+.lazy-loading {
+  padding: var(--sp-6) 0;
+  text-align: center;
+  font-family: var(--pixel-font);
+  font-size: var(--fs-s);
+  color: var(--text-muted);
+}
