@@ -17,6 +17,8 @@ const SCREENS = [
   { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
   { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
   { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
+  // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
+  { id: 'running',  label: '作業中',       tab: '作業', click: 'スタート' },
 ]
 const VIEWPORTS = [
   { id: 'desktop', width: 1280, height: 800 },
@@ -34,7 +36,8 @@ for (const vp of VIEWPORTS) {
       await page.goto(base + (s.query ?? ''), { waitUntil: 'networkidle' })
       await page.waitForTimeout(600)
       if (s.tab) {
-        await page.getByRole('button', { name: s.tab }).first().click()
+        // 「ログ」は「ログアウト」にも当たるので、ボタン名の末尾で一致させる
+        await page.getByRole('button', { name: new RegExp(s.tab + '$') }).first().click()
         await page.waitForTimeout(800)
       }
       if (s.click) {

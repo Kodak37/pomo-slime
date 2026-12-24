@@ -4,9 +4,8 @@ import { PomodoroTimer } from './components/PomodoroTimer'
 import { SlimeRoom } from './components/SlimeRoom'
 import { PomodoroLog } from './components/PomodoroLog'
 import { MiniGame } from './components/MiniGame'
-import { Customization } from './components/Customization'
-import { Shop } from './components/Shop'
-import { RoomSettings, THEMES } from './components/RoomSettings'
+import { THEMES } from './components/RoomSettings'
+import { Settings } from './components/Settings'
 import { AuthPage } from './components/AuthPage'
 import { initSupabase, getSupabase } from './lib/supabase'
 import { apiJson, setAuthToken, notifyError, onNotify, ApiError } from './lib/api'
@@ -196,44 +195,29 @@ export default function App() {
     }}>
 
       {/* ヘッダー */}
-      <div style={{ textAlign:'center', padding:'28px 0 16px', position:'relative', zIndex:2 }}>
-        <h1 style={{ fontFamily:'var(--pixel-font)', fontSize:18, color:'var(--text)', letterSpacing:3, textShadow:'0 0 20px rgba(245,158,11,0.6)', margin:0 }}>
-          🍅 ポモスライム
-        </h1>
-        {/* ログアウトボタン */}
-        <button onClick={handleLogout} className="pixel-btn" style={{
-          position:'absolute', top:28, right:16,
-          padding:'6px 12px', fontSize:10,
-          background:'#1a0f06', color:'var(--text-muted)', borderColor:'var(--border)',
-        }}>
-          ログアウト
-        </button>
-      </div>
+      <header className="app-header">
+        <h1 className="app-title">🍅 ポモスライム</h1>
+        <button onClick={handleLogout} className="pixel-btn app-logout">ログアウト</button>
+      </header>
 
-      {/* タブ */}
-      <div style={{ display:'flex', justifyContent:'center', flexWrap:'wrap', gap:4, marginBottom:20, padding:'0 12px', position:'relative', zIndex:2 }}>
+      {/* タブ（スマホでも1列に収まるよう、狭い画面ではアイコンの下に文字を出す） */}
+      <nav className="app-tabs">
         {TABS.map(t => {
           const active = tab === t.id
           const locked = timerRunning && t.id !== 'work'
+          const [icon, ...rest] = t.label.split(' ')
           return (
-            <button key={t.id} onClick={() => handleTabChange(t.id)} className="pixel-btn" style={{
-              padding:'13px 26px', fontSize:14,
-              background: active ? 'var(--accent)' : locked ? '#120803' : '#1a0f06',
-              color: active ? '#000' : locked ? 'var(--text-muted)' : 'var(--text-dim)',
-              borderColor: active ? 'var(--accent)' : locked ? 'var(--border)' : 'var(--border-lit)',
-              position:'relative', opacity: locked ? 0.5 : 1,
-            }}>
-              {t.label}
-              {t.badge && !active && (
-                <span style={{ position:'absolute', top:-5, right:-5, width:11, height:11, background:'var(--red)', borderRadius:'50%', border:'2px solid var(--bg-wall)' }} />
-              )}
-              {timerRunning && t.id === 'work' && (
-                <span style={{ position:'absolute', top:-5, right:-5, width:11, height:11, background:'var(--green)', borderRadius:'50%', border:'2px solid var(--bg-wall)', animation:'pulse 1s infinite' }} />
-              )}
+            <button key={t.id} onClick={() => handleTabChange(t.id)}
+              className={`pixel-btn app-tab${active ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
+              aria-current={active ? 'page' : undefined}>
+              <span className="app-tab-icon">{icon}</span>
+              <span>{rest.join(' ')}</span>
+              {t.badge && !active && <span className="tab-dot is-alert" />}
+              {timerRunning && t.id === 'work' && <span className="tab-dot is-running" />}
             </button>
           )
         })}
-      </div>
+      </nav>
 
       {/* 通知 */}
       {notification && (
@@ -280,6 +264,8 @@ export default function App() {
             onBreakStart={handleBreakStart}
             onRunningChange={setTimerRunning}
           />
+          {/* 作業中はタイマーだけにする（VISION: 作業の邪魔をしない）。止めると元に戻る */}
+          {!timerRunning && <>
           <div className="pixel-box" style={{ padding:'14px 20px' }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
               <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--text-dim)' }}>スライムのようす</div>
@@ -303,17 +289,12 @@ export default function App() {
               <div>▸ 家具を置くとコインボーナスUP！</div>
             </div>
           </div>
+          </>}
         </div>
 
         {tab === 'log' && <PomodoroLog />}
 
-        {tab === 'settings' && (
-          <div style={{ display:'flex', flexDirection:'column', gap:18 }}>
-            <RoomSettings currentTheme={theme} onThemeChange={setTheme} />
-            <Customization coins={slime.coins} onUpdate={() => { fetchSlime(); fetchOutfit() }} />
-            <Shop coins={slime.coins} onUpdate={fetchSlime} />
-          </div>
-        )}
+        {tab === 'settings' && <Settings onGoSlime={() => handleTabChange('slime')} onLogout={handleLogout} />}
       </div>
     </div>
   )
