@@ -39,6 +39,17 @@ func newTestUser(t *testing.T) string {
 	return uid
 }
 
+// startedLongAgo は「durationMin 分のポモドーロを、十分前に開始した」状態を作る
+func startedLongAgo(t *testing.T, uid string, durationMin int) {
+	t.Helper()
+	if _, err := db.DB.Exec(`
+		UPDATE slimes SET pomodoro_started_at = NOW() - make_interval(mins => $1 + 1), pomodoro_planned_min = $1
+		WHERE user_id = $2
+	`, durationMin, uid); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // 同時に n 回呼んで、成功した回数を返す
 func concurrently(n int, f func() error) int {
 	var wg sync.WaitGroup
@@ -66,7 +77,8 @@ func TestPomodoroRewardIsGrantedOnceUnderConcurrency(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
 
-	ok := concurrently(10, func() error { _, err := AddPomodoroCoins(uid, 25); return err })
+	startedLongAgo(t, uid, 25)
+	ok := concurrently(10, func() error { _, err := AddPomodoroCoins(uid); return err })
 	if ok != 1 {
 		t.Fatalf("成功回数 = %d, want 1", ok)
 	}

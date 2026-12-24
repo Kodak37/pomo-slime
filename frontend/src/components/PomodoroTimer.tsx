@@ -4,6 +4,8 @@ type Phase = 'work' | 'break'
 
 interface Props {
   onPomodoroComplete: (count: number, durationMin: number) => void
+  /** 作業フェーズを最初から始めるとき（再開ではなく）に呼ぶ。サーバーに開始を記録する */
+  onWorkStart?: (durationMin: number) => void
   pomodoroCount: number
   onBreakStart?: () => void
 }
@@ -15,7 +17,7 @@ function coinMultiplier(min: number): number {
   return Math.max(0.2, 1 - dev * 0.04)
 }
 
-export function PomodoroTimer({ onPomodoroComplete, pomodoroCount, onBreakStart }: Props) {
+export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, onBreakStart }: Props) {
   const [durationMin, setDurationMin] = useState(25)
   const [phase,   setPhase]   = useState<Phase>('work')
   const [seconds, setSeconds] = useState(25 * 60)
@@ -56,7 +58,11 @@ export function PomodoroTimer({ onPomodoroComplete, pomodoroCount, onBreakStart 
     }
   }
 
-  function toggle() { setRunning(r => !r) }
+  function toggle() {
+    // 作業フェーズを満タンの状態から始めるときだけ「開始」をサーバーに伝える（一時停止からの再開は除く）
+    if (!running && phase === 'work' && seconds === workSec) onWorkStart?.(durationMin)
+    setRunning(r => !r)
+  }
   function reset()  { setRunning(false); setPhase('work'); setSeconds(workSec) }
 
   // 設定ボタンは停止中の作業フェーズしか表示されないので、残り時間も一緒に更新してよい

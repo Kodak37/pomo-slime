@@ -103,12 +103,22 @@ export default function App() {
 
   function showNotif(msg: string) { setNotification(msg); setTimeout(() => setNotification(null), 3000) }
 
-  async function handlePomodoroComplete(count: number, durationMin: number) {
-    const data = await apiFetch('/api/pomodoro/done', {
+  async function handleWorkStart(durationMin: number) {
+    // 失敗しても作業は止めない（完了時にサーバーが判定する）
+    await apiFetch('/api/pomodoro/start', {
       method: 'POST',
-      body: JSON.stringify({ pomodoroCount: count, durationMin }),
-    }).then(r => r.json())
-    setSlime(data)
+      body: JSON.stringify({ durationMin }),
+    }).catch(() => {})
+  }
+
+  async function handlePomodoroComplete() {
+    const res = await apiFetch('/api/pomodoro/done', { method: 'POST' }).catch(() => null)
+    if (!res || !res.ok) {
+      // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないとコインは出ない
+      showNotif(res?.status === 409 ? '⚠ 開始が記録されていないためコインなし' : '⚠ 通信に失敗しました')
+      return
+    }
+    setSlime(await res.json())
     showNotif(`🍅 完了！🪙コインゲット！`)
   }
 
@@ -255,6 +265,7 @@ export default function App() {
         <div style={{ display: tab === 'work' ? 'flex' : 'none', flexDirection:'column', gap:18 }}>
           <PomodoroTimer
             onPomodoroComplete={handlePomodoroComplete}
+            onWorkStart={handleWorkStart}
             pomodoroCount={slime.pomodoroCount}
             onBreakStart={handleBreakStart}
           />

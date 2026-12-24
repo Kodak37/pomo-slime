@@ -53,6 +53,7 @@ func main() {
 
 		r.Get("/api/slime", handler.GetSlime)
 		r.Put("/api/slime/name", handler.UpdateName)
+		r.Post("/api/pomodoro/start", handler.PomodoroStart)
 		r.Post("/api/pomodoro/done", handler.PomodoroComplete)
 		r.Post("/api/feed", handler.Feed)
 		r.Post("/api/minigame/reward", handler.MinigameReward)

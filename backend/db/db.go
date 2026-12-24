@@ -33,6 +33,10 @@ func migrate() error {
 		-- ミニゲーム報酬のクールダウン判定に使う最終請求時刻
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS last_minigame_at TIMESTAMPTZ;
 
+		-- 進行中のポモドーロ（サーバーが開始時刻と設定時間を覚えておき、完了時に経過を確かめる）
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_started_at TIMESTAMPTZ;
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_planned_min INTEGER;
+
 		-- コインは非負（防御の最終ライン）
 		DO $$ BEGIN
 			ALTER TABLE slimes ADD CONSTRAINT slimes_coins_nonneg CHECK (coins >= 0);
