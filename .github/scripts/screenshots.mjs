@@ -1,0 +1,64 @@
+// デモモードのビルドを開いて、主要画面のスクリーンショットを撮る。
+// 使い方: node screenshots.mjs <URL> <保存先フォルダ>
+// 撮った画面の一覧を JSON で標準出力に出す（PRコメント作成で使う）。
+import { chromium } from 'playwright'
+import fs from 'node:fs'
+import path from 'node:path'
+
+const [base, outDir] = process.argv.slice(2)
+fs.mkdirSync(outDir, { recursive: true })
+
+// 画面ごとの開き方。tab はヘッダーのタブボタンの文字の一部。
+const SCREENS = [
+  { id: 'login',    label: 'ログイン',     query: '?demo=logged-out' },
+  { id: 'work',     label: '作業タブ',     tab: '作業' },
+  { id: 'slime',    label: 'スライムタブ', tab: 'スライム' },
+  { id: 'log',      label: 'ログタブ',     tab: 'ログ' },
+  { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
+  { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
+  { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
+]
+const VIEWPORTS = [
+  { id: 'desktop', width: 1280, height: 800 },
+  { id: 'mobile',  width: 390,  height: 844 },
+]
+
+const browser = await chromium.launch()
+const shots = []
+for (const vp of VIEWPORTS) {
+  const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+  for (const s of SCREENS) {
+    const page = await ctx.newPage()
+    const file = `${s.id}-${vp.id}.png`
+    try {
+      await page.goto(base + (s.query ?? ''), { waitUntil: 'networkidle' })
+      await page.waitForTimeout(600)
+      if (s.tab) {
+        await page.getByRole('button', { name: s.tab }).first().click()
+        await page.waitForTimeout(800)
+      }
+      if (s.click) {
+        await page.getByRole('button', { name: s.click }).first().click()
+        await page.waitForTimeout(600)
+      }
+      // Webフォントは使う文字の範囲ごとに後から読み込まれる（日本語フォントは特に分割が細かい）。
+      // 画面の文字が全部そろうまで待ってから撮る
+      await page.waitForLoadState('networkidle')
+      await page.evaluate(async () => {
+        const text = document.body.innerText
+        await Promise.all([...document.fonts].map(f => f.family).filter((v, i, a) => a.indexOf(v) === i)
+          .map(fam => document.fonts.load(`16px "${fam.replace(/"/g, "")}"`, text).catch(() => null)))
+        await document.fonts.ready
+      })
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: path.join(outDir, file), fullPage: !!s.fullPage })
+      shots.push({ id: s.id, label: s.label, viewport: vp.id, file })
+    } catch (e) {
+      console.error(`撮影失敗: ${s.id} (${vp.id}): ${e.message}`)
+    }
+    await page.close()
+  }
+  await ctx.close()
+}
+await browser.close()
+console.log(JSON.stringify(shots))

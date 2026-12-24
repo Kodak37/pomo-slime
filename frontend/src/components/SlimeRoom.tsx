@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { Customization } from './Customization'
 import { Shop } from './Shop'
 import { RoomSettings } from './RoomSettings'
-import { apiFetch } from '../lib/api'
+import { apiFetch, apiJson, notifyError } from '../lib/api'
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
 type ActivePanel = 'feed' | 'outfit' | 'furniture' | 'room' | null
@@ -111,12 +111,9 @@ function Hat({ type }: { type: string }) {
 }
 
 // ────────────── 部屋デコレーション ──────────────
-function RoomDecorations({ themeId: _themeId }: { themeId: string }) {
+function RoomDecorations() {
   return (
     <>
-
-
-
       {/* 壁と床の境界（巾木）*/}
       <div style={{
         position: 'absolute', left: 0, right: 0,
@@ -447,11 +444,10 @@ export function SlimeRoom({
     }
   }, [target, speed, pickTarget, floorY])
 
-  const activeGif = isIdle
-    ? '/slime/idle.gif'
-    : (slime.status === 'dying' || slime.status === 'hungry') ? '/slime/idle.gif'
-    : slime.status === 'happy' ? '/slime/move.gif'
-    : slime.status === 'slightly_happy' && !isIdle ? '/slime/jump.gif'
+  // idle 中・dying・hungry は待機。happy は歩き、slightly_happy はジャンプ。
+  const activeGif =
+    !isIdle && slime.status === 'happy'          ? '/slime/move.gif'
+    : !isIdle && slime.status === 'slightly_happy' ? '/slime/jump.gif'
     : '/slime/idle.gif'
 
   function updatePlacedItem(id: number, updates: Partial<PlacedFurniture>) {
@@ -496,13 +492,13 @@ export function SlimeRoom({
 
   async function saveName() {
     if (!nameInput.trim()) return
-    await apiFetch('/api/slime/name', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: nameInput.trim() }),
-    })
-    onNameUpdate(nameInput.trim())
-    setEditing(false)
+    try {
+      await apiJson('/api/slime/name', { method: 'PUT', body: JSON.stringify({ name: nameInput.trim() }) })
+      onNameUpdate(nameInput.trim())
+      setEditing(false)
+    } catch (e) {
+      notifyError(e) // 21文字以上などで弾かれたときは編集を続けられるよう閉じない
+    }
   }
 
   function togglePanel(panel: ActivePanel) {
@@ -534,7 +530,7 @@ export function SlimeRoom({
         userSelect: 'none',
       }}
     >
-      <RoomDecorations themeId={themeId} />
+      <RoomDecorations />
 
       {/* ────── 配置済み家具 ────── */}
       {placedItems.map(item => (
@@ -570,14 +566,14 @@ export function SlimeRoom({
                 maxLength={12}
                 autoFocus
                 style={{
-                  fontFamily: 'var(--pixel-font)', fontSize: 9,
+                  fontFamily: 'var(--pixel-font)', fontSize: 10,
                   color: 'var(--text)', background: 'rgba(0,0,0,0.6)',
                   border: '1px solid var(--border-lit)', padding: '4px 8px',
                   outline: 'none', width: 120,
                 }}
               />
-              <button onClick={saveName}    className="pixel-btn" style={{ padding: '4px 8px', fontSize: 8, background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' }}>✓</button>
-              <button onClick={() => setEditing(false)} className="pixel-btn" style={{ padding: '4px 8px', fontSize: 8 }}>✕</button>
+              <button onClick={saveName}    className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10, background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' }}>✓</button>
+              <button onClick={() => setEditing(false)} className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10 }}>✕</button>
             </div>
           ) : (
             <div
@@ -638,7 +634,7 @@ export function SlimeRoom({
         }}
       >
         <div style={{
-          fontFamily: 'var(--pixel-font)', fontSize: 8, color: cfg.color,
+          fontFamily: 'var(--pixel-font)', fontSize: 10, color: cfg.color,
           textAlign: 'center', marginBottom: 2,
           textShadow: '1px 1px 0 rgba(0,0,0,0.8)',
           whiteSpace: 'nowrap',
@@ -695,9 +691,9 @@ export function SlimeRoom({
                   }}
                 >
                   <span style={{ fontSize: 28 }}>{food.emoji}</span>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 9 }}>{food.name}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 8, color: 'var(--text-muted)' }}>満腹{food.desc}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 9, color: ok ? 'var(--accent)' : 'var(--text-muted)' }}>🪙{food.cost}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10 }}>{food.name}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-muted)' }}>満腹{food.desc}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--accent)' : 'var(--text-muted)' }}>🪙{food.cost}</div>
                 </button>
               )
             })}
@@ -729,7 +725,7 @@ export function SlimeRoom({
           position: 'absolute', bottom: 58, left: '50%', transform: 'translateX(-50%)',
           background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)',
           padding: '4px 14px', zIndex: 15, whiteSpace: 'nowrap',
-          fontFamily: 'var(--pixel-font)', fontSize: 8, color: 'var(--text-muted)',
+          fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-muted)',
           pointerEvents: 'none',
         }}>
           📦 空きスペースをクリックで選択解除

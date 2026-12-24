@@ -1,8 +1,26 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap');
 @import "tailwindcss";
 
 :root {
-  --pixel-font: 'Press Start 2P', monospace;
+  /* 英数字は Press Start 2P、日本語は DotGothic16（ドットの日本語フォント）で表示する。
+     Press Start 2P には日本語の字形がないため、以前は日本語だけ端末の標準フォントになっていた */
+  --pixel-font: 'Press Start 2P', 'DotGothic16', monospace;
+  --text-font:  'DotGothic16', 'Press Start 2P', monospace; /* 長めの日本語の文章用 */
+
+  /* 文字サイズ（これより小さい文字は使わない: --fs-xs） */
+  --fs-xs: 10px;
+  --fs-s:  12px;
+  --fs-m:  14px;
+  --fs-l:  18px;
+  --fs-xl: 24px;
+
+  /* 余白 */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
 
   /* 暖色パレット */
   --bg-wall:    #2c1a0e;
@@ -25,6 +43,8 @@
 body {
   margin: 0;
   font-family: var(--pixel-font);
+  -webkit-font-smoothing: none;
+  font-smooth: never;
   color: var(--text);
   background: var(--bg-wall);
 }

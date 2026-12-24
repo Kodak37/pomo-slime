@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { apiFetch } from '../lib/api'
+import { apiJson, notifyError } from '../lib/api'
 
 interface Props {
   onClose: () => void
@@ -318,7 +318,7 @@ function DodgeGame({ onResult }: { onResult: (coins: number) => void }) {
               }}>🌵</div>
             ))}
           </div>
-          <div style={{ fontFamily:'var(--pixel-font)', fontSize:8, color:'var(--text-muted)', textAlign:'center', marginTop:6 }}>
+          <div style={{ fontFamily:'var(--pixel-font)', fontSize:10, color:'var(--text-muted)', textAlign:'center', marginTop:6 }}>
             タップ / スペース でジャンプ
           </div>
         </>
@@ -349,17 +349,14 @@ export function MiniGame({ onClose, onReward }: Props) {
     if (claimingRef.current || selected === null) return
     claimingRef.current = true
     try {
-      const res = await apiFetch('/api/minigame/reward', {
+      const data = await apiJson<{ awarded: number }>('/api/minigame/reward', {
         method: 'POST',
         body: JSON.stringify({ game: selected, score }),
       })
-      if (res.ok) {
-        const data = await res.json()
-        setAwarded(typeof data.awarded === 'number' ? data.awarded : 0)
-      } else {
-        setAwarded(0)
-      }
-    } catch {
+      setAwarded(typeof data.awarded === 'number' ? data.awarded : 0)
+    } catch (e) {
+      // 連続で遊んだとき（20秒のクールダウン中）などは0枚。理由を通知で出す
+      notifyError(e)
       setAwarded(0)
     }
   }
@@ -397,7 +394,7 @@ export function MiniGame({ onClose, onReward }: Props) {
               {GAME_LIST.map(g => (
                 <button key={g.id} onClick={() => startGame(g.id)} className="pixel-btn" style={{ padding:'14px 20px', fontSize:12, textAlign:'left', display:'flex', flexDirection:'column', gap:6 }}>
                   <span>{g.label}</span>
-                  <span style={{ fontSize:9, color:'var(--text-muted)', fontFamily:'var(--pixel-font)' }}>{g.desc}</span>
+                  <span style={{ fontSize:10, color:'var(--text-muted)', fontFamily:'var(--pixel-font)' }}>{g.desc}</span>
                 </button>
               ))}
             </div>
@@ -410,7 +407,7 @@ export function MiniGame({ onClose, onReward }: Props) {
               <div style={{ fontFamily:'var(--pixel-font)', fontSize:11, color:'var(--accent)' }}>
                 {GAME_LIST.find(g => g.id === selected)?.label}
               </div>
-              <button onClick={backToLobby} className="pixel-btn" style={{ padding:'4px 10px', fontSize:9 }}>← もどる</button>
+              <button onClick={backToLobby} className="pixel-btn" style={{ padding:'4px 10px', fontSize:10 }}>← もどる</button>
             </div>
             {selected === 'catch' && <CatchGame onResult={handleResult} />}
             {selected === 'mole'  && <MoleGame  onResult={handleResult} />}

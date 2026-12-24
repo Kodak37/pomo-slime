@@ -1,6 +1,16 @@
 package model
 
-import "pomodoro-slime/db"
+import (
+	"errors"
+
+	"pomodoro-slime/db"
+)
+
+// ErrUnknownTheme は存在しない部屋テーマが指定されたことを表す。
+var ErrUnknownTheme = errors.New("unknown theme")
+
+// roomThemes はフロントの RoomSettings.tsx の THEMES と揃える。
+var roomThemes = map[string]bool{"warm": true, "forest": true, "ocean": true, "sakura": true, "night": true}
 
 type RoomSettings struct {
 	Theme string `json:"theme"`
@@ -17,6 +27,9 @@ func GetRoomSettings(userID string) (*RoomSettings, error) {
 }
 
 func UpdateRoomTheme(userID, theme string) (*RoomSettings, error) {
+	if !roomThemes[theme] {
+		return nil, ErrUnknownTheme
+	}
 	_, err := db.DB.Exec(`
 		INSERT INTO room_settings (user_id, theme) VALUES ($1, $2)
 		ON CONFLICT (user_id) DO UPDATE SET theme = $2

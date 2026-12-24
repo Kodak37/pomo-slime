@@ -33,6 +33,17 @@ func migrate() error {
 		-- ミニゲーム報酬のクールダウン判定に使う最終請求時刻
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS last_minigame_at TIMESTAMPTZ;
 
+		-- 進行中のポモドーロ（サーバーが開始時刻と設定時間を覚えておき、完了時に経過を確かめる）
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_started_at TIMESTAMPTZ;
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_planned_min INTEGER;
+
+		-- 空腹度は「hunger_updated_at 時点の値」として持ち、読むときに経過時間ぶん減らす。
+		-- 既存の行は追加した瞬間の時刻で初期化される（今の値はそのまま残る）
+		-- 連続ポモドーロの回数（休憩後すぐ次を始めると+1、間が空くと1に戻る）
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_streak INTEGER NOT NULL DEFAULT 0;
+
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS hunger_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 		-- コインは非負（防御の最終ライン）
 		DO $$ BEGIN
 			ALTER TABLE slimes ADD CONSTRAINT slimes_coins_nonneg CHECK (coins >= 0);

@@ -9,14 +9,14 @@ import { Shop } from './components/Shop'
 import { RoomSettings, THEMES } from './components/RoomSettings'
 import { AuthPage } from './components/AuthPage'
 import { initSupabase, getSupabase } from './lib/supabase'
-import { apiFetch, setAuthToken } from './lib/api'
+import { apiJson, setAuthToken, notifyError, onNotify, ApiError } from './lib/api'
 import './index.css'
 
 type Tab = 'work' | 'slime' | 'log' | 'settings'
 
 interface SlimeData {
   id: string; name: string; hunger: number; coins: number
-  pomodoroCount: number; status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
+  pomodoroCount: number; todayCount: number; streak: number; status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
   updatedAt: string; happinessBonus: number
 }
 
@@ -82,34 +82,51 @@ export default function App() {
   }, [])
 
   const fetchSlime = useCallback(async () => {
-    const data = await apiFetch('/api/slime').then(r => r.json())
-    setSlime(data)
-    setSlimeAlert(data.status === 'dying' || data.status === 'hungry')
+    try {
+      const data = await apiJson<SlimeData>('/api/slime')
+      setSlime(data)
+      setSlimeAlert(data.status === 'dying' || data.status === 'hungry')
+    } catch (e) {
+      // 10秒ごとの自動更新でも呼ばれるので、通知は出さず前の値を残す（初回だけ別で扱う）
+      console.warn('スライムの取得に失敗', e)
+    }
   }, [])
 
   const fetchOutfit = useCallback(async () => {
-    const list: Outfit[] = await apiFetch('/api/outfits').then(r => r.json())
-    setOutfit(list.find(o => o.equipped) ?? null)
+    const list = await apiJson<Outfit[]>('/api/outfits').catch(() => null)
+    if (list) setOutfit(list.find(o => o.equipped) ?? null)
   }, [])
 
   useEffect(() => {
     if (!session) return
     fetchSlime()
     fetchOutfit()
-    apiFetch('/api/room').then(r => r.json()).then(d => setTheme(d.theme))
+    apiJson<{ theme: string }>('/api/room').then(d => setTheme(d.theme)).catch(() => {})
     const id = setInterval(fetchSlime, 10000)
     return () => clearInterval(id)
   }, [session, fetchSlime, fetchOutfit])
 
   function showNotif(msg: string) { setNotification(msg); setTimeout(() => setNotification(null), 3000) }
 
-  async function handlePomodoroComplete(count: number, durationMin: number) {
-    const data = await apiFetch('/api/pomodoro/done', {
+  // 子コンポーネントからの通知（lib/api.ts の notify / notifyError）もここで表示する
+  useEffect(() => onNotify(showNotif), [])
+
+  async function handleWorkStart(durationMin: number) {
+    // 失敗しても作業は止めない（完了時にサーバーが判定する）
+    await apiJson('/api/pomodoro/start', {
       method: 'POST',
-      body: JSON.stringify({ pomodoroCount: count, durationMin }),
-    }).then(r => r.json())
-    setSlime(data)
-    showNotif(`🍅 完了！🪙コインゲット！`)
+      body: JSON.stringify({ durationMin }),
+    }).catch(notifyError)
+  }
+
+  async function handlePomodoroComplete() {
+    try {
+      setSlime(await apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' }))
+      showNotif(`🍅 完了！🪙コインゲット！`)
+    } catch (e) {
+      // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないとコインは出ない
+      notifyError(e)
+    }
   }
 
   function handleBreakStart() {
@@ -120,12 +137,13 @@ export default function App() {
 
   async function handleFeed(cost: number) {
     if (!slime || slime.coins < cost) { showNotif('コインが足りない…'); return }
-    const data = await apiFetch('/api/feed', {
-      method: 'POST',
-      body: JSON.stringify({ cost }),
-    }).then(r => r.json())
-    setSlime(data)
-    showNotif('😋 スライムが喜んでいる！')
+    try {
+      setSlime(await apiJson<SlimeData>('/api/feed', { method: 'POST', body: JSON.stringify({ cost }) }))
+      showNotif('😋 スライムが喜んでいる！')
+    } catch (e) {
+      notifyError(e)
+      if (e instanceof ApiError && e.code === 'not_enough_coins') fetchSlime()
+    }
   }
 
   function handleTabChange(t: Tab) {
@@ -185,7 +203,7 @@ export default function App() {
         {/* ログアウトボタン */}
         <button onClick={handleLogout} className="pixel-btn" style={{
           position:'absolute', top:28, right:16,
-          padding:'6px 12px', fontSize:9,
+          padding:'6px 12px', fontSize:10,
           background:'#1a0f06', color:'var(--text-muted)', borderColor:'var(--border)',
         }}>
           ログアウト
@@ -255,8 +273,12 @@ export default function App() {
         <div style={{ display: tab === 'work' ? 'flex' : 'none', flexDirection:'column', gap:18 }}>
           <PomodoroTimer
             onPomodoroComplete={handlePomodoroComplete}
+            onWorkStart={handleWorkStart}
             pomodoroCount={slime.pomodoroCount}
+            todayCount={slime.todayCount ?? 0}
+            streak={slime.streak ?? 0}
             onBreakStart={handleBreakStart}
+            onRunningChange={setTimerRunning}
           />
           <div className="pixel-box" style={{ padding:'14px 20px' }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
@@ -276,7 +298,7 @@ export default function App() {
             <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color:'var(--text-muted)', lineHeight:2.4 }}>
               <div>▸ 25分タイマーを回してコインをゲット</div>
               <div>▸ 25分が最高効率（前後するとコイン減）</div>
-              <div>▸ 3回以上続けるとボーナスコイン</div>
+              <div>▸ 休憩のあとすぐ次を始めると連続ボーナス</div>
               <div>▸ 休憩中にスライムにごはんをあげよう</div>
               <div>▸ 家具を置くとコインボーナスUP！</div>
             </div>

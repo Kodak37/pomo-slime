@@ -1,0 +1,144 @@
+# PRごとに主要画面のスクリーンショットを撮り、before（マージ先）と after（このPR）を並べてPRにコメントする。
+# 画像は pr-screenshots ブランチに置く（mainやdevの履歴は汚さない）。詳しくは docs/pr-screenshots.md
+name: PR screenshots
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+# PRごとに1本ずつ動かす（同じPRに続けてpushしたら古い実行は取り消す）。
+# 以前は全体で1グループにしていたため、待ち行列で別のPRの実行に置き換えられて取り消されていた。
+# pr-screenshots ブランチへの push の競合は、下の push のリトライ（pull --rebase）で吸収する
+concurrency:
+  group: pr-screenshots-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: このPRのコードを取得（after）
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.HEAD_SHA }}
+          path: head
+
+      - name: マージ先のコードを取得（before）
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Playwright を用意
+        run: |
+          mkdir -p tools
+          cp head/.github/scripts/screenshots.mjs tools/
+          cd tools
+          npm init -y >/dev/null
+          npm install --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+
+      - name: デモモードでビルドして撮影
+        run: |
+          shoot() {
+            name=$1
+            dir=$2
+            port=$3
+            if [ ! -d "$dir/frontend" ] || ! grep -q '"build:demo"' "$dir/frontend/package.json"; then
+              echo "$name: デモモードがないので撮影しない"
+              echo '[]' > "shots-$name.json"
+              return
+            fi
+            (cd "$dir/frontend" && npm ci && npm run build:demo)
+            (cd "$dir/frontend" && npx vite preview --outDir dist-demo --port "$port" --strictPort >/dev/null 2>&1 &)
+            for i in $(seq 1 30); do curl -fs "http://localhost:$port/" >/dev/null && break; sleep 1; done
+            node tools/screenshots.mjs "http://localhost:$port/" "out/$name" > "shots-$name.json"
+          }
+          shoot after head 4173
+          if [ -d base ]; then shoot before base 4174; else echo '[]' > shots-before.json; fi
+          ls -R out || true
+
+      - name: 画像をアーティファクトにも残す
+        uses: actions/upload-artifact@v5
+        with:
+          name: screenshots
+          path: out
+          if-no-files-found: ignore
+
+      - name: pr-screenshots ブランチに置く
+        id: push
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          REMOTE="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
+          if git ls-remote --exit-code "$REMOTE" refs/heads/pr-screenshots >/dev/null; then
+            git clone --depth 1 --branch pr-screenshots "$REMOTE" store
+          else
+            git init -b pr-screenshots store
+            git -C store remote add origin "$REMOTE"
+            printf '# PRスクリーンショット置き場\n\nPRごとの画面写真をCIが置くブランチです。コードはありません。\n' > store/README.md
+          fi
+          DEST="pr-${PR:-manual}/${HEAD_SHA::7}"
+          rm -rf "store/$DEST"
+          mkdir -p "store/$DEST"
+          cp -r out/* "store/$DEST/" 2>/dev/null || true
+          cd store
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "PR #${PR:-manual} ${HEAD_SHA::7} のスクリーンショット"
+            for i in 1 2 3 4 5; do git push origin pr-screenshots && break; sleep $((i * 3)); git pull --rebase origin pr-screenshots; done
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "dest=$DEST" >> "$GITHUB_OUTPUT"
+
+      - name: PRにコメント（前回のコメントは上書き）
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v8
+        env:
+          STORE_SHA: ${{ steps.push.outputs.sha }}
+          DEST: ${{ steps.push.outputs.dest }}
+        with:
+          script: |
+            const fs = require('fs')
+            const after = JSON.parse(fs.readFileSync('shots-after.json', 'utf8') || '[]')
+            const before = JSON.parse(fs.readFileSync('shots-before.json', 'utf8') || '[]')
+            const raw = (side, file) =>
+              `https://raw.githubusercontent.com/${context.repo.owner}/${context.repo.repo}/${process.env.STORE_SHA}/${process.env.DEST}/${side}/${file}`
+            const cell = (list, side, s) => {
+              const hit = list.find(x => x.id === s.id && x.viewport === s.viewport)
+              return hit ? `<img src="${raw(side, hit.file)}" width="${s.viewport === 'mobile' ? 200 : 420}">` : '（なし）'
+            }
+            const table = vp => {
+              const rows = after.filter(s => s.viewport === vp)
+              if (rows.length === 0) return '撮影できた画面がありません。Actionsのログを確認してください。'
+              return ['| 画面 | before（マージ先） | after（このPR） |', '|---|---|---|',
+                ...rows.map(s => `| ${s.label} | ${cell(before, 'before', s)} | ${cell(after, 'after', s)} |`)].join('\n')
+            }
+            const marker = '<!-- pr-screenshots -->'
+            const body = [
+              marker,
+              `## 📸 画面スクリーンショット（${process.env.HEAD_SHA.slice(0, 7)}）`,
+              'デモモード（仮データ・ログインなし）で撮影。pushのたびにこのコメントが更新されます。',
+              before.length === 0 ? '\n> before はマージ先にデモモードがないため撮影していません。\n' : '',
+              '### PC（1280×800）', table('desktop'),
+              '<details><summary>スマホ（390×844）</summary>\n', table('mobile'), '\n</details>',
+            ].join('\n')
+            const { data: comments } = await github.rest.issues.listComments({ ...context.repo, issue_number: context.issue.number, per_page: 100 })
+            const old = comments.find(c => c.user.type === 'Bot' && c.body.includes(marker))
+            if (old) await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body })
+            else await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body })

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { apiFetch } from '../lib/api'
+import { apiJson, notifyError } from '../lib/api'
 
 interface Log {
   id: number
@@ -51,7 +51,7 @@ function BarChart({ data, labels, color }: { data: number[]; labels: string[]; c
             background: v > 0 ? color : 'rgba(255,255,255,0.06)',
             imageRendering: 'pixelated',
           }} />
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 7, color: labels[i] ? 'var(--text-muted)' : 'transparent', lineHeight: 1 }}>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: labels[i] ? 'var(--text-muted)' : 'transparent', lineHeight: 1 }}>
             {labels[i] || '·'}
           </div>
         </div>
@@ -65,7 +65,7 @@ export function PomodoroLog() {
   const [period, setPeriod] = useState<Period>('week')
 
   useEffect(() => {
-    apiFetch('/api/logs').then(r => r.json()).then(setLogs)
+    apiJson<Log[]>('/api/logs').then(setLogs).catch(notifyError)
   }, [])
 
   const filtered = useMemo(() => {

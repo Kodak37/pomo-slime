@@ -10,7 +10,7 @@ func GetRoom(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
 	room, err := model.GetRoomSettings(uid)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	json.NewEncoder(w).Encode(room)
@@ -22,12 +22,12 @@ func UpdateRoom(w http.ResponseWriter, r *http.Request) {
 		Theme string `json:"theme"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Theme == "" {
-		http.Error(w, "invalid theme", http.StatusBadRequest)
+		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
 	room, err := model.UpdateRoomTheme(uid, body.Theme)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	json.NewEncoder(w).Encode(room)

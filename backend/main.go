@@ -6,13 +6,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
 	"pomodoro-slime/db"
 	"pomodoro-slime/handler"
-	"pomodoro-slime/model"
 )
 
 func main() {
@@ -23,14 +21,9 @@ func main() {
 		log.Fatal("Auth初期化失敗:", err)
 	}
 
-	go func() {
-		ticker := time.NewTicker(5 * time.Minute)
-		for range ticker.C {
-			if err := model.DecayHunger(); err != nil {
-				log.Println("空腹度更新エラー:", err)
-			}
-		}
-	}()
+	// 空腹度は読むときに経過時間から計算する（model.effectiveHungerSQL）。
+	// 以前はここで5分ごとに全員分を -2 していたが、Renderの無料プランはアクセスがないと
+	// 停止するため、だれも開いていない間は減らなかった。
 
 	r := chi.NewRouter()
 	r.Use(cors.Handler(cors.Options{
@@ -47,12 +40,19 @@ func main() {
 		})
 	})
 
+	// 今動いている版のコミット（Renderが RENDER_GIT_COMMIT を自動で設定する）。
+	// mainマージ後のデプロイ確認（.github/workflows/deploy-check.yml）で使う。認証不要
+	r.Get("/api/version", func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]string{"commit": os.Getenv("RENDER_GIT_COMMIT")})
+	})
+
 	// 認証が必要なAPIルート
 	r.Group(func(r chi.Router) {
 		r.Use(handler.AuthMiddleware)
 
 		r.Get("/api/slime", handler.GetSlime)
 		r.Put("/api/slime/name", handler.UpdateName)
+		r.Post("/api/pomodoro/start", handler.PomodoroStart)
 		r.Post("/api/pomodoro/done", handler.PomodoroComplete)
 		r.Post("/api/feed", handler.Feed)
 		r.Post("/api/minigame/reward", handler.MinigameReward)
