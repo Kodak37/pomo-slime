@@ -116,12 +116,11 @@ GET  /api/room               部屋テーマ取得
 PUT  /api/room               部屋テーマ変更
 ```
 
-## デザイン方針（v2）
+## デザイン方針（v3、2026-12-24。詳しくは docs/VISION.md）
 
-- **ドット調UI**: フォントは "Press Start 2P"（Google Fonts）、ピクセルボーダー、レトロカラーパレット
-- **画面分離**: タブ切り替えで「作業モード（タイマーのみ）」と「スライムモード（育成）」を分ける
-  - 作業中は集中のためスライムを見せない
-  - 休憩タイムになったら自動でスライムタブへの通知
+- **文字**: 本文・ボタンは Noto Sans JP。ドット調（Press Start 2P / DotGothic16）は数字とタイトルだけ
+- **ドット絵**: スライムと部屋の世界（家具・小物・アイコン）だけ。すべて自作の文字列ドット絵（`frontend/src/art/`）
+- **画面**: ホーム（部屋＋「はじめる」）／きろく／せってい。集中中はタイマーだけにして、スライムは見せない
 - **スライムアセット**: CC0ライセンスの cute-slime（itch.io: zhengxiaoyao0716）
   - 色変更は CSS `hue-rotate()` フィルターで実現（ベースHue: 200°）
   - 状態別GIF: idle（dying/hungry/normal/待機中）、jump（slightly_happy）、move（happy）
