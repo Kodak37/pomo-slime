@@ -39,6 +39,7 @@ interface SlimeData {
   unlocks: Unlocks
   mood: number; weight: number; form: Form
   care: Record<Care, number>; lastCare: Care; petsLeft: number
+  seenForms?: string[]
   result?: CareResult
   /** 最後に集中を終えた時刻（まだなければ null） */
   lastDoneAt?: string | null
@@ -299,7 +300,7 @@ export default function App() {
 
       {showBook && (
         <Suspense fallback={<Loading />}>
-          <SlimeBook bodyColor={outfit?.bodyColor} onClose={() => setShowBook(false)} />
+          <SlimeBook bodyColor={outfit?.bodyColor} serverSeen={slime?.seenForms} onClose={() => setShowBook(false)} />
         </Suspense>
       )}
 

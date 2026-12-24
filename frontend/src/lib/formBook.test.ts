@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { markSeen, seenForms } from './formBook'
+import { markSeen, mergeSeen, seenForms } from './formBook'
 
 describe('formBook', () => {
   // vitest の node 環境には localStorage がないので、最小限の代わりを置く
@@ -12,5 +12,15 @@ describe('formBook', () => {
     expect(markSeen('melted')).toBe(false)
     expect(seenForms().has('melted')).toBe(true)
     expect(seenForms().has('chubby')).toBe(false)
+  })
+})
+
+describe('mergeSeen（#118）', () => {
+  it('アカウントの記録とこの端末の記録を合わせる', () => {
+    const all = mergeSeen(['happy', 'chubby'], new Set(['melted'] as const))
+    expect([...all].sort()).toEqual(['chubby', 'happy', 'melted'])
+  })
+  it('サーバーの記録がなくても端末の記録は残る', () => {
+    expect([...mergeSeen(undefined, new Set(['fit'] as const))]).toEqual(['fit'])
   })
 })
