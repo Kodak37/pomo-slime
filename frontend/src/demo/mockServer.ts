@@ -13,6 +13,10 @@ const state = {
     id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
     // ?count=30 のように指定すると、その回数集中した状態で始まる（部屋の育ち方をスクショで見るため）
     pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
+    mood: 64, weight: 50, form: 'happy', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
+    // ?pet=1 で休憩中（触れ合える）状態から始まる
+    petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
+    result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
   // ?theme=forest のように指定すると、そのテーマで始まる（スクショCIでテーマごとに撮るため）
   theme: new URLSearchParams(location.search).get('theme') ?? 'warm',
@@ -38,6 +42,19 @@ const state = {
 const outfitParam = Number(new URLSearchParams(location.search).get('outfit') ?? 0)
 if (outfitParam) state.outfits.forEach(o => { o.equipped = o.id === outfitParam })
 
+// サーバー（backend/model/care.go）と同じ世話の効き方と、姿の決まり方
+const clamp = (v: number) => Math.max(0, Math.min(100, v))
+let pendingCare = 'food'
+function applyCare(care: string, h: number, m: number, w: number, a = 25): [number, number, number] {
+  if (care === 'food') { const n = h + a; if (n > 100) w += Math.floor((n - 100) / 2); h = n }
+  if (care === 'play') { m += a; h -= Math.floor(a / 5) }
+  if (care === 'train') { w -= Math.floor(a / 2); h -= Math.floor(a / 3); m += Math.floor(a / 5) }
+  return [clamp(h), clamp(m), clamp(w)]
+}
+function calcForm(h: number, m: number, w: number) {
+  return h < 15 ? 'melted' : h < 35 ? 'hungry' : m < 30 ? 'sulky' : w >= 75 ? 'chubby' : w <= 25 ? 'fit' : h >= 60 && m >= 60 ? 'happy' : 'normal'
+}
+
 function ok(body: Json, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
@@ -52,8 +69,17 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(s) }
-  if (method === 'POST' && path === '/api/pomodoro/start') return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) })
-  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; s.hunger = Math.min(100, s.hunger + 25); s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
+  if (method === 'POST' && path === '/api/pomodoro/start') { pendingCare = String(body.care ?? 'food'); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
+  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
+    const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
+    s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
+    Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, w), lastCare: pendingCare, petsLeft: 3 })
+    s.care[pendingCare as 'food'] += 1
+    s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
+  if (method === 'POST' && path === '/api/pet') {
+    if (s.petsLeft <= 0) return ok({ error: 'pet_not_now' }, 409)
+    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.weight); return ok(s)
+  }
   if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/equip$/))) {
     const id = Number(m[1])
     // 以前買ったものか、集中した回数で解放されたものだけ着られる（サーバーと同じ）

@@ -646,3 +646,24 @@ body {
 .onb-title { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-family: var(--ui-font); font-weight: 700; font-size: var(--fs-l); color: var(--c-accent); }
 .onb-body { margin: 0; font-family: var(--text-font); font-size: var(--fs-m); line-height: 1.8; color: var(--c-text-sub); text-align: left; }
 .onb-actions { display: flex; gap: var(--sp-3); margin-top: var(--sp-2); }
+
+/* ホーム: 今回の世話を選ぶ */
+.care-pick { padding: 12px 14px; }
+.care-pick-title { font-family: var(--ui-font); font-size: var(--fs-s); color: var(--c-text-sub); margin-bottom: var(--sp-2); }
+.care-pick-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
+.care-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 4px;
+  background: var(--c-surface-2); color: var(--c-text-sub); border-color: var(--c-line);
+}
+.care-btn.is-on { background: rgba(242, 162, 58, 0.14); color: var(--c-accent); border-color: var(--c-accent); }
+.care-name { font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; }
+.care-effect { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); }
+
+/* 休憩中の触れ合い */
+.pet-btn {
+  display: flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  padding: 12px; font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700;
+  background: var(--c-surface); color: var(--c-good); border-color: var(--c-good);
+}
+.pet-left { font-weight: normal; font-size: var(--fs-xs); color: var(--c-text-faint); }

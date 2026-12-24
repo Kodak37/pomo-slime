@@ -6,6 +6,7 @@ import { Icon } from '../art/Icon'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
 import { SlimeFigure } from './SlimeFigure'
+import { FORM_LABEL, type Form } from '../lib/care'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { DECAY_PER_MIN } from '../lib/hunger'
@@ -23,6 +24,8 @@ interface SlimeData {
   status: SlimeStatus
   updatedAt: string
   unlocks?: { furniture: number[] }
+  mood?: number
+  form?: Form
 }
 
 interface Props {
@@ -33,6 +36,8 @@ interface Props {
   onNameUpdate: (name: string) => void
   /** 部屋の高さ（CSSの値）。ホームではタイマーの上に収まる高さにする */
   height?: string
+  /** スライムの反応（世話・触れ合いのあと）。key が変わるたびに、ひとことを出して少し跳ねる */
+  reaction?: { key: number; text: string }
   onThemeChange?: (theme: string) => void
   onUpdate?: () => void
 }
@@ -75,6 +80,24 @@ function calcTimeMsg(hunger: number, updatedAt: string): string | null {
   if (min < 1)  return `まもなく${next.label}！`
   if (min < 60) return `約${Math.floor(min)}分後に${next.label}`
   return `約${Math.floor(min / 60)}時間後に${next.label}`
+}
+
+// ────────────── 状態のメーター ──────────────
+function StatBar({ label, value, segs }: { label: string; value: number; segs: number }) {
+  const filled = Math.round((value / 100) * segs)
+  const color = value >= 60 ? 'var(--c-good)' : value >= 30 ? 'var(--c-accent)' : 'var(--c-bad)'
+  return (
+    <div style={{ marginBottom: 6 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 4 }}>
+        <span>{label}</span><span style={{ fontFamily: 'var(--num-font)', fontSize: 10 }}>{value}</span>
+      </div>
+      <div style={{ display: 'flex', gap: 2 }} role="meter" aria-label={label} aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+        {Array.from({ length: segs }).map((_, i) => (
+          <div key={i} style={{ width: 13, height: 8, background: i < filled ? color : 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.06)' }} />
+        ))}
+      </div>
+    </div>
+  )
 }
 
 // ────────────── 部屋（壁・巾木・床） ──────────────
@@ -238,7 +261,7 @@ function PanelModal({ title, onClose, children }: { title: string; onClose: () =
 // ────────────── メインコンポーネント ──────────────
 export function SlimeRoom({
   slime, bodyColor = '#4ade80', hatType = 'none', themeId = 'warm',
-  onNameUpdate, onThemeChange, onUpdate, height = 'calc(100vh - 155px)',
+  onNameUpdate, onThemeChange, onUpdate, height = 'calc(100vh - 155px)', reaction,
 }: Props) {
   const roomRef        = useRef<HTMLDivElement>(null)
   const [editing, setEditing]       = useState(false)
@@ -263,8 +286,15 @@ export function SlimeRoom({
   const speed      = SPEED[slime.status] ?? 0.3
 
   const segs   = 12
-  const filled = Math.round((slime.hunger / 100) * segs)
-  const barColor = slime.hunger >= 60 ? 'var(--c-good)' : slime.hunger >= 30 ? 'var(--c-accent)' : 'var(--c-bad)'
+
+  // 世話・触れ合いの反応: しばらくひとことを出して跳ねる
+  const [reacting, setReacting] = useState<string | null>(null)
+  useEffect(() => {
+    if (!reaction) return
+    setReacting(reaction.text)
+    const id = setTimeout(() => setReacting(null), 2200)
+    return () => clearTimeout(id)
+  }, [reaction])
 
   const pickTarget = useCallback(() => {
     setTarget({
@@ -314,7 +344,8 @@ export function SlimeRoom({
 
   // idle 中・dying・hungry は待機。happy は歩き、slightly_happy はジャンプ。
   const activeGif =
-    !isIdle && slime.status === 'happy'          ? '/slime/move.gif'
+    reacting                                       ? '/slime/jump.gif'
+    : !isIdle && slime.status === 'happy'          ? '/slime/move.gif'
     : !isIdle && slime.status === 'slightly_happy' ? '/slime/jump.gif'
     : '/slime/idle.gif'
 
@@ -416,17 +447,8 @@ export function SlimeRoom({
             </div>
           )}
 
-          <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 6 }}>げんき</div>
-          <div style={{ display: 'flex', gap: 2, marginBottom: 5 }}>
-            {Array.from({ length: segs }).map((_, i) => (
-              <div key={i} style={{
-                width: 13, height: 10,
-                background: i < filled ? barColor : 'rgba(255,255,255,0.08)',
-                border: '1px solid rgba(255,255,255,0.06)',
-              }} />
-            ))}
-          </div>
-          <div style={{ fontFamily: 'var(--num-font)', fontSize: 12, color: 'var(--c-text-faint)' }}>{slime.hunger}/100</div>
+          <StatBar label="おなか" value={slime.hunger} segs={segs} />
+          {slime.mood !== undefined && <StatBar label="ごきげん" value={slime.mood} segs={segs} />}
 
           {timeMsg && (
             <div style={{ marginTop: 8, fontFamily: 'var(--ui-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
@@ -456,7 +478,9 @@ export function SlimeRoom({
           touchAction: 'none',
         }}
       >
-        <div className="slime-bubble" style={{ color: cfg.color }}>{cfg.label}</div>
+        <div className="slime-bubble" style={{ color: reacting ? 'var(--c-good)' : cfg.color }}>
+          {reacting ?? (slime.form ? FORM_LABEL[slime.form] : cfg.label)}
+        </div>
 
         <SlimeFigure
           src={activeGif}
