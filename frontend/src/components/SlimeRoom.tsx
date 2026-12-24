@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { Customization } from './Customization'
 import { Shop } from './Shop'
 import { RoomSettings } from './RoomSettings'
-import { apiFetch } from '../lib/api'
+import { apiFetch, apiJson, notifyError } from '../lib/api'
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
 type ActivePanel = 'feed' | 'outfit' | 'furniture' | 'room' | null
@@ -492,13 +492,13 @@ export function SlimeRoom({
 
   async function saveName() {
     if (!nameInput.trim()) return
-    await apiFetch('/api/slime/name', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: nameInput.trim() }),
-    })
-    onNameUpdate(nameInput.trim())
-    setEditing(false)
+    try {
+      await apiJson('/api/slime/name', { method: 'PUT', body: JSON.stringify({ name: nameInput.trim() }) })
+      onNameUpdate(nameInput.trim())
+      setEditing(false)
+    } catch (e) {
+      notifyError(e) // 21文字以上などで弾かれたときは編集を続けられるよう閉じない
+    }
   }
 
   function togglePanel(panel: ActivePanel) {

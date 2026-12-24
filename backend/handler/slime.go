@@ -10,7 +10,7 @@ func GetSlime(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
 	s, err := model.GetOrCreateSlime(uid)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	json.NewEncoder(w).Encode(s)
@@ -22,12 +22,12 @@ func UpdateName(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Name == "" || len([]rune(body.Name)) > 20 {
-		http.Error(w, "invalid name", http.StatusBadRequest)
+		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
 	s, err := model.UpdateName(uid, body.Name)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	json.NewEncoder(w).Encode(s)
@@ -40,12 +40,12 @@ func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 		DurationMin int `json:"durationMin"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
 	startedAt, durationMin, err := model.StartPomodoro(uid, body.DurationMin)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"startedAt": startedAt, "durationMin": durationMin})
@@ -56,16 +56,11 @@ func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
 	s, err := model.AddPomodoroCoins(uid)
-	switch err {
-	case nil:
-		json.NewEncoder(w).Encode(s)
-	case model.ErrNotStarted:
-		http.Error(w, "pomodoro not started", http.StatusConflict)
-	case model.ErrTooEarly:
-		http.Error(w, "pomodoro too early", http.StatusConflict)
-	default:
-		http.Error(w, "internal error", http.StatusInternalServerError)
+	if err != nil {
+		writeError(w, err)
+		return
 	}
+	json.NewEncoder(w).Encode(s)
 }
 
 func Feed(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +72,7 @@ func Feed(w http.ResponseWriter, r *http.Request) {
 	json.NewDecoder(r.Body).Decode(&body)
 	s, err := model.Feed(uid, body.Cost)
 	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
+		writeError(w, err)
 		return
 	}
 	json.NewEncoder(w).Encode(s)
@@ -91,19 +86,12 @@ func MinigameReward(w http.ResponseWriter, r *http.Request) {
 		Score int    `json:"score"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
 	s, awarded, err := model.ClaimMinigameReward(uid, body.Game, body.Score)
 	if err != nil {
-		switch err {
-		case model.ErrUnknownGame:
-			http.Error(w, "unknown game", http.StatusBadRequest)
-		case model.ErrMinigameCooldown:
-			http.Error(w, "too many requests", http.StatusTooManyRequests)
-		default:
-			http.Error(w, "internal error", http.StatusInternalServerError)
-		}
+		writeError(w, err)
 		return
 	}
 	json.NewEncoder(w).Encode(struct {

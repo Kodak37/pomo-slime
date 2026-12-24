@@ -60,3 +60,25 @@ func TestFeedStartsFromDecayedHunger(t *testing.T) {
 		t.Fatalf("coins = %d, want 85", s.Coins)
 	}
 }
+
+func TestFeedAndBuyReportNotEnoughCoins(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t) // コイン0
+
+	if _, err := Feed(uid, 5); err != ErrNotEnoughCoins {
+		t.Fatalf("Feed: err = %v, want ErrNotEnoughCoins", err)
+	}
+	if _, err := BuyOutfit(uid, 2); err != ErrNotEnoughCoins {
+		t.Fatalf("BuyOutfit: err = %v, want ErrNotEnoughCoins", err)
+	}
+	if _, err := BuyFurniture(uid, 1); err != ErrNotEnoughCoins {
+		t.Fatalf("BuyFurniture: err = %v, want ErrNotEnoughCoins", err)
+	}
+	// 残高不足のときは購入の記録も残らない（ROLLBACK）
+	list, _ := GetOutfits(uid)
+	for _, o := range list {
+		if o.ID == 2 && o.Owned {
+			t.Fatal("残高不足なのに着せ替えが所持扱いになった")
+		}
+	}
+}

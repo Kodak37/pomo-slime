@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { apiFetch } from '../lib/api'
+import { apiJson, notifyError } from '../lib/api'
 
 interface Outfit {
   id: number
@@ -20,19 +20,25 @@ interface Props {
 export function Customization({ coins, onUpdate }: Props) {
   const [outfits, setOutfits] = useState<Outfit[]>([])
 
-  const load = () => apiFetch('/api/outfits').then(r => r.json()).then(setOutfits)
+  const load = () => apiJson<Outfit[]>('/api/outfits').then(setOutfits).catch(notifyError)
   useEffect(() => { load() }, [])
 
   async function buy(id: number) {
-    const res = await apiFetch(`/api/outfits/${id}/buy`, { method: 'POST' })
-    setOutfits(await res.json())
-    onUpdate()
+    try {
+      setOutfits(await apiJson<Outfit[]>(`/api/outfits/${id}/buy`, { method: 'POST' }))
+      onUpdate()
+    } catch (e) {
+      notifyError(e)
+    }
   }
 
   async function equip(id: number) {
-    const res = await apiFetch(`/api/outfits/${id}/equip`, { method: 'POST' })
-    setOutfits(await res.json())
-    onUpdate()
+    try {
+      setOutfits(await apiJson<Outfit[]>(`/api/outfits/${id}/equip`, { method: 'POST' }))
+      onUpdate()
+    } catch (e) {
+      notifyError(e)
+    }
   }
 
   return (

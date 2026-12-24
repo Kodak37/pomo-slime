@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { apiFetch } from '../lib/api'
+import { apiJson, notifyError } from '../lib/api'
 
 interface Log {
   id: number
@@ -65,7 +65,7 @@ export function PomodoroLog() {
   const [period, setPeriod] = useState<Period>('week')
 
   useEffect(() => {
-    apiFetch('/api/logs').then(r => r.json()).then(setLogs)
+    apiJson<Log[]>('/api/logs').then(setLogs).catch(notifyError)
   }, [])
 
   const filtered = useMemo(() => {

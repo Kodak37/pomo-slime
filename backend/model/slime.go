@@ -32,6 +32,10 @@ func ClampDuration(min int) int {
 // 150秒で1減る（＝5分で2）。フロントの DECAY_PER_MIN（0.4/分）と揃えている。
 const effectiveHungerSQL = `GREATEST(0, hunger - FLOOR(EXTRACT(EPOCH FROM NOW() - hunger_updated_at) / 150)::int)`
 
+// ErrNotEnoughCoins はコインが足りないことを表す（餌やり・購入）。
+// 以前は黙って現状を返していたので、画面で理由が分からなかった。
+var ErrNotEnoughCoins = errors.New("not enough coins")
+
 // ErrMinigameCooldown はミニゲーム報酬のクールダウン中であることを表す。
 var ErrMinigameCooldown = errors.New("minigame cooldown")
 
@@ -226,13 +230,18 @@ func feedFood(cost int) (int, int) {
 func Feed(userID string, reqCost int) (*Slime, error) {
 	cost, gain := feedFood(reqCost)
 
-	// 残高不足（RowsAffected==0）でも成功時でも、最新のスライムを返すだけでよい。
-	if _, err := db.DB.Exec(`
+	res, err := db.DB.Exec(`
 		UPDATE slimes SET hunger = LEAST(100, `+effectiveHungerSQL+` + $1), hunger_updated_at = NOW(),
 			coins = coins - $2, updated_at = NOW()
 		WHERE user_id = $3 AND coins >= $2
-	`, gain, cost, userID); err != nil {
+	`, gain, cost, userID)
+	if err != nil {
 		return nil, err
+	}
+	if n, err := res.RowsAffected(); err != nil {
+		return nil, err
+	} else if n == 0 {
+		return nil, ErrNotEnoughCoins
 	}
 	return GetSlime(userID)
 }
