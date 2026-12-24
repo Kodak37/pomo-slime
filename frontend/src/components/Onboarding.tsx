@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Icon } from '../art/Icon'
 import type { IconName } from '../art/icons'
 import { slimeColorFilter } from '../lib/slimeColor'
+import { playSE } from '../lib/se'
 
 // はじめのスライムの色（デフォルトの着せ替えと同じ緑）
 const BASE_FILTER = slimeColorFilter('#4ade80')
@@ -30,7 +31,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         <p className="onb-body">{page.body}</p>
         <div className="onb-actions">
           {!last && <button onClick={onDone} className="pixel-btn btn-ghost">とばす</button>}
-          <button onClick={() => (last ? onDone() : setI(i + 1))} className="pixel-btn timer-main">
+          <button onClick={() => { playSE(last ? 'start' : 'tap'); if (last) onDone(); else setI(i + 1) }} className="pixel-btn timer-main">
             {last ? 'はじめる' : 'つぎへ'}
           </button>
         </div>

@@ -3,6 +3,7 @@ import { isSoundOn, playBeep } from '../lib/sound'
 import { remainingSec } from '../lib/timerMath'
 import { Icon } from '../art/Icon'
 import { getDailyGoal, onPrefsChange } from '../lib/prefs'
+import { playSE } from '../lib/se'
 
 type Phase = 'work' | 'break'
 
@@ -140,6 +141,8 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   }
 
   function toggle() {
+    // 始めたときの音は App（世話を送るところ）で鳴らす。ここは一時停止・再開だけ
+    if (running || seconds !== workSec || phase !== 'work') playSE('tap')
     if (running) {
       // 一時停止: 残り秒数を覚えて止める
       setSeconds(remainingSec(endAt!))
@@ -154,7 +157,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
     }
     setEndAt(Date.now() + seconds * 1000)
   }
-  function reset()  { setEndAt(null); setPhase('work'); setSeconds(workSec) }
+  function reset()  { playSE('tap'); setEndAt(null); setPhase('work'); setSeconds(workSec) }
 
   // 設定ボタンは停止中の作業フェーズしか表示されないので、残り時間も一緒に更新してよい
   function changeDuration(delta: number) {

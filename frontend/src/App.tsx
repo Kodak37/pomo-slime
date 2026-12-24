@@ -12,6 +12,7 @@ import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
 import { CARES, careMessage, type Care, type CareResult, type Form } from './lib/care'
+import { playSE } from './lib/se'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
@@ -113,6 +114,7 @@ export default function App() {
   useEffect(() => onNotify(showNotif), [])
 
   async function handleWorkStart(durationMin: number) {
+    playSE('start')
     // 失敗しても作業は止めない（完了時にサーバーが判定する）
     await apiJson('/api/pomodoro/start', {
       method: 'POST',
@@ -129,6 +131,9 @@ export default function App() {
       const added  = prev ? newlyUnlocked(prev.pomodoroCount, next.pomodoroCount) : []
       const msg = next.result ? careMessage(next.name, next.result) : `おつかれさま！${next.name}が元気になった`
       showNotif(added.length > 0 ? `${msg}。${added.join('・')}がふえた` : msg)
+      // 世話の音のあとに、増えたものがあればきらきら
+      if (next.result) playSE(next.result.care)
+      if (added.length > 0) setTimeout(() => playSE('unlock'), 700)
       setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
     } catch (e) {
       // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
@@ -140,6 +145,7 @@ export default function App() {
   async function handlePet() {
     try {
       setSlime(await apiJson<SlimeData>('/api/pet', { method: 'POST' }))
+      playSE('pet')
       setReaction({ key: Date.now(), text: 'えへへ' })
     } catch (e) {
       notifyError(e)
@@ -148,7 +154,8 @@ export default function App() {
   }
 
   function handleTabChange(t: Tab) {
-    if (timerRunning && t !== 'home') { showNotif('集中中です。終わるか止めると開けます'); return }
+    if (timerRunning && t !== 'home') { playSE('error'); showNotif('集中中です。終わるか止めると開けます'); return }
+    if (t !== tab) playSE('tab')
     setTab(t)
   }
 
@@ -265,7 +272,7 @@ export default function App() {
                 {CARES.map(c => {
                   const on = (care ?? slime.lastCare ?? 'food') === c.id
                   return (
-                    <button key={c.id} role="radio" aria-checked={on} onClick={() => setCare(c.id)}
+                    <button key={c.id} role="radio" aria-checked={on} onClick={() => { playSE('select'); setCare(c.id) }}
                       className={`pixel-btn care-btn${on ? ' is-on' : ''}`}>
                       <Icon name={c.icon} size="1.4em" />
                       <span className="care-name">{c.label}</span>

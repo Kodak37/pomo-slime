@@ -10,6 +10,7 @@ import { FORM_LABEL, type Form } from '../lib/care'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { DECAY_PER_MIN } from '../lib/hunger'
+import { playSE } from '../lib/se'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
 const WINDOW_UNIT = 1.4
@@ -350,6 +351,7 @@ export function SlimeRoom({
     : '/slime/idle.gif'
 
   function handleSlimePointerDown(e: React.PointerEvent) {
+    playSE('squish')
     e.preventDefault()
     isDraggingRef.current = true
     setIsDragging(true)
@@ -389,6 +391,7 @@ export function SlimeRoom({
   }
 
   function togglePanel(panel: ActivePanel) {
+    playSE('tap')
     setActivePanel(v => v === panel ? null : panel)
   }
 

@@ -1,6 +1,7 @@
 
 import { apiJson, notifyError } from '../lib/api'
 import { unlockAt } from '../lib/unlocks'
+import { playSE } from '../lib/se'
 
 // 部屋のテーマ。wall/floor/dot は画面全体の背景、board〜baseTop はスライムの部屋の床と巾木に使う。
 // 床（board）は壁よりはっきり明るい色にして、壁と床の境目がひと目で分かるようにしている
@@ -21,6 +22,7 @@ interface Props {
 
 export function RoomSettings({ currentTheme, count, onThemeChange }: Props) {
   async function setTheme(id: string) {
+    playSE('select')
     try {
       await apiJson('/api/room', { method: 'PUT', body: JSON.stringify({ theme: id }) })
       onThemeChange(id)
