@@ -9,6 +9,7 @@ import { PixelArt } from '../art/PixelArt'
 import { ITEM_ART } from '../art/items'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 import { CELL_H, CELL_W, GRID_COLS, GRID_ROWS, snapSize, snapX, snapY } from '../lib/roomGrid'
+import { slimeColorFilter } from '../lib/slimeColor'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
 const WINDOW_UNIT = 1.4
@@ -77,27 +78,10 @@ const THRESHOLDS    = [
 ]
 
 // ────────────── ユーティリティ ──────────────
-const BASE_HUE = 200
-function hexToHue(hex: string): number {
-  const r = parseInt(hex.slice(1, 3), 16) / 255
-  const g = parseInt(hex.slice(3, 5), 16) / 255
-  const b = parseInt(hex.slice(5, 7), 16) / 255
-  const max = Math.max(r, g, b), min = Math.min(r, g, b)
-  if (max === min) return 0
-  const d = max - min
-  let h = 0
-  if (max === r)      h = ((g - b) / d + (g < b ? 6 : 0)) / 6
-  else if (max === g) h = ((b - r) / d + 2) / 6
-  else                h = ((r - g) / d + 4) / 6
-  return Math.round(h * 360)
-}
 function buildFilter(bodyColor: string, status: SlimeStatus): string {
   const extra = STATUS_CFG[status].extraFilter
   if (status === 'dying') return extra
-  const hue    = hexToHue(bodyColor)
-  const rotate = hue - BASE_HUE
-  const desat  = bodyColor === '#94a3b8' ? ' saturate(0.25)' : ''
-  return `hue-rotate(${rotate}deg)${desat}${extra ? ' ' + extra : ''}`
+  return `${slimeColorFilter(bodyColor)}${extra ? ' ' + extra : ''}`
 }
 
 function calcTimeMsg(hunger: number, updatedAt: string): string | null {
