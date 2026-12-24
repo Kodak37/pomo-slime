@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { apiJson, notifyError } from '../lib/api'
 import { Icon } from '../art/Icon'
+import { PixelArt } from '../art/PixelArt'
+import { ITEM_ART, type ItemName } from '../art/items'
+import { slimeColorFilter } from '../lib/slimeColor'
 
 interface Outfit {
   id: number
@@ -17,6 +20,11 @@ interface Props {
   coins: number
   onUpdate: () => void
 }
+
+// 帽子の種類と絵の対応（部屋のスライムの帽子と同じ絵）
+const HAT_ITEM: Record<string, ItemName | undefined> = { crown: 'crown', santa: 'santa', helmet: 'helmet' }
+// 色を持たない着せ替え（帽子だけ等）は、部屋の既定の色で描く
+const DEFAULT_COLOR = '#4ade80'
 
 export function Customization({ coins, onUpdate }: Props) {
   const [outfits, setOutfits] = useState<Outfit[]>([])
@@ -60,14 +68,12 @@ export function Customization({ coins, onUpdate }: Props) {
               opacity: cantAfford ? 0.35 : 1,
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                {/* カラープレビュー */}
-                <div style={{
-                  width: 28, height: 28,
-                  background: o.bodyColor || '#4ade80',
-                  borderRadius: '50% 50% 45% 55% / 55% 55% 45% 45%',
-                  border: '2px solid rgba(255,255,255,0.2)',
-                  flexShrink: 0,
-                }} />
+                {/* その色のスライム（部屋と同じ GIF に同じ色の filter をかける）と、帽子があれば頭に */}
+                <div className="outfit-preview">
+                  {HAT_ITEM[o.hatType] && <PixelArt art={ITEM_ART[HAT_ITEM[o.hatType]!]} className="outfit-hat" />}
+                  <img src="/slime/idle.gif" alt="" className="outfit-slime"
+                    style={{ filter: slimeColorFilter(o.bodyColor || DEFAULT_COLOR) }} />
+                </div>
                 <div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: o.equipped ? 'var(--c-accent)' : 'var(--c-text)' }}>
                     {o.name} {o.equipped && '✓'}

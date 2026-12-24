@@ -8,6 +8,8 @@ import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
 import { ITEM_ART } from '../art/items'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
+import { CELL_H, CELL_W, GRID_COLS, GRID_ROWS, snapSize, snapX, snapY } from '../lib/roomGrid'
+import { slimeColorFilter } from '../lib/slimeColor'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
 const WINDOW_UNIT = 1.4
@@ -76,27 +78,10 @@ const THRESHOLDS    = [
 ]
 
 // ────────────── ユーティリティ ──────────────
-const BASE_HUE = 200
-function hexToHue(hex: string): number {
-  const r = parseInt(hex.slice(1, 3), 16) / 255
-  const g = parseInt(hex.slice(3, 5), 16) / 255
-  const b = parseInt(hex.slice(5, 7), 16) / 255
-  const max = Math.max(r, g, b), min = Math.min(r, g, b)
-  if (max === min) return 0
-  const d = max - min
-  let h = 0
-  if (max === r)      h = ((g - b) / d + (g < b ? 6 : 0)) / 6
-  else if (max === g) h = ((b - r) / d + 2) / 6
-  else                h = ((r - g) / d + 4) / 6
-  return Math.round(h * 360)
-}
 function buildFilter(bodyColor: string, status: SlimeStatus): string {
   const extra = STATUS_CFG[status].extraFilter
   if (status === 'dying') return extra
-  const hue    = hexToHue(bodyColor)
-  const rotate = hue - BASE_HUE
-  const desat  = bodyColor === '#94a3b8' ? ' saturate(0.25)' : ''
-  return `hue-rotate(${rotate}deg)${desat}${extra ? ' ' + extra : ''}`
+  return `${slimeColorFilter(bodyColor)}${extra ? ' ' + extra : ''}`
 }
 
 function calcTimeMsg(hunger: number, updatedAt: string): string | null {
@@ -194,7 +179,6 @@ function PlacedItem({
     const r = roomRef.current!.getBoundingClientRect()
     return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 }
   }
-  function clamp(v: number, lo: number, hi: number) { return Math.max(lo, Math.min(hi, v)) }
 
   function applyFloor(ny: number, nh: number) {
     if (!item.floorOnly) return ny
@@ -216,8 +200,9 @@ function PlacedItem({
     if (!bodyDrag.current) return
     const { x: mx, y: my } = pct(e)
     const { wPct, hPct } = bodyDrag.current
-    const nx = clamp(bodyDrag.current.sx + (mx - bodyDrag.current.smx), 0, 100 - wPct)
-    let ny = clamp(bodyDrag.current.sy + (my - bodyDrag.current.smy), 0, 100 - hPct)
+    // マス目に吸いつかせる（左端と、家具が立つ下端をマスの線にそろえる）
+    const nx = snapX(bodyDrag.current.sx + (mx - bodyDrag.current.smx), wPct)
+    let ny = snapY(bodyDrag.current.sy + (my - bodyDrag.current.smy), hPct)
     ny = applyFloor(ny, hPct)
     onChange({ x: nx, y: ny })
   }
@@ -249,7 +234,9 @@ function PlacedItem({
     if (dir.includes('w')) { nw = Math.max(MIN, sw - dx); nx = sx + sw - nw }
     if (dir.includes('n')) { nh = Math.max(MIN, sh - dy); ny = sy + sh - nh }
 
-    nx = Math.max(0, nx); ny = Math.max(0, ny)
+    // 窓の大きさと位置もマス目にそろえる
+    nw = snapSize(nw, CELL_W); nh = snapSize(nh, CELL_H)
+    nx = snapX(nx, nw); ny = snapY(ny, nh)
     nw = Math.min(nw, 100 - nx); nh = Math.min(nh, 100 - ny)
     ny = applyFloor(ny, nh)
     onChange({ x: nx, y: ny, w: nw, h: nh })
@@ -284,6 +271,7 @@ function PlacedItem({
         touchAction: 'none', userSelect: 'none',
         filter: 'drop-shadow(0 3px 0 rgba(0,0,0,0.35))',
       }}
+      data-testid="furniture"
       onPointerDown={onBodyDown}
       onPointerMove={onBodyMove}
       onPointerUp={onBodyUp}
@@ -343,8 +331,9 @@ function PanelModal({ title, onClose, children }: { title: string; onClose: () =
   return (
     <>
       {/* パネル本体 */}
+      {/* 下の操作ボタン（room-dock）の上に出す。以前は bottom: 0 で、パネルの下の方がボタンに隠れていた */}
       <div style={{
-        position: 'absolute', bottom: 0, left: 0, right: 0,
+        position: 'absolute', bottom: 'var(--dock-h)', left: 0, right: 0,
         height, zIndex: 21,
         background: 'rgba(10,5,1,0.96)',
         borderTop: '2px solid rgba(255,255,255,0.12)',
@@ -735,6 +724,16 @@ export function SlimeRoom({
       )}
 
       {/* ────── 家具選択中ヒント ────── */}
+      {/* 家具を選んでいる間だけ、マス目を表示する */}
+      {selectedFurnitureId !== null && (
+        <div className="room-grid" style={{
+          backgroundImage: [
+            `repeating-linear-gradient(to right, rgba(255,255,255,0.14) 0 1px, transparent 1px calc(100% / ${GRID_COLS}))`,
+            `repeating-linear-gradient(to bottom, rgba(255,255,255,0.14) 0 1px, transparent 1px calc(100% / ${GRID_ROWS}))`,
+          ].join(', '),
+        }} />
+      )}
+
       {selectedFurnitureId !== null && (
         <div style={{
           position: 'absolute', bottom: 58, left: '50%', transform: 'translateX(-50%)',
