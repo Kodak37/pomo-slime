@@ -51,7 +51,7 @@ function BarChart({ data, labels, color }: { data: number[]; labels: string[]; c
             background: v > 0 ? color : 'rgba(255,255,255,0.06)',
             imageRendering: 'pixelated',
           }} />
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 7, color: labels[i] ? 'var(--text-muted)' : 'transparent', lineHeight: 1 }}>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: labels[i] ? 'var(--text-muted)' : 'transparent', lineHeight: 1 }}>
             {labels[i] || '·'}
           </div>
         </div>

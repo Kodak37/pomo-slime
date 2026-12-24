@@ -203,7 +203,7 @@ export default function App() {
         {/* ログアウトボタン */}
         <button onClick={handleLogout} className="pixel-btn" style={{
           position:'absolute', top:28, right:16,
-          padding:'6px 12px', fontSize:9,
+          padding:'6px 12px', fontSize:10,
           background:'#1a0f06', color:'var(--text-muted)', borderColor:'var(--border)',
         }}>
           ログアウト

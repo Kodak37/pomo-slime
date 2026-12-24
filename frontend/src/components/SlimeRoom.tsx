@@ -566,14 +566,14 @@ export function SlimeRoom({
                 maxLength={12}
                 autoFocus
                 style={{
-                  fontFamily: 'var(--pixel-font)', fontSize: 9,
+                  fontFamily: 'var(--pixel-font)', fontSize: 10,
                   color: 'var(--text)', background: 'rgba(0,0,0,0.6)',
                   border: '1px solid var(--border-lit)', padding: '4px 8px',
                   outline: 'none', width: 120,
                 }}
               />
-              <button onClick={saveName}    className="pixel-btn" style={{ padding: '4px 8px', fontSize: 8, background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' }}>✓</button>
-              <button onClick={() => setEditing(false)} className="pixel-btn" style={{ padding: '4px 8px', fontSize: 8 }}>✕</button>
+              <button onClick={saveName}    className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10, background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' }}>✓</button>
+              <button onClick={() => setEditing(false)} className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10 }}>✕</button>
             </div>
           ) : (
             <div
@@ -634,7 +634,7 @@ export function SlimeRoom({
         }}
       >
         <div style={{
-          fontFamily: 'var(--pixel-font)', fontSize: 8, color: cfg.color,
+          fontFamily: 'var(--pixel-font)', fontSize: 10, color: cfg.color,
           textAlign: 'center', marginBottom: 2,
           textShadow: '1px 1px 0 rgba(0,0,0,0.8)',
           whiteSpace: 'nowrap',
@@ -691,9 +691,9 @@ export function SlimeRoom({
                   }}
                 >
                   <span style={{ fontSize: 28 }}>{food.emoji}</span>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 9 }}>{food.name}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 8, color: 'var(--text-muted)' }}>満腹{food.desc}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 9, color: ok ? 'var(--accent)' : 'var(--text-muted)' }}>🪙{food.cost}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10 }}>{food.name}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-muted)' }}>満腹{food.desc}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--accent)' : 'var(--text-muted)' }}>🪙{food.cost}</div>
                 </button>
               )
             })}
@@ -725,7 +725,7 @@ export function SlimeRoom({
           position: 'absolute', bottom: 58, left: '50%', transform: 'translateX(-50%)',
           background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)',
           padding: '4px 14px', zIndex: 15, whiteSpace: 'nowrap',
-          fontFamily: 'var(--pixel-font)', fontSize: 8, color: 'var(--text-muted)',
+          fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-muted)',
           pointerEvents: 'none',
         }}>
           📦 空きスペースをクリックで選択解除

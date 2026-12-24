@@ -107,7 +107,7 @@ export function AuthPage() {
         {loading && (
           <div style={{
             fontFamily: 'var(--pixel-font)',
-            fontSize: 9,
+            fontSize: 10,
             color: 'var(--text-muted)',
             textAlign: 'center',
             marginTop: 16,
@@ -118,7 +118,7 @@ export function AuthPage() {
         {error && (
           <div style={{
             fontFamily: 'var(--pixel-font)',
-            fontSize: 9,
+            fontSize: 10,
             color: 'var(--red)',
             textAlign: 'center',
             marginTop: 16,
@@ -130,7 +130,7 @@ export function AuthPage() {
 
       <p style={{
         fontFamily: 'var(--pixel-font)',
-        fontSize: 8,
+        fontSize: 10,
         color: 'var(--text-muted)',
         marginTop: 24,
         textAlign: 'center',
