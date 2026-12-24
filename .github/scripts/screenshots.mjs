@@ -41,7 +41,16 @@ for (const vp of VIEWPORTS) {
         await page.getByRole('button', { name: s.click }).first().click()
         await page.waitForTimeout(600)
       }
-      await page.evaluate(() => document.fonts.ready)
+      // Webフォントは使う文字の範囲ごとに後から読み込まれる（日本語フォントは特に分割が細かい）。
+      // 画面の文字が全部そろうまで待ってから撮る
+      await page.waitForLoadState('networkidle')
+      await page.evaluate(async () => {
+        const text = document.body.innerText
+        await Promise.all([...document.fonts].map(f => f.family).filter((v, i, a) => a.indexOf(v) === i)
+          .map(fam => document.fonts.load(`16px "${fam.replace(/"/g, "")}"`, text).catch(() => null)))
+        await document.fonts.ready
+      })
+      await page.waitForTimeout(300)
       await page.screenshot({ path: path.join(outDir, file), fullPage: !!s.fullPage })
       shots.push({ id: s.id, label: s.label, viewport: vp.id, file })
     } catch (e) {
