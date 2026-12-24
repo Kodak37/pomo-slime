@@ -150,10 +150,10 @@ function RoomDecorations({ themeId }: { themeId: string }) {
 // 以前は家具を買ってドラッグで置いていたが、置き場所に悩む手間が「始めやすさ」の邪魔になっていた（docs/VISION.md）。
 // 家具ごとに置き場所を決め、壁ぎわ（床との境目）か床の上に立たせる。base は家具の下端（部屋の高さに対する%）
 const FURNITURE_SPOTS: Record<number, { left: number; base?: number; top?: number; w?: number; h?: number }> = {
-  3: { left: 5,  top: 9, w: 13, h: 34 }, // カーテン付きの窓（壁）
+  3: { left: 39, top: 27, w: 11, h: 30 }, // カーテン付きの窓（壁。左上は名前と元気の表示に隠れるので、時計の下に置く）
   2: { left: 2,  base: 70 },             // 本棚
   1: { left: 22, base: 72 },             // 木の机
-  5: { left: 46, base: 70 },             // スタンドライト
+  5: { left: 54, base: 70 },             // スタンドライト
   6: { left: 86, base: 71 },             // 観葉植物
   4: { left: 30, base: 88 },             // ラグ（床）
   7: { left: 68, base: 80 },             // ぬいぐるみ（床）
