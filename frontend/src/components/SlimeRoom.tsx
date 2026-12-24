@@ -5,6 +5,10 @@ import { RoomSettings, THEMES } from './RoomSettings'
 import { apiFetch, apiJson, notifyError } from '../lib/api'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
+import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
+
+// 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
+const WINDOW_UNIT = 1.4
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
 type ActivePanel = 'feed' | 'outfit' | 'furniture' | 'room' | null
@@ -117,30 +121,40 @@ function Hat({ type }: { type: string }) {
 // 部屋の中で壁と床を描き分け、境目には巾木（壁の下の板）を置く
 function RoomDecorations({ themeId }: { themeId: string }) {
   const t = THEMES.find(x => x.id === themeId) ?? THEMES[0]
+  const scene = THEME_SCENES[t.id] ?? THEME_SCENES.warm
+  const floor = floorBackground(scene.floor, t.boardLine)
+  const view  = windowArt(scene.view)
   const wallPct = WALL_RATIO * 100
   return (
     <>
-      {/* 壁: テーマ色に、細い縦じまの壁紙 */}
+      {/* 壁: テーマの色と柄（壁紙・丸太・板・障子・金属パネル） */}
       <div style={{
         position: 'absolute', left: 0, right: 0, top: 0, height: `${wallPct}%`,
         backgroundColor: t.wall,
-        backgroundImage: [
-          `radial-gradient(circle, ${t.dot} 1px, transparent 1px)`,
-          'repeating-linear-gradient(to right, rgba(255,255,255,0.035) 0 3px, transparent 3px 28px)',
-        ].join(', '),
-        backgroundSize: '14px 14px, auto',
+        backgroundImage: scene.wallPattern,
+        backgroundSize: scene.wallPatternSize ?? 'auto',
       }} />
 
-      {/* 床: 壁より明るい板張り。横の継ぎ目と、ずらした縦の継ぎ目 */}
+      {/* 窓の外の景色（テーマごと）。家具ではないので動かせない */}
+      <PixelArt art={view} style={{
+        position: 'absolute', left: '56%', top: '10%',
+        height: `${artSize(view).rows * WINDOW_UNIT}%`, aspectRatio: `${artSize(view).cols} / ${artSize(view).rows}`,
+        filter: 'drop-shadow(3px 3px 0 rgba(0,0,0,0.4))', pointerEvents: 'none',
+      }} />
+
+      {/* 壁の小物（テーマごと） */}
+      <PixelArt art={scene.decor} style={{
+        position: 'absolute', left: `${scene.decor.x}%`, top: `${scene.decor.y}%`,
+        height: `${artSize(scene.decor).rows * UNIT}%`, aspectRatio: `${artSize(scene.decor).cols} / ${artSize(scene.decor).rows}`,
+        filter: 'drop-shadow(2px 2px 0 rgba(0,0,0,0.4))', pointerEvents: 'none',
+      }} />
+
+      {/* 床: テーマの柄（板張り・砂・たたみ・金属の格子）。壁よりはっきり明るい色 */}
       <div style={{
         position: 'absolute', left: 0, right: 0, top: `${wallPct}%`, bottom: 0,
         backgroundColor: t.board,
-        backgroundImage: [
-          'linear-gradient(to bottom, rgba(0,0,0,0.35), transparent 18px)', // 巾木の影
-          `repeating-linear-gradient(to bottom, transparent 0 16px, ${t.boardLine} 16px 18px)`,
-          `repeating-linear-gradient(to right, transparent 0 94px, ${t.boardLine} 94px 96px)`,
-        ].join(', '),
-        backgroundSize: 'auto, auto, 192px 36px',
+        backgroundImage: floor.image,
+        backgroundSize: floor.size,
       }} />
 
       {/* 巾木: 境目に太い板。上に明るい線を入れて、壁から浮いて見えるようにする */}
