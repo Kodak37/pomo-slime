@@ -59,10 +59,10 @@ type gameRule struct {
 }
 
 // gameRules は各ミニゲームの単価と上限のサーバー定数。
+// 2026-12-24 にミニゲームを「スライムあわせ」1つに作り直した（#60）。
+// スコアは 15手で 50〜150 点くらいになるので、1点=1コイン・1回100コインまでにしている。
 var gameRules = map[string]gameRule{
-	"catch": {rate: 3, maxPerClaim: 100},
-	"mole":  {rate: 4, maxPerClaim: 100},
-	"dodge": {rate: 1, maxPerClaim: 60},
+	"merge": {rate: 1, maxPerClaim: 100},
 }
 
 type Slime struct {
