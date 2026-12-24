@@ -276,6 +276,7 @@ export default function App() {
             onWorkStart={handleWorkStart}
             pomodoroCount={slime.pomodoroCount}
             onBreakStart={handleBreakStart}
+            onRunningChange={setTimerRunning}
           />
           <div className="pixel-box" style={{ padding:'14px 20px' }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
