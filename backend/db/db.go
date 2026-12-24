@@ -37,6 +37,10 @@ func migrate() error {
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_started_at TIMESTAMPTZ;
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_planned_min INTEGER;
 
+		-- 空腹度は「hunger_updated_at 時点の値」として持ち、読むときに経過時間ぶん減らす。
+		-- 既存の行は追加した瞬間の時刻で初期化される（今の値はそのまま残る）
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS hunger_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 		-- コインは非負（防御の最終ライン）
 		DO $$ BEGIN
 			ALTER TABLE slimes ADD CONSTRAINT slimes_coins_nonneg CHECK (coins >= 0);
