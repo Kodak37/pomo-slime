@@ -33,30 +33,39 @@ func UpdateName(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(s)
 }
 
-func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
+// PomodoroStart は作業タイマーの開始をサーバーに記録する。
+func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	// durationMin のみセッション長として受け取る。報酬に効く pomodoroCount は
-	// サーバー保持の値を使うため、クライアント送信値は無視する。
 	var body struct {
 		DurationMin int `json:"durationMin"`
 	}
-	json.NewDecoder(r.Body).Decode(&body)
-	if body.DurationMin <= 0 {
-		body.DurationMin = 25
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, "invalid body", http.StatusBadRequest)
+		return
 	}
-	if body.DurationMin > 120 {
-		body.DurationMin = 120
-	}
-	s, err := model.AddPomodoroCoins(uid, body.DurationMin)
+	startedAt, durationMin, err := model.StartPomodoro(uid, body.DurationMin)
 	if err != nil {
-		if err == model.ErrRateLimit {
-			http.Error(w, "too many requests", http.StatusTooManyRequests)
-			return
-		}
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	json.NewEncoder(w).Encode(s)
+	json.NewEncoder(w).Encode(map[string]any{"startedAt": startedAt, "durationMin": durationMin})
+}
+
+// PomodoroComplete はポモドーロ完了の報酬を付与する。
+// 作業時間はクライアントから受け取らず、開始時にサーバーが記録した値を使う。
+func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
+	uid := GetUserID(r)
+	s, err := model.AddPomodoroCoins(uid)
+	switch err {
+	case nil:
+		json.NewEncoder(w).Encode(s)
+	case model.ErrNotStarted:
+		http.Error(w, "pomodoro not started", http.StatusConflict)
+	case model.ErrTooEarly:
+		http.Error(w, "pomodoro too early", http.StatusConflict)
+	default:
+		http.Error(w, "internal error", http.StatusInternalServerError)
+	}
 }
 
 func Feed(w http.ResponseWriter, r *http.Request) {

@@ -7,8 +7,25 @@ import (
 	"time"
 )
 
-// ErrRateLimit はポモドーロ報酬のレートリミットに引っかかったことを表す。
-var ErrRateLimit = errors.New("rate limit")
+// ErrNotStarted はポモドーロを開始していない（または時間が足りない）のに完了を請求したことを表す。
+var ErrNotStarted = errors.New("pomodoro not started")
+
+// ErrTooEarly は設定時間がまだ経っていないのに完了を請求したことを表す。
+var ErrTooEarly = errors.New("pomodoro too early")
+
+// pomodoroGrace は端末とサーバーの時計のずれ・通信の遅れとして許す誤差。
+const pomodoroGrace = 30 * time.Second
+
+// ClampDuration は作業時間を 5〜60 分に収める（フロントの設定範囲と同じ）。
+func ClampDuration(min int) int {
+	if min < 5 {
+		return 5
+	}
+	if min > 60 {
+		return 60
+	}
+	return min
+}
 
 // ErrMinigameCooldown はミニゲーム報酬のクールダウン中であることを表す。
 var ErrMinigameCooldown = errors.New("minigame cooldown")
@@ -113,43 +130,68 @@ func pomodoroReward(pomodoroCount, durationMin, happinessBonus int) int {
 	return coins
 }
 
+// StartPomodoro はポモドーロの開始をサーバーに記録する。
+// 完了の請求はこの記録から設定時間が経っていないと通らない。
+// すでに進行中でも上書きする（リセットしてやり直したときなど）。
+func StartPomodoro(userID string, durationMin int) (time.Time, int, error) {
+	durationMin = ClampDuration(durationMin)
+	var startedAt time.Time
+	err := db.DB.QueryRow(`
+		UPDATE slimes SET pomodoro_started_at = NOW(), pomodoro_planned_min = $1
+		WHERE user_id = $2
+		RETURNING pomodoro_started_at
+	`, durationMin, userID).Scan(&startedAt)
+	return startedAt, durationMin, err
+}
+
+// canComplete は「開始済みで、設定時間が経っている」かを判定する純粋関数。
+// 一時停止した分だけ実際の経過は長くなるので、長い分には問題ない。
+func canComplete(startedAt sql.NullTime, plannedMin sql.NullInt64, now time.Time) error {
+	if !startedAt.Valid || !plannedMin.Valid {
+		return ErrNotStarted
+	}
+	need := time.Duration(plannedMin.Int64)*time.Minute - pomodoroGrace
+	if now.Sub(startedAt.Time) < need {
+		return ErrTooEarly
+	}
+	return nil
+}
+
 // AddPomodoroCoins はポモドーロ完了報酬を付与する。
 // 報酬計算に使う pomodoro_count / happiness_bonus はサーバー保持の値のみを信用し、
 // レートリミット判定・コイン加算・ログ挿入を1トランザクションで原子的に行う。
-func AddPomodoroCoins(userID string, durationMin int) (*Slime, error) {
+func AddPomodoroCoins(userID string) (*Slime, error) {
 	tx, err := db.DB.Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 
-	// 報酬に効く数値はクライアントではなくサーバーのslimesから取得する。
+	// 報酬に効く数値・開始記録はクライアントではなくサーバーのslimesから取得する。
 	// FOR UPDATE でこのユーザーの行をロックし、同じユーザーの同時リクエストを直列化する。
-	// （ロックなしだと、2リクエストが同時に下のレートリミット判定を通り、二重に付与される）
+	// （ロックなしだと、2リクエストが同時に判定を通り、二重に付与される）
 	var pomodoroCount, happinessBonus int
+	var startedAt sql.NullTime
+	var plannedMin sql.NullInt64
 	if err := tx.QueryRow(`
-		SELECT pomodoro_count, happiness_bonus FROM slimes WHERE user_id = $1 FOR UPDATE
-	`, userID).Scan(&pomodoroCount, &happinessBonus); err != nil {
+		SELECT pomodoro_count, happiness_bonus, pomodoro_started_at, pomodoro_planned_min
+		FROM slimes WHERE user_id = $1 FOR UPDATE
+	`, userID).Scan(&pomodoroCount, &happinessBonus, &startedAt, &plannedMin); err != nil {
 		return nil, err
 	}
 
-	// レートリミット: 直近ログから15分未満なら弾く。上のロックを持った状態で判定する
-	var lastCompleted time.Time
-	err = tx.QueryRow(`
-		SELECT completed_at FROM pomodoro_logs
-		WHERE user_id = $1 ORDER BY completed_at DESC LIMIT 1
-	`, userID).Scan(&lastCompleted)
-	if err != nil && err != sql.ErrNoRows {
+	// 開始済みで、設定時間が実際に経っているときだけ報酬を出す。
+	// 以前は「前回から15分空いていればOK」だけだったので、タイマーを回さずAPIを叩くだけで稼げた。
+	if err := canComplete(startedAt, plannedMin, time.Now()); err != nil {
 		return nil, err
 	}
-	if !lastCompleted.IsZero() && time.Since(lastCompleted) < 15*time.Minute {
-		return nil, ErrRateLimit
-	}
+	durationMin := int(plannedMin.Int64)
 
 	coins := pomodoroReward(pomodoroCount, durationMin, happinessBonus)
 
 	if _, err := tx.Exec(`
-		UPDATE slimes SET coins = coins + $1, pomodoro_count = pomodoro_count + 1, updated_at = NOW()
+		UPDATE slimes SET coins = coins + $1, pomodoro_count = pomodoro_count + 1,
+			pomodoro_started_at = NULL, pomodoro_planned_min = NULL, updated_at = NOW()
 		WHERE user_id = $2
 	`, coins, userID); err != nil {
 		return nil, err
