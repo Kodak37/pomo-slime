@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { isSoundOn, playBeep } from '../lib/sound'
 import { coinMultiplier, remainingSec, streakBonus } from '../lib/timerMath'
+import { Icon } from '../art/Icon'
 
 type Phase = 'work' | 'break'
 
@@ -116,7 +117,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   useEffect(() => {
     const mm = String(Math.floor(seconds / 60)).padStart(2, '0')
     const ss = String(seconds % 60).padStart(2, '0')
-    document.title = running ? `${mm}:${ss} ${phase === 'work' ? '🍅' : '☕'} ポモスライム` : 'ポモスライム'
+    document.title = running ? `${mm}:${ss} ${phase === 'work' ? '作業' : '休憩'} | ポモスライム` : 'ポモスライム'
     return () => { document.title = 'ポモスライム' }
   }, [seconds, running, phase])
 
@@ -174,7 +175,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
 
   return (
     <div ref={cardRef} className={`pixel-box timer-card ${isWork ? 'is-work' : 'is-break'} ${running ? 'is-running' : ''}`}>
-      <div className="timer-phase">{isWork ? '🍅 作業タイム' : '☕ 休憩タイム'}</div>
+      <div className="timer-phase"><Icon name={isWork ? 'timer' : 'cup'} size="1.1em" />{isWork ? '作業タイム' : '休憩タイム'}</div>
 
       <div className="timer-digits" aria-live="off">
         {String(minutes).padStart(2, '0')}:{String(secs).padStart(2, '0')}
@@ -210,13 +211,13 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
         <span className="timer-label">今日</span>
         <span className="tomatoes" aria-label={`今日 ${todayCount} 回完了`}>
           {Array.from({ length: slots }).map((_, i) => (
-            <span key={i} className={i < todayCount ? 'tomato is-done' : 'tomato'}>{i < todayCount ? '🍅' : '・'}</span>
+            <span key={i} className={i < todayCount ? 'tomato is-done' : 'tomato'}><Icon name="tomato" size={16} /></span>
           ))}
           {todayCount > slots && <span className="tomato-more">+{todayCount - slots}</span>}
         </span>
         {streak >= 1 && (
           <span className="timer-streak">
-            🔥連続{streak}回{streak >= 2 && `（+${streakBonus(streak)}コイン）`}
+            <Icon name="fire" size="1em" className="icon-inline" />連続{streak}回{streak >= 2 && `（+${streakBonus(streak)}コイン）`}
           </span>
         )}
       </div>

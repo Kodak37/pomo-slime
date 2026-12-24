@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { getSupabase } from '../lib/supabase'
+import { Icon } from '../art/Icon'
 
 export function AuthPage() {
   const [loading, setLoading] = useState(false)
@@ -29,9 +30,9 @@ export function AuthPage() {
 
       {/* しくみを3行で（面接官や初めての人がログイン前に分かるように） */}
       <ol className="auth-steps">
-        <li><span>🍅</span>25分集中するとコインがもらえる</li>
-        <li><span>🍽</span>コインでスライムにごはんをあげる</li>
-        <li><span>💤</span>サボるとおなかがすいて弱っていく</li>
+        <li><Icon name="timer" />25分集中するとコインがもらえる</li>
+        <li><Icon name="bowl" />コインでスライムにごはんをあげる</li>
+        <li><Icon name="sleep" />サボるとおなかがすいて弱っていく</li>
       </ol>
 
       {/* ログインカード */}
@@ -39,10 +40,10 @@ export function AuthPage() {
         <div className="auth-card-title">ログインして始めよう</div>
         <div className="auth-buttons">
           <button onClick={() => signIn('google')} disabled={loading} className="pixel-btn auth-btn is-google">
-            <span className="auth-btn-icon">🔵</span>Googleでログイン
+            Googleでログイン
           </button>
           <button onClick={() => signIn('github')} disabled={loading} className="pixel-btn auth-btn is-github">
-            <span className="auth-btn-icon">🐙</span>GitHubでログイン
+            GitHubでログイン
           </button>
         </div>
         {loading && <div className="auth-msg">リダイレクト中…</div>}

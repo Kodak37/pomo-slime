@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { apiJson, notifyError } from '../lib/api'
 import { countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from '../lib/logStats'
+import { Icon } from '../art/Icon'
 
 interface Log {
   id: number
@@ -75,7 +76,7 @@ function Heatmap({ logs }: { logs: Log[] }) {
 
   return (
     <div className="pixel-box log-card">
-      <div className="log-title">🌱 12週間の記録 <span className="log-sub">{activeDays}日 続けた</span></div>
+      <div className="log-title">12週間の記録 <span className="log-sub">{activeDays}日 続けた</span></div>
       <div className="heatmap" role="img" aria-label={`直近12週間でポモドーロをした日は${activeDays}日`}>
         <div className="heatmap-dows">{['月', '', '水', '', '金', '', '日'].map((d, i) => <span key={i}>{d}</span>)}</div>
         {cols.map((col, w) => (
@@ -158,13 +159,13 @@ export function PomodoroLog() {
 
       {/* サマリーカード */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>📊 サマリー</div>
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>サマリー</div>
         <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap' }}>
           {[
             { label: '完了',   value: `${totalSessions}回`,  color: 'var(--c-accent)' },
             { label: '時間',   value: `${totalMin}分`,        color: 'var(--c-accent)' },
-            { label: 'コイン', value: `🪙${totalCoins}`,      color: 'var(--c-accent)' },
-            { label: '連続',   value: `🔥${streak}日`,        color: 'var(--c-good)' },
+            { label: 'コイン', value: <><Icon name="coin" size="1em" className="icon-inline" />{totalCoins}</>,      color: 'var(--c-accent)' },
+            { label: '連続',   value: <><Icon name="fire" size="1em" className="icon-inline" />{streak}日</>,        color: 'var(--c-good)' },
           ].map(item => (
             <div key={item.label}>
               <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)', marginBottom: 5 }}>{item.label}</div>
@@ -176,19 +177,19 @@ export function PomodoroLog() {
 
       {/* 時間帯グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>⏰ 時間帯別（0〜23時）</div>
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>時間帯別（0〜23時）</div>
         <BarChart data={hourData} labels={hourLabels} color="var(--c-accent)" />
       </div>
 
       {/* 曜日別グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>📅 曜日別</div>
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>曜日別</div>
         <BarChart data={dowData} labels={['月','火','水','木','金','土','日']} color="var(--c-accent)" />
       </div>
 
       {/* ポモドーロ履歴 */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
-        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>🍅 ポモドーロ履歴</div>
+        <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>ポモドーロ履歴</div>
         {filtered.length === 0 ? (
           <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)', textAlign: 'center', padding: 20 }}>
             まだ記録がありません
@@ -207,7 +208,7 @@ export function PomodoroLog() {
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>{fmt(l.completedAt)}</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{l.durationMin}分</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: eff.color }}>{eff.text}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-accent)' }}>🪙{l.coinsEarned}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-accent)' }}><Icon name="coin" size="1em" className="icon-inline" />{l.coinsEarned}</div>
                 </div>
               )
             })}

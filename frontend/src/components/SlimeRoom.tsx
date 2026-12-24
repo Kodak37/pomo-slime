@@ -3,6 +3,7 @@ import { Customization } from './Customization'
 import { Shop } from './Shop'
 import { RoomSettings, THEMES } from './RoomSettings'
 import { apiFetch, apiJson, notifyError } from '../lib/api'
+import { Icon } from '../art/Icon'
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
 type ActivePanel = 'feed' | 'outfit' | 'furniture' | 'room' | null
@@ -572,7 +573,7 @@ export function SlimeRoom({
               onClick={() => { setNameInput(slime.name); setEditing(true) }}
               style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', cursor: 'pointer', marginBottom: 10 }}
             >
-              {slime.name} ✏️
+              {slime.name} <Icon name="pencil" size="1em" className="icon-inline" />
             </div>
           )}
 
@@ -590,7 +591,7 @@ export function SlimeRoom({
 
           {timeMsg && (
             <div style={{ marginTop: 8, fontFamily: 'var(--pixel-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
-              ⏱ {timeMsg}
+              {timeMsg}
             </div>
           )}
         </div>
@@ -655,7 +656,7 @@ export function SlimeRoom({
 
       {/* ────── オーバーレイパネル ────── */}
       {activePanel === 'feed' && (
-        <PanelModal title="🍽 ごはんをあげる" onClose={() => setActivePanel(null)}>
+        <PanelModal title="ごはんをあげる" onClose={() => setActivePanel(null)}>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', paddingTop: 8 }}>
             {FOODS.map(food => {
               const ok = slime.coins >= food.cost
@@ -678,7 +679,7 @@ export function SlimeRoom({
                   <span style={{ fontSize: 28 }}>{food.emoji}</span>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10 }}>{food.name}</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)' }}>満腹{food.desc}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--c-accent)' : 'var(--c-text-faint)' }}>🪙{food.cost}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--c-accent)' : 'var(--c-text-faint)' }}><Icon name="coin" size="1em" className="icon-inline" />{food.cost}</div>
                 </button>
               )
             })}
@@ -687,19 +688,19 @@ export function SlimeRoom({
       )}
 
       {activePanel === 'outfit' && (
-        <PanelModal title="👗 きせかえ" onClose={() => setActivePanel(null)}>
+        <PanelModal title="きせかえ" onClose={() => setActivePanel(null)}>
           <Customization coins={slime.coins} onUpdate={() => { onUpdate?.() }} />
         </PanelModal>
       )}
 
       {activePanel === 'furniture' && (
-        <PanelModal title="🪑 かぐショップ" onClose={() => { fetchFurniture(); setActivePanel(null) }}>
+        <PanelModal title="かぐショップ" onClose={() => { fetchFurniture(); setActivePanel(null) }}>
           <Shop coins={slime.coins} onUpdate={() => { onUpdate?.(); fetchFurniture() }} />
         </PanelModal>
       )}
 
       {activePanel === 'room' && onThemeChange && (
-        <PanelModal title="🏠 へやのテーマ" onClose={() => setActivePanel(null)}>
+        <PanelModal title="へやのテーマ" onClose={() => setActivePanel(null)}>
           <RoomSettings currentTheme={themeId} onThemeChange={t => { onThemeChange(t); }} />
         </PanelModal>
       )}
@@ -713,7 +714,7 @@ export function SlimeRoom({
           fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)',
           pointerEvents: 'none',
         }}>
-          📦 空きスペースをクリックで選択解除
+          空いているところを押すと選択をやめます
         </div>
       )}
 
@@ -721,22 +722,22 @@ export function SlimeRoom({
           5つを1列に並べる。狭い画面でも折り返さないよう、アイコンの下に文字を置く */}
       <nav className="room-dock">
         <button onClick={() => togglePanel('feed')} className={`pixel-btn room-dock-btn${activePanel === 'feed' ? ' is-active' : ''}`}>
-          <span className="room-dock-icon">🍽</span>ごはん
+          <span className="room-dock-icon"><Icon name="bowl" /></span>ごはん
         </button>
         <button onClick={() => togglePanel('outfit')} className={`pixel-btn room-dock-btn${activePanel === 'outfit' ? ' is-active' : ''}`}>
-          <span className="room-dock-icon">👗</span>きせかえ
+          <span className="room-dock-icon"><Icon name="shirt" /></span>きせかえ
         </button>
         <button onClick={() => togglePanel('furniture')} className={`pixel-btn room-dock-btn${activePanel === 'furniture' ? ' is-active' : ''}`}>
-          <span className="room-dock-icon">🪑</span>かぐ
+          <span className="room-dock-icon"><Icon name="chair" /></span>かぐ
         </button>
         {onThemeChange && (
           <button onClick={() => togglePanel('room')} className={`pixel-btn room-dock-btn${activePanel === 'room' ? ' is-active' : ''}`}>
-            <span className="room-dock-icon">🏠</span>へや
+            <span className="room-dock-icon"><Icon name="house" /></span>へや
           </button>
         )}
         {onGameOpen && (
           <button onClick={onGameOpen} className="pixel-btn room-dock-btn">
-            <span className="room-dock-icon">🎮</span>あそぶ
+            <span className="room-dock-icon"><Icon name="game" /></span>あそぶ
           </button>
         )}
       </nav>
