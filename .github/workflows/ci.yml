@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   frontend:
-    name: フロントエンド（lint・型チェック・ビルド）
+    name: フロントエンド（lint・テスト・型チェック・ビルド）
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -31,6 +31,8 @@ jobs:
         run: npm ci
       - name: Lint（oxlint）
         run: npm run lint
+      - name: テスト（vitest）
+        run: npm test
       - name: 型チェック＋ビルド（tsc -b && vite build）
         run: npm run build
 

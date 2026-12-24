@@ -101,7 +101,7 @@ style: UIの見た目調整
 3. 全機能揃ったら `main` にマージ → Render が自動デプロイ
 
 main / dev への push と PR で CI（GitHub Actions）が自動実行される:
-- frontend: `npm ci` → oxlint → `tsc + vite build`
+- frontend: `npm ci` → oxlint → vitest → `tsc + vite build`
 - backend: `go build` → `go vet` → gofmt チェック → `go test`
 
 ## APIエンドポイント（実装済み）
