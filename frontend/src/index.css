@@ -657,3 +657,4 @@ body {
 .mg-result-score { font-family: var(--pixel-font); font-size: var(--fs-xl); color: var(--c-text); }
 .mg-result-coin { font-family: var(--pixel-font); font-size: var(--fs-l); color: var(--c-accent); }
 .mg-actions { display: flex; gap: var(--sp-3); }
+.settings-stepper { display: flex; gap: var(--sp-2); flex-shrink: 0; }

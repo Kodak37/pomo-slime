@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { isSoundOn, playBeep } from '../lib/sound'
 import { coinMultiplier, remainingSec, streakBonus } from '../lib/timerMath'
 import { Icon } from '../art/Icon'
+import { getDailyGoal, onPrefsChange } from '../lib/prefs'
 
 type Phase = 'work' | 'break'
 
@@ -19,8 +20,6 @@ interface Props {
   onRunningChange?: (running: boolean) => void
 }
 
-// 1日の目安（ポモドーロ1セット＝4回）。達成を強制はせず、空き枠で「あと何回」が見えるだけ
-const DAILY_GOAL = 4
 const BREAK_SEC = 5 * 60
 
 
@@ -59,6 +58,9 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   // 前回の状態があれば引き継ぐ。動いていたなら、閉じていた間も時間は進んでいる
   const [saved] = useState(loadTimer)
   const [durationMin, setDurationMin] = useState(saved?.durationMin ?? 25)
+  // 1日の目標回数（設定タブで変えられる）。空き枠のトマトの数になる
+  const [dailyGoal, setDailyGoalState] = useState(getDailyGoal)
+  useEffect(() => onPrefsChange(() => setDailyGoalState(getDailyGoal())), [])
   const [phase,   setPhase]   = useState<Phase>(saved?.phase ?? 'work')
   const [endAt,   setEndAt]   = useState<number | null>(saved?.endAt ?? null)
   const [seconds, setSeconds] = useState(saved ? (saved.endAt ? remainingSec(saved.endAt) : saved.seconds) : 25 * 60)
@@ -171,7 +173,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   const mult     = coinMultiplier(durationMin)
   const isOptimal = durationMin === 25
   // 今日のトマト: 目安の4個（1セット）までは空き枠も見せ、超えたら増やす。画面が崩れないよう12個まで
-  const slots = Math.min(12, Math.max(DAILY_GOAL, todayCount))
+  const slots = Math.min(12, Math.max(dailyGoal, todayCount))
 
   return (
     <div ref={cardRef} className={`pixel-box timer-card ${isWork ? 'is-work' : 'is-break'} ${running ? 'is-running' : ''}`}>
