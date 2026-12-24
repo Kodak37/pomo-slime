@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { isSoundOn, playBeep } from '../lib/sound'
-import { coinMultiplier, remainingSec, streakBonus } from '../lib/timerMath'
+import { remainingSec } from '../lib/timerMath'
 import { Icon } from '../art/Icon'
 import { getDailyGoal, onPrefsChange } from '../lib/prefs'
 
@@ -170,8 +170,6 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   const segments = 20
   const filled   = Math.floor((elapsed / total) * segments)
   const isWork   = phase === 'work'
-  const mult     = coinMultiplier(durationMin)
-  const isOptimal = durationMin === 25
   // 今日のトマト: 目安の4個（1セット）までは空き枠も見せ、超えたら増やす。画面が崩れないよう12個まで
   const slots = Math.min(12, Math.max(dailyGoal, todayCount))
 
@@ -191,7 +189,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
 
       <div className="timer-actions">
         <button onClick={toggle} className={`pixel-btn timer-main ${running ? 'is-pause' : ''}`}>
-          {running ? '⏸ 一時停止' : '▶ スタート'}<kbd className="kbd-hint">Space</kbd>
+          {running ? '⏸ 一時停止' : '▶ はじめる'}<kbd className="kbd-hint">Space</kbd>
         </button>
         <button onClick={reset} className="pixel-btn btn-ghost">↺ リセット</button>
       </div>
@@ -203,9 +201,6 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
           <button onClick={() => changeDuration(-5)} className="pixel-btn btn-ghost btn-step" aria-label="5分へらす">－</button>
           <span className="timer-duration-value">{durationMin}<small>分</small></span>
           <button onClick={() => changeDuration(5)} className="pixel-btn btn-ghost btn-step" aria-label="5分ふやす">＋</button>
-          <span className={isOptimal ? 'timer-eff is-best' : 'timer-eff'}>
-            {isOptimal ? '✦ 最高効率' : `コイン ${Math.round(mult * 100)}%`}
-          </span>
         </div>
       )}
 
@@ -219,7 +214,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
         </span>
         {streak >= 1 && (
           <span className="timer-streak">
-            <Icon name="fire" size="1em" className="icon-inline" />連続{streak}回{streak >= 2 && `（+${streakBonus(streak)}コイン）`}
+            <Icon name="fire" size="1em" className="icon-inline" />連続{streak}回
           </span>
         )}
       </div>

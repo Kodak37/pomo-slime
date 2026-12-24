@@ -280,8 +280,6 @@ body {
   text-align: center;
 }
 .timer-duration-value small { font-size: var(--fs-s); }
-.timer-eff { font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--c-accent); }
-.timer-eff.is-best { color: var(--c-good); }
 .tomatoes { display: inline-flex; gap: 2px; align-items: center; }
 .tomato { width: 20px; text-align: center; font-size: var(--fs-m); color: var(--c-text-faint); }
 .tomato-more, .timer-streak { font-family: var(--pixel-font); font-size: var(--fs-s); }
@@ -622,37 +620,14 @@ body {
 .outfit-slime { width: 44px; height: 44px; image-rendering: pixelated; }
 .outfit-hat { position: absolute; top: 0; left: 50%; width: 22px; height: 16px; transform: translateX(-50%); z-index: 1; }
 
-/* ── ミニゲーム「スライムあわせ」 ── */
-.mg-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
-.mg-box { width: 100%; max-width: 400px; padding: 20px; display: flex; flex-direction: column; gap: var(--sp-4); }
-.mg-head { display: flex; justify-content: space-between; align-items: center; }
-.mg-title { font-family: var(--pixel-font); font-size: var(--fs-m); color: var(--c-accent); }
-.mg-close { padding: 6px 12px; }
-.mg-intro { font-family: var(--text-font); font-size: var(--fs-s); color: var(--c-text-sub); line-height: 1.8; display: flex; flex-direction: column; gap: var(--sp-2); align-items: center; }
-.mg-intro p { margin: 0; align-self: stretch; }
-.mg-intro b, .mg-stats b { color: var(--c-text); font-weight: normal; }
-.mg-stats { display: flex; justify-content: space-between; font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--c-text-sub); }
-.mg-score { position: relative; color: var(--c-accent); }
-.mg-pop { position: absolute; right: 0; top: -14px; color: var(--c-good); animation: mg-pop 0.8s ease-out forwards; }
-@keyframes mg-pop { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-16px); } }
-.mg-board { display: grid; gap: 4px; background: var(--c-surface-2); border: 2px solid var(--c-line); padding: 4px; }
-.mg-cell {
-  position: relative;
-  aspect-ratio: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0 0 4px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  cursor: pointer;
-}
-.mg-cell img { image-rendering: pixelated; pointer-events: none; }
-.mg-cell.is-hl { background: rgba(242, 162, 58, 0.18); border-color: var(--c-accent); }
-.mg-cell:disabled { cursor: default; }
-.mg-lv { position: absolute; top: 2px; left: 4px; font-family: var(--pixel-font); font-size: var(--fs-xs); color: var(--c-text-faint); }
-.mg-result { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); padding: var(--sp-4) 0; }
-.mg-result-score { font-family: var(--pixel-font); font-size: var(--fs-xl); color: var(--c-text); }
-.mg-result-coin { font-family: var(--pixel-font); font-size: var(--fs-l); color: var(--c-accent); }
-.mg-actions { display: flex; gap: var(--sp-3); }
 .settings-stepper { display: flex; gap: var(--sp-2); flex-shrink: 0; }
+
+/* ホーム: 次に増えるもの */
+.home-next {
+  padding: 12px 16px;
+  font-family: var(--pixel-font);
+  font-size: var(--fs-s);
+  color: var(--c-text-sub);
+  line-height: 1.8;
+}
+.home-next strong { color: var(--c-accent); font-weight: normal; }

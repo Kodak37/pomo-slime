@@ -32,14 +32,6 @@ function fmt(iso: string) {
   return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`
 }
 
-function effLabel(min: number) {
-  const dev = Math.abs(min - 25)
-  if (dev === 0) return { text: '最高効率', color: 'var(--c-good)' }
-  if (dev <= 5)  return { text: '良好',     color: 'var(--c-accent)' }
-  if (dev <= 10) return { text: '普通',     color: 'var(--c-text-sub)' }
-  return             { text: '低効率',     color: 'var(--c-bad)' }
-}
-
 function BarChart({ data, labels, color }: { data: number[]; labels: string[]; color: string }) {
   const max = Math.max(...data, 1)
   return (
@@ -128,7 +120,6 @@ export function PomodoroLog() {
 
   const totalSessions = filtered.length
   const totalMin      = filtered.reduce((s, l) => s + l.durationMin, 0)
-  const totalCoins    = filtered.reduce((s, l) => s + l.coinsEarned, 0)
 
   // 時間帯ラベル（6時間おき）
   const hourLabels = Array.from({ length: 24 }, (_, i) => i % 6 === 0 ? `${i}` : '')
@@ -164,7 +155,6 @@ export function PomodoroLog() {
           {[
             { label: '完了',   value: `${totalSessions}回`,  color: 'var(--c-accent)' },
             { label: '時間',   value: `${totalMin}分`,        color: 'var(--c-accent)' },
-            { label: 'コイン', value: <><Icon name="coin" size="1em" className="icon-inline" />{totalCoins}</>,      color: 'var(--c-accent)' },
             { label: '連続',   value: <><Icon name="fire" size="1em" className="icon-inline icon-fire" />{streak}日</>,        color: 'var(--c-good)' },
           ].map(item => (
             <div key={item.label}>
@@ -197,7 +187,6 @@ export function PomodoroLog() {
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 280, overflowY: 'auto' }}>
             {filtered.map(l => {
-              const eff = effLabel(l.durationMin)
               return (
                 <div key={l.id} style={{
                   display: 'flex', justifyContent: 'space-between', alignItems: 'center',
@@ -207,8 +196,6 @@ export function PomodoroLog() {
                 }}>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>{fmt(l.completedAt)}</div>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{l.durationMin}分</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: eff.color }}>{eff.text}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-accent)' }}><Icon name="coin" size="1em" className="icon-inline" />{l.coinsEarned}</div>
                 </div>
               )
             })}

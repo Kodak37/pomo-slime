@@ -14,12 +14,11 @@ import { DECAY_PER_MIN } from '../lib/hunger'
 const WINDOW_UNIT = 1.4
 
 type SlimeStatus = 'happy' | 'slightly_happy' | 'normal' | 'hungry' | 'dying'
-type ActivePanel = 'feed' | 'outfit' | 'room' | null
+type ActivePanel = 'outfit' | 'room' | null
 
 interface SlimeData {
   name: string
   hunger: number
-  coins: number
   pomodoroCount: number
   status: SlimeStatus
   updatedAt: string
@@ -32,8 +31,8 @@ interface Props {
   hatType?: string
   themeId?: string
   onNameUpdate: (name: string) => void
-  onFeed: (cost: number) => void
-  onGameOpen?: () => void
+  /** 部屋の高さ（CSSの値）。ホームではタイマーの上に収まる高さにする */
+  height?: string
   onThemeChange?: (theme: string) => void
   onUpdate?: () => void
 }
@@ -53,12 +52,6 @@ const STATUS_CFG: Record<SlimeStatus, { gif: string; label: string; color: strin
   slightly_happy: { gif: '/slime/jump.gif', label: 'たのしいな！',       color: 'var(--c-good)', extraFilter: '',                                opacity: 1    },
   happy:          { gif: '/slime/move.gif', label: '元気いっぱい！！',   color: 'var(--c-good)', extraFilter: '',                                opacity: 1    },
 }
-
-const FOODS = [
-  { name: 'きのこ',   art: 'mushroom' as const, cost: 5,  desc: '+10' },
-  { name: 'おにぎり', art: 'onigiri' as const,  cost: 15, desc: '+30' },
-  { name: 'ステーキ', art: 'steak' as const,    cost: 30, desc: '+60' },
-]
 
 
 const THRESHOLDS    = [
@@ -254,7 +247,7 @@ function PanelModal({ title, onClose, children }: { title: string; onClose: () =
 // ────────────── メインコンポーネント ──────────────
 export function SlimeRoom({
   slime, bodyColor = '#4ade80', hatType = 'none', themeId = 'warm',
-  onNameUpdate, onFeed, onGameOpen, onThemeChange, onUpdate,
+  onNameUpdate, onThemeChange, onUpdate, height = 'calc(100vh - 155px)',
 }: Props) {
   const roomRef        = useRef<HTMLDivElement>(null)
   const [editing, setEditing]       = useState(false)
@@ -384,7 +377,7 @@ export function SlimeRoom({
       style={{
         position: 'relative',
         width: '100%',
-        height: 'calc(100vh - 155px)',
+        height,
         overflow: 'hidden',
         userSelect: 'none',
       }}
@@ -432,7 +425,7 @@ export function SlimeRoom({
             </div>
           )}
 
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 6 }}>おなか</div>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 6 }}>げんき</div>
           <div style={{ display: 'flex', gap: 2, marginBottom: 5 }}>
             {Array.from({ length: segs }).map((_, i) => (
               <div key={i} style={{
@@ -449,15 +442,6 @@ export function SlimeRoom({
               {timeMsg}
             </div>
           )}
-        </div>
-
-        {/* 右: コイン */}
-        <div style={{
-          background: 'rgba(0,0,0,0.55)', border: '2px solid rgba(255,255,255,0.1)',
-          padding: '12px 16px', backdropFilter: 'blur(2px)',
-        }}>
-          <span style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-faint)' }}>COIN</span>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 18, color: 'var(--c-accent)', marginTop: 6 }}>{slime.coins}</div>
         </div>
       </div>
 
@@ -510,67 +494,27 @@ export function SlimeRoom({
       </div>
 
       {/* ────── オーバーレイパネル ────── */}
-      {activePanel === 'feed' && (
-        <PanelModal title="ごはんをあげる" onClose={() => setActivePanel(null)}>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', paddingTop: 8 }}>
-            {FOODS.map(food => {
-              const ok = slime.coins >= food.cost
-              return (
-                <button
-                  key={food.name}
-                  onClick={() => { onFeed(food.cost) }}
-                  disabled={!ok}
-                  className="pixel-btn"
-                  style={{
-                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
-                    padding: '12px 20px',
-                    background: ok ? 'rgba(30,14,4,0.9)' : 'rgba(18,8,3,0.9)',
-                    color: ok ? 'var(--c-text)' : 'var(--c-text-faint)',
-                    borderColor: ok ? 'var(--c-line-strong)' : 'var(--c-line)',
-                    opacity: ok ? 1 : 0.35,
-                    minWidth: 90,
-                  }}
-                >
-                  <PixelArt art={ITEM_ART[food.art]} style={{ width: 32, height: 32 }} />
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10 }}>{food.name}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)' }}>満腹{food.desc}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--c-accent)' : 'var(--c-text-faint)' }}><Icon name="coin" size="1em" className="icon-inline" />{food.cost}</div>
-                </button>
-              )
-            })}
-          </div>
-        </PanelModal>
-      )}
-
       {activePanel === 'outfit' && (
         <PanelModal title="きせかえ" onClose={() => setActivePanel(null)}>
-          <Customization coins={slime.coins} onUpdate={() => { onUpdate?.() }} />
+          <Customization count={slime.pomodoroCount} onUpdate={() => { onUpdate?.() }} />
         </PanelModal>
       )}
 
       {activePanel === 'room' && onThemeChange && (
         <PanelModal title="へやのテーマ" onClose={() => setActivePanel(null)}>
-          <RoomSettings currentTheme={themeId} onThemeChange={t => { onThemeChange(t); }} />
+          <RoomSettings currentTheme={themeId} count={slime.pomodoroCount} onThemeChange={t => { onThemeChange(t); }} />
         </PanelModal>
       )}
 
       {/* ────── HUD: 下部 ──────
           5つを1列に並べる。狭い画面でも折り返さないよう、アイコンの下に文字を置く */}
       <nav className="room-dock">
-        <button onClick={() => togglePanel('feed')} className={`pixel-btn room-dock-btn${activePanel === 'feed' ? ' is-active' : ''}`}>
-          <span className="room-dock-icon"><Icon name="bowl" /></span>ごはん
-        </button>
         <button onClick={() => togglePanel('outfit')} className={`pixel-btn room-dock-btn${activePanel === 'outfit' ? ' is-active' : ''}`}>
           <span className="room-dock-icon"><Icon name="shirt" /></span>きせかえ
         </button>
         {onThemeChange && (
           <button onClick={() => togglePanel('room')} className={`pixel-btn room-dock-btn${activePanel === 'room' ? ' is-active' : ''}`}>
             <span className="room-dock-icon"><Icon name="house" /></span>へや
-          </button>
-        )}
-        {onGameOpen && (
-          <button onClick={onGameOpen} className="pixel-btn room-dock-btn">
-            <span className="room-dock-icon"><Icon name="game" /></span>あそぶ
           </button>
         )}
       </nav>

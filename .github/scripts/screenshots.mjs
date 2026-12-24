@@ -11,25 +11,22 @@ fs.mkdirSync(outDir, { recursive: true })
 // 画面ごとの開き方。tab はヘッダーのタブボタンの文字の一部。
 const SCREENS = [
   { id: 'login',    label: 'ログイン',     query: '?demo=logged-out' },
-  { id: 'work',     label: '作業タブ',     tab: '作業' },
-  { id: 'slime',    label: 'スライムタブ', tab: 'スライム' },
-  { id: 'log',      label: 'ログタブ',     tab: 'ログ' },
-  { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
-  { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
-  { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
-  { id: 'minigame-play', label: 'ミニゲーム（遊んでいるところ）', tab: 'スライム', click: ['あそぶ', 'はじめる'] },
+  { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },
+  { id: 'log',      label: 'きろく',       tab: 'きろく' },
+  { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
+  { id: 'outfit',   label: '着せ替え',     tab: 'ホーム', click: 'きせかえ' },
+  { id: 'theme-pick', label: '部屋のテーマを選ぶ', tab: 'ホーム', click: 'へや' },
   // 集中した回数で部屋が育つ（1回目・20回・60回）
-  { id: 'room-1',   label: '部屋: 1回集中',  query: '?count=1',  tab: 'スライム' },
-  { id: 'room-20',  label: '部屋: 20回集中', query: '?count=20', tab: 'スライム' },
-  { id: 'room-60',  label: '部屋: 60回集中', query: '?count=60', tab: 'スライム' },
-  { id: 'outfit',   label: '着せ替え',     tab: 'スライム', click: 'きせかえ' },
-  // 部屋のテーマ（暖かい部屋は「スライムタブ」で撮れている）
-  { id: 'theme-forest', label: 'テーマ: 夜の森',   query: '?theme=forest', tab: 'スライム' },
-  { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean',  tab: 'スライム' },
-  { id: 'theme-sakura', label: 'テーマ: 桜の部屋', query: '?theme=sakura', tab: 'スライム' },
-  { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night',  tab: 'スライム' },
+  { id: 'room-1',   label: '部屋: 1回集中',  query: '?count=1',  tab: 'ホーム' },
+  { id: 'room-20',  label: '部屋: 20回集中', query: '?count=20', tab: 'ホーム' },
+  { id: 'room-60',  label: '部屋: 60回集中', query: '?count=60', tab: 'ホーム' },
+  // 部屋のテーマ（暖かい部屋は「ホーム」で撮れている）
+  { id: 'theme-forest', label: 'テーマ: 夜の森',   query: '?theme=forest&count=12',  tab: 'ホーム' },
+  { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean&count=30',   tab: 'ホーム' },
+  { id: 'theme-sakura', label: 'テーマ: 桜の部屋', query: '?theme=sakura&count=60',  tab: 'ホーム' },
+  { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night&count=100',  tab: 'ホーム' },
   // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
-  { id: 'running',  label: '作業中',       tab: '作業', click: 'スタート' },
+  { id: 'running',  label: '集中中',       tab: 'ホーム', click: 'はじめる' },
 ]
 const VIEWPORTS = [
   { id: 'desktop', width: 1280, height: 800 },
