@@ -70,6 +70,14 @@ func TestCompletingPomodoroDoesChosenCare(t *testing.T) {
 	if _, _, err := StartPomodoro(uid, 25, "sleep"); err != ErrUnknownCare {
 		t.Fatalf("知らない世話は断る: %v", err)
 	}
+	// きろくにも、その回の世話が残る（#100）
+	logs, err := GetLogs(uid, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(logs) != 1 || logs[0].Care != CarePlay {
+		t.Fatalf("きろくの世話はあそぶのはず: %+v", logs)
+	}
 }
 
 // 触れ合いは、集中を終えた後の休憩中に3回まで
