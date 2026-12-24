@@ -164,7 +164,7 @@ export function PomodoroLog() {
             { label: '完了',   value: `${totalSessions}回`,  color: 'var(--c-accent)' },
             { label: '時間',   value: `${totalMin}分`,        color: 'var(--c-accent)' },
             { label: 'コイン', value: `🪙${totalCoins}`,      color: 'var(--c-accent)' },
-            { label: '連続',   value: `🔥${streak}日`,        color: 'var(--c-bad)' },
+            { label: '連続',   value: `🔥${streak}日`,        color: 'var(--c-good)' },
           ].map(item => (
             <div key={item.label}>
               <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)', marginBottom: 5 }}>{item.label}</div>
