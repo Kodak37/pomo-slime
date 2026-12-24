@@ -177,7 +177,91 @@ body {
   width: 10px;
   height: 18px;
   margin-right: 3px;
-  border: 1px solid rgba(0,0,0,0.4);
+  background: #2a1208;
+  border: 1px solid var(--border);
+}
+.pixel-seg.is-on { background: var(--phase); border-color: var(--phase); }
+
+/* ── 作業タブのタイマー ─────────────────────────────
+   いちばん大事な「残り時間」を最大にし、そのほかは小さく下へ。
+   作業中（.is-running）は設定を消して、時間とボタンだけにする */
+.timer-card {
+  --phase: var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-6) var(--sp-5) var(--sp-5);
+}
+.timer-card.is-break { --phase: var(--green); }
+.timer-phase {
+  font-family: var(--pixel-font);
+  font-size: var(--fs-s);
+  color: #000;
+  background: var(--phase);
+  padding: var(--sp-1) var(--sp-3);
+  letter-spacing: 2px;
+}
+.timer-digits {
+  font-family: var(--pixel-font);
+  font-size: 64px;
+  line-height: 1;
+  letter-spacing: 4px;
+  color: #fff;
+  text-shadow: 0 0 24px var(--phase);
+  font-variant-numeric: tabular-nums;
+}
+.timer-card.is-running .timer-digits { font-size: 76px; }
+.timer-bar { display: flex; }
+.timer-actions { display: flex; gap: var(--sp-3); }
+.timer-main {
+  padding: 13px 34px;
+  font-size: var(--fs-m);
+  background: var(--phase);
+  border-color: var(--phase);
+  color: #000;
+}
+.timer-main.is-pause { background: #1a0f06; color: var(--text-dim); }
+.btn-ghost {
+  padding: 13px 18px;
+  font-size: var(--fs-s);
+  background: #1a0f06;
+  color: var(--text-dim);
+  border-color: var(--border);
+}
+.btn-step { padding: 6px 12px; font-size: var(--fs-m); }
+.timer-label {
+  font-family: var(--pixel-font);
+  font-size: var(--fs-s);
+  color: var(--text-dim);
+}
+.timer-duration, .timer-today {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2) var(--sp-3);
+  width: 100%;
+  padding-top: var(--sp-3);
+  border-top: 2px dashed rgba(139, 69, 19, 0.5);
+}
+.timer-duration-value {
+  font-family: var(--pixel-font);
+  font-size: var(--fs-l);
+  min-width: 56px;
+  text-align: center;
+}
+.timer-duration-value small { font-size: var(--fs-s); }
+.timer-eff { font-family: var(--pixel-font); font-size: var(--fs-s); color: var(--accent); }
+.timer-eff.is-best { color: var(--green); }
+.tomatoes { display: inline-flex; gap: 2px; align-items: center; }
+.tomato { width: 20px; text-align: center; font-size: var(--fs-m); color: var(--text-muted); }
+.tomato-more, .timer-streak { font-family: var(--pixel-font); font-size: var(--fs-s); }
+.tomato-more { color: var(--accent); }
+.timer-streak { color: var(--green); }
+@media (max-width: 420px) {
+  .timer-digits { font-size: 52px; }
+  .timer-card.is-running .timer-digits { font-size: 60px; }
 }
 
 /* ── ヘッダーとタブ ─────────────────────────────── */

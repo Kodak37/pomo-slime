@@ -265,6 +265,8 @@ export default function App() {
             onBreakStart={handleBreakStart}
             onRunningChange={setTimerRunning}
           />
+          {/* 作業中はタイマーだけにする（VISION: 作業の邪魔をしない）。止めると元に戻る */}
+          {!timerRunning && <>
           <div className="pixel-box" style={{ padding:'14px 20px' }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
               <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--text-dim)' }}>スライムのようす</div>
@@ -288,6 +290,7 @@ export default function App() {
               <div>▸ 家具を置くとコインボーナスUP！</div>
             </div>
           </div>
+          </>}
         </div>
 
         {tab === 'log' && <PomodoroLog />}
