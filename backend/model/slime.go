@@ -29,8 +29,15 @@ func ClampDuration(min int) int {
 
 // effectiveHungerSQL は「保存時点の空腹度から、経過時間ぶん減らした今の値」を求めるSQL式。
 // 定期的に全員分を書き換える代わりに、読むたびにこの式で計算する。
-// 150秒で1減る（＝5分で2）。フロントの DECAY_PER_MIN（0.4/分）と揃えている。
-const effectiveHungerSQL = `GREATEST(0, hunger - FLOOR(EXTRACT(EPOCH FROM NOW() - hunger_updated_at) / 150)::int)`
+// 1728秒（28.8分）で1減る（＝2日で100→0、1日で50）。フロントの lib/hunger.ts と揃えている。
+// 2026-12-24 の見直しで、5分で2減る（約4時間で0）から変えた。以前は一晩寝るだけで必ず弱っていて、
+// 「サボったら弱る」ではなく「寝たら弱る」になっていたため。1日に25分×2回集中すれば保てる。
+const effectiveHungerSQL = `GREATEST(0, hunger - FLOOR(EXTRACT(EPOCH FROM NOW() - hunger_updated_at) / 1728)::int)`
+
+// focusFeed は集中を終えたときに元気が増える量。集中した分（分）だけ元気になる（25分なら+25）
+func focusFeed(durationMin int) int {
+	return ClampDuration(durationMin)
+}
 
 // ErrNotEnoughCoins はコインが足りないことを表す（餌やり・購入）。
 // 以前は黙って現状を返していたので、画面で理由が分からなかった。
@@ -76,6 +83,7 @@ type Slime struct {
 	HappinessBonus int       `json:"happinessBonus"`
 	UpdatedAt      time.Time `json:"updatedAt"` // Hunger を計算した時刻。フロントはここからの経過で減り方を見積もる
 	Status         string    `json:"status"`
+	Unlocks        Unlocks   `json:"unlocks"` // 集中した回数で解放された家具・着せ替え・テーマ
 }
 
 // GetOrCreateSlime は初回ログイン時にスライムを作成する
@@ -112,6 +120,7 @@ func GetSlime(userID string) (*Slime, error) {
 		return nil, err
 	}
 	s.Status = calcStatus(s.Hunger)
+	s.Unlocks = unlocksFor(s.PomodoroCount)
 	return s, nil
 }
 
@@ -241,9 +250,11 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 
 	if _, err := tx.Exec(`
 		UPDATE slimes SET coins = coins + $1, pomodoro_count = pomodoro_count + 1, pomodoro_streak = $2,
-			pomodoro_started_at = NULL, pomodoro_planned_min = NULL, updated_at = NOW()
+			pomodoro_started_at = NULL, pomodoro_planned_min = NULL, updated_at = NOW(),
+			-- 集中を終えたら、その場でスライムが元気になる（2026-12-24 の見直しで、ごはんを買う手順をやめた）
+			hunger = LEAST(100, `+effectiveHungerSQL+` + $4), hunger_updated_at = NOW()
 		WHERE user_id = $3
-	`, coins, streak, userID); err != nil {
+	`, coins, streak, userID, focusFeed(durationMin)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(`

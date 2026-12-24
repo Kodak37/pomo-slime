@@ -18,7 +18,7 @@ func writeError(w http.ResponseWriter, err error) {
 	switch err {
 	case model.ErrNotEnoughCoins:
 		status, code = http.StatusConflict, "not_enough_coins"
-	case model.ErrNotOwned:
+	case model.ErrNotOwned, model.ErrLocked:
 		status, code = http.StatusConflict, "not_owned"
 	case model.ErrNotStarted:
 		status, code = http.StatusConflict, "pomodoro_not_started"
