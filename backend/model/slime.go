@@ -70,7 +70,9 @@ type Slime struct {
 	Name           string    `json:"name"`
 	Hunger         int       `json:"hunger"` // 取得した時点（UpdatedAt）の空腹度
 	Coins          int       `json:"coins"`
-	PomodoroCount  int       `json:"pomodoroCount"`
+	PomodoroCount  int       `json:"pomodoroCount"` // 累計の完了回数
+	TodayCount     int       `json:"todayCount"`    // 今日（日本時間）の完了回数
+	Streak         int       `json:"streak"`        // 今続いている連続回数（途切れていれば0）
 	HappinessBonus int       `json:"happinessBonus"`
 	UpdatedAt      time.Time `json:"updatedAt"` // Hunger を計算した時刻。フロントはここからの経過で減り方を見積もる
 	Status         string    `json:"status"`
@@ -96,11 +98,17 @@ func GetOrCreateSlime(userID string) (*Slime, error) {
 
 func GetSlime(userID string) (*Slime, error) {
 	row := db.DB.QueryRow(`
-		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW()
-		FROM slimes WHERE user_id = $1
+		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW(),
+			(SELECT COUNT(*) FROM pomodoro_logs l WHERE l.user_id = s.user_id
+				AND l.completed_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') AT TIME ZONE 'Asia/Tokyo'),
+			-- 最後の完了から間が空いていれば連続は途切れている
+			CASE WHEN (SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id) >= NOW() - INTERVAL '30 minutes'
+					OR s.pomodoro_started_at IS NOT NULL
+				THEN pomodoro_streak ELSE 0 END
+		FROM slimes s WHERE user_id = $1
 	`, userID)
 	s := &Slime{}
-	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt); err != nil {
+	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt, &s.TodayCount, &s.Streak); err != nil {
 		return nil, err
 	}
 	s.Status = calcStatus(s.Hunger)
@@ -114,13 +122,37 @@ func UpdateName(userID, name string) (*Slime, error) {
 	return GetSlime(userID)
 }
 
-// pomodoroReward は報酬コインを算出する純粋関数。
-// 報酬に効く pomodoroCount / happinessBonus はサーバー保持の値を渡すこと。
-func pomodoroReward(pomodoroCount, durationMin, happinessBonus int) int {
-	base := 10 + (pomodoroCount / 3)
-	if base > 30 {
-		base = 30
+// streakGap は「連続」とみなす、前回の完了から次の開始までの最大の間。
+// 5分休憩＋少しの余裕。これより空いたら連続は1からやり直し。
+const streakGap = 30 * time.Minute
+
+// nextStreak は今回のポモドーロが何回目の連続かを返す純粋関数。
+// lastCompleted は前回の完了時刻（なければゼロ値）、startedAt は今回の開始時刻。
+func nextStreak(prevStreak int, lastCompleted, startedAt time.Time) int {
+	if lastCompleted.IsZero() || startedAt.Sub(lastCompleted) > streakGap {
+		return 1
 	}
+	return prevStreak + 1
+}
+
+// streakBonus は連続回数による基本コインの上乗せ。2回目から+2ずつ、最大+10。
+func streakBonus(streak int) int {
+	b := (streak - 1) * 2
+	if b < 0 {
+		return 0
+	}
+	if b > 10 {
+		return 10
+	}
+	return b
+}
+
+// pomodoroReward は報酬コインを算出する純粋関数。
+// 報酬に効く streak / happinessBonus はサーバー保持の値を渡すこと。
+// 以前は累計回数（一度もリセットされない）で基本コインが増えていたため、
+// 画面の「3回以上続けるとボーナス」と実際の計算が一致していなかった。
+func pomodoroReward(streak, durationMin, happinessBonus int) int {
+	base := 10 + streakBonus(streak)
 	deviation := durationMin - 25
 	if deviation < 0 {
 		deviation = -deviation
@@ -179,13 +211,13 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 	// 報酬に効く数値・開始記録はクライアントではなくサーバーのslimesから取得する。
 	// FOR UPDATE でこのユーザーの行をロックし、同じユーザーの同時リクエストを直列化する。
 	// （ロックなしだと、2リクエストが同時に判定を通り、二重に付与される）
-	var pomodoroCount, happinessBonus int
+	var prevStreak, happinessBonus int
 	var startedAt sql.NullTime
 	var plannedMin sql.NullInt64
 	if err := tx.QueryRow(`
-		SELECT pomodoro_count, happiness_bonus, pomodoro_started_at, pomodoro_planned_min
+		SELECT pomodoro_streak, happiness_bonus, pomodoro_started_at, pomodoro_planned_min
 		FROM slimes WHERE user_id = $1 FOR UPDATE
-	`, userID).Scan(&pomodoroCount, &happinessBonus, &startedAt, &plannedMin); err != nil {
+	`, userID).Scan(&prevStreak, &happinessBonus, &startedAt, &plannedMin); err != nil {
 		return nil, err
 	}
 
@@ -196,13 +228,22 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 	}
 	durationMin := int(plannedMin.Int64)
 
-	coins := pomodoroReward(pomodoroCount, durationMin, happinessBonus)
+	// 前回の完了時刻から、今回が何回目の連続かを決める
+	var lastCompleted sql.NullTime
+	if err := tx.QueryRow(`
+		SELECT MAX(completed_at) FROM pomodoro_logs WHERE user_id = $1
+	`, userID).Scan(&lastCompleted); err != nil {
+		return nil, err
+	}
+	streak := nextStreak(prevStreak, lastCompleted.Time, startedAt.Time)
+
+	coins := pomodoroReward(streak, durationMin, happinessBonus)
 
 	if _, err := tx.Exec(`
-		UPDATE slimes SET coins = coins + $1, pomodoro_count = pomodoro_count + 1,
+		UPDATE slimes SET coins = coins + $1, pomodoro_count = pomodoro_count + 1, pomodoro_streak = $2,
 			pomodoro_started_at = NULL, pomodoro_planned_min = NULL, updated_at = NOW()
-		WHERE user_id = $2
-	`, coins, userID); err != nil {
+		WHERE user_id = $3
+	`, coins, streak, userID); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(`

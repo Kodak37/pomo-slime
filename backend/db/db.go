@@ -39,6 +39,9 @@ func migrate() error {
 
 		-- 空腹度は「hunger_updated_at 時点の値」として持ち、読むときに経過時間ぶん減らす。
 		-- 既存の行は追加した瞬間の時刻で初期化される（今の値はそのまま残る）
+		-- 連続ポモドーロの回数（休憩後すぐ次を始めると+1、間が空くと1に戻る）
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_streak INTEGER NOT NULL DEFAULT 0;
+
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS hunger_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
 		-- コインは非負（防御の最終ライン）

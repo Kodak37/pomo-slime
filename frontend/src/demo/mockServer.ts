@@ -10,7 +10,7 @@ const minutesAgo = (m: number) => new Date(now - m * 60_000).toISOString()
 const state = {
   slime: {
     id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
-    pomodoroCount: 7, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
+    pomodoroCount: 7, todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
   },
   theme: 'warm',
   outfits: [
@@ -56,7 +56,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(s) }
   if (method === 'POST' && path === '/api/pomodoro/start') return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) })
-  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; return ok(s) }
+  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; return ok(s) }
   if (method === 'POST' && path === '/api/feed') { s.coins = Math.max(0, s.coins - 15); s.hunger = Math.min(100, s.hunger + 30); return ok(s) }
   if (method === 'POST' && path === '/api/minigame/reward') { s.coins += 30; return ok({ awarded: 30, slime: s }) }
   if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/(buy|equip)$/))) {

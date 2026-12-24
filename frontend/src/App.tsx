@@ -16,7 +16,7 @@ type Tab = 'work' | 'slime' | 'log' | 'settings'
 
 interface SlimeData {
   id: string; name: string; hunger: number; coins: number
-  pomodoroCount: number; status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
+  pomodoroCount: number; todayCount: number; streak: number; status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
   updatedAt: string; happinessBonus: number
 }
 
@@ -275,6 +275,8 @@ export default function App() {
             onPomodoroComplete={handlePomodoroComplete}
             onWorkStart={handleWorkStart}
             pomodoroCount={slime.pomodoroCount}
+            todayCount={slime.todayCount ?? 0}
+            streak={slime.streak ?? 0}
             onBreakStart={handleBreakStart}
             onRunningChange={setTimerRunning}
           />
@@ -296,7 +298,7 @@ export default function App() {
             <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color:'var(--text-muted)', lineHeight:2.4 }}>
               <div>▸ 25分タイマーを回してコインをゲット</div>
               <div>▸ 25分が最高効率（前後するとコイン減）</div>
-              <div>▸ 3回以上続けるとボーナスコイン</div>
+              <div>▸ 休憩のあとすぐ次を始めると連続ボーナス</div>
               <div>▸ 休憩中にスライムにごはんをあげよう</div>
               <div>▸ 家具を置くとコインボーナスUP！</div>
             </div>
