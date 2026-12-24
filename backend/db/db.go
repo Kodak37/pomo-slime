@@ -44,6 +44,23 @@ func migrate() error {
 
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS hunger_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
+		-- 世話（2026-12-24 23時の見直し、docs/VISION.md）。列を足すだけで既存のデータは変えない
+		-- 今回の集中でする世話（始めるときに選ぶ）: food / play / train
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pomodoro_care TEXT;
+		-- ごきげん（あそぶで増え、時間で減る）。おなか（hunger）と同じく「更新時点の値」で持つ
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS mood INTEGER NOT NULL DEFAULT 70;
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS mood_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+		-- 体つき（0=ひきしまる〜100=ぽっちゃり）。食べすぎで増え、トレーニングで減る
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS weight INTEGER NOT NULL DEFAULT 50;
+		-- これまでにした世話の回数（育ち方のもと）
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS care_food INTEGER NOT NULL DEFAULT 0;
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS care_play INTEGER NOT NULL DEFAULT 0;
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS care_train INTEGER NOT NULL DEFAULT 0;
+		-- 休憩中に触れ合った回数（集中を終えるたびに0に戻る）
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pets_since_done INTEGER NOT NULL DEFAULT 0;
+		-- 記録にも、その回にした世話を残す
+		ALTER TABLE pomodoro_logs ADD COLUMN IF NOT EXISTS care TEXT;
+
 		-- コインは非負（防御の最終ライン）
 		DO $$ BEGIN
 			ALTER TABLE slimes ADD CONSTRAINT slimes_coins_nonneg CHECK (coins >= 0);
