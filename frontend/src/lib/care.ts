@@ -36,3 +36,21 @@ export function careMessage(name: string, r: CareResult): string {
       return r.weight < 0 ? `${name}とトレーニングした！体がひきしまった` : `${name}とトレーニングした！`
   }
 }
+
+// 休憩中に話しかけたときのひとこと（#112）。今の姿に合わせ、次の世話を選ぶ手がかりになるようにする。
+// 責める言い方はしない（docs/VISION.md）
+export const TALK_LINES: Record<Form, string[]> = {
+  normal: ['きょうもいっしょにがんばろ', 'ぷるぷる〜', 'つぎはなにしよっか'],
+  happy:  ['いっしょだとたのしいね！', 'きょうはいいひだね', 'つぎもあそぼうね'],
+  chubby: ['ちょっとたべすぎたかも…', 'すこしうごきたいな', 'おなかぽよぽよ'],
+  fit:    ['からだがかるい！', 'もっとがんばれそう', 'ごほうびのごはんもほしいな'],
+  sulky:  ['あそんでほしいな…', 'かまってくれる？', 'いっしょにあそぼ'],
+  hungry: ['おなかすいた…ごはんがいいな', 'ぐぅ〜', 'なにかたべたいな'],
+  melted: ['とけちゃった…', 'ごはんたべたら、もどれるかも', 'きてくれてうれしい'],
+}
+
+/** n 回目に話しかけたときのひとこと。続けて話しかけても同じにならないよう、回数で順に変える */
+export function talkLine(form: Form, n: number): string {
+  const lines = TALK_LINES[form] ?? TALK_LINES.normal
+  return lines[((n % lines.length) + lines.length) % lines.length]
+}
