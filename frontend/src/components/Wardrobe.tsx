@@ -5,6 +5,7 @@ import { unlockAt } from '../lib/unlocks'
 import { playSE } from '../lib/se'
 import { RoomDecorations, RoomFurniture } from './SlimeRoom'
 import { SlimeFigure } from './SlimeFigure'
+import { originalArt } from '../art/slimeArt'
 import { THEMES } from './RoomSettings'
 
 // きせかえ・部屋のテーマを選ぶ画面（#93）。
@@ -88,7 +89,7 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
       <div className="wd-preview">
         <RoomDecorations themeId={tab === 'room' ? pickTheme : themeId} />
         <RoomFurniture ids={furniture} />
-        <SlimeFigure src="/slime/jump.gif" size={150} className="wd-slime"
+        <SlimeFigure art={originalArt('jump')} size={150} className="wd-slime"
           filter={slimeColorFilter(shown?.bodyColor || DEFAULT_COLOR)} hatType={shown?.hatType} />
       </div>
 
@@ -100,7 +101,7 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
           return (
             <button key={o.id} role="option" aria-selected={on} onClick={() => { playSE('tap'); setPickOutfit(o.id) }}
               className={`pixel-btn wd-card${on ? ' is-on' : ''}${usable ? '' : ' is-locked'}`}>
-              <SlimeFigure src="/slime/idle.gif" size={56} filter={slimeColorFilter(o.bodyColor || DEFAULT_COLOR)} hatType={o.hatType} />
+              <SlimeFigure art={originalArt('idle')} size={56} filter={slimeColorFilter(o.bodyColor || DEFAULT_COLOR)} hatType={o.hatType} />
               <span className="wd-card-name">{o.name}</span>
               <span className="wd-card-sub">{o.equipped ? '着ている' : usable ? o.description : `あと${unlockAt('outfit', o.id) - count}回`}</span>
             </button>

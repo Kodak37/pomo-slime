@@ -5,6 +5,7 @@ import { Icon } from '../art/Icon'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
 import { SlimeFigure } from './SlimeFigure'
+import { slimeArtFor } from '../art/slimeArt'
 import { FORM_LABEL, type Form } from '../lib/care'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 import { slimeColorFilter } from '../lib/slimeColor'
@@ -39,22 +40,23 @@ interface Props {
   reaction?: { key: number; text: string }
   /** きせかえ・へやの画面を開く */
   onOpenWardrobe?: (tab: 'outfit' | 'room') => void
+  /** スライムずかん（#87）を開く */
+  onOpenBook?: () => void
 }
 
 // ────────────── 定数 ──────────────
 const WALL_RATIO  = 0.65
 const FLOOR_MAX_Y = 88  // 床エリアの下限（%）。ボトムバー分を除く
 
-const SPEED: Record<SlimeStatus, number> = {
-  dying: 0.04, hungry: 0.14, normal: 0.28, slightly_happy: 0.48, happy: 0.82,
+// 姿ごとの歩く速さ。とけているときはほとんど動かない
+const SPEED: Record<Form, number> = {
+  melted: 0.03, hungry: 0.12, sulky: 0.14, chubby: 0.18, normal: 0.28, fit: 0.6, happy: 0.82,
 }
 
-const STATUS_CFG: Record<SlimeStatus, { gif: string; label: string; color: string; extraFilter: string; opacity: number }> = {
-  dying:          { gif: '/slime/idle.gif', label: '元気がない…',       color: 'var(--c-text-faint)', extraFilter: 'grayscale(85%) brightness(0.45)', opacity: 0.5  },
-  hungry:         { gif: '/slime/idle.gif', label: 'おなかすいた…',     color: 'var(--c-bad)', extraFilter: 'saturate(0.5) brightness(0.7)',   opacity: 0.8  },
-  normal:         { gif: '/slime/idle.gif', label: 'ふつう〜',           color: 'var(--c-text-sub)', extraFilter: '',                                opacity: 1    },
-  slightly_happy: { gif: '/slime/jump.gif', label: 'たのしいな！',       color: 'var(--c-good)', extraFilter: '',                                opacity: 1    },
-  happy:          { gif: '/slime/move.gif', label: '元気いっぱい！！',   color: 'var(--c-good)', extraFilter: '',                                opacity: 1    },
+// ひとことの色（よい・わるい・ふつう）
+const FORM_COLOR: Record<Form, string> = {
+  melted: 'var(--c-bad)', hungry: 'var(--c-bad)', sulky: 'var(--c-text-sub)',
+  chubby: 'var(--c-text-sub)', normal: 'var(--c-text-sub)', fit: 'var(--c-good)', happy: 'var(--c-good)',
 }
 
 
@@ -64,11 +66,6 @@ const THRESHOLDS    = [
 ]
 
 // ────────────── ユーティリティ ──────────────
-function buildFilter(bodyColor: string, status: SlimeStatus): string {
-  const extra = STATUS_CFG[status].extraFilter
-  if (status === 'dying') return extra
-  return `${slimeColorFilter(bodyColor)}${extra ? ' ' + extra : ''}`
-}
 
 function calcTimeMsg(hunger: number, updatedAt: string): string | null {
   const elapsed = (Date.now() - new Date(updatedAt).getTime()) / 60000
@@ -191,7 +188,7 @@ export function RoomFurniture({ ids }: { ids: number[] }) {
 // ────────────── メインコンポーネント ──────────────
 export function SlimeRoom({
   slime, bodyColor = '#4ade80', hatType = 'none', themeId = 'warm',
-  onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe,
+  onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe, onOpenBook,
 }: Props) {
   const roomRef        = useRef<HTMLDivElement>(null)
   const [editing, setEditing]       = useState(false)
@@ -208,11 +205,12 @@ export function SlimeRoom({
   const idleTimer             = useRef<ReturnType<typeof setTimeout> | null>(null)
   const idleScheduled         = useRef(false)
 
-  const cfg        = STATUS_CFG[slime.status] ?? STATUS_CFG.normal
-  const imgFilter  = buildFilter(bodyColor, slime.status)
+  // 姿は絵そのもので表す（#87）。色は着せ替えの色だけ
+  const form: Form = slime.form ?? 'normal'
+  const imgFilter  = slimeColorFilter(bodyColor)
   const timeMsg    = calcTimeMsg(slime.hunger, slime.updatedAt)
   const isCritical = slime.status === 'hungry' || slime.status === 'dying'
-  const speed      = SPEED[slime.status] ?? 0.3
+  const speed      = SPEED[form] ?? 0.3
 
   const segs   = 12
 
@@ -272,11 +270,7 @@ export function SlimeRoom({
   }, [target, speed, pickTarget, floorY])
 
   // idle 中・dying・hungry は待機。happy は歩き、slightly_happy はジャンプ。
-  const activeGif =
-    reacting                                       ? '/slime/jump.gif'
-    : !isIdle && slime.status === 'happy'          ? '/slime/move.gif'
-    : !isIdle && slime.status === 'slightly_happy' ? '/slime/jump.gif'
-    : '/slime/idle.gif'
+  const art = slimeArtFor(form, !isIdle, !!reacting)
 
   function handleSlimePointerDown(e: React.PointerEvent) {
     playSE('squish')
@@ -405,15 +399,14 @@ export function SlimeRoom({
           touchAction: 'none',
         }}
       >
-        <div className="slime-bubble" style={{ color: reacting ? 'var(--c-good)' : cfg.color }}>
-          {reacting ?? (slime.form ? FORM_LABEL[slime.form] : cfg.label)}
+        <div className="slime-bubble" style={{ color: reacting ? 'var(--c-good)' : FORM_COLOR[form] }}>
+          {reacting ?? FORM_LABEL[form]}
         </div>
 
         <SlimeFigure
-          src={activeGif}
+          art={art}
           size={120}
           filter={imgFilter}
-          opacity={cfg.opacity}
           flip={facingLeft && !isIdle}
           hatType={hatType}
         />
@@ -438,6 +431,11 @@ export function SlimeRoom({
         {onOpenWardrobe && (
           <button onClick={() => { playSE('tap'); onOpenWardrobe('room') }} className="pixel-btn room-dock-btn">
             <span className="room-dock-icon"><Icon name="house" /></span>へや
+          </button>
+        )}
+        {onOpenBook && (
+          <button onClick={() => { playSE('tap'); onOpenBook() }} className="pixel-btn room-dock-btn">
+            <span className="room-dock-icon"><Icon name="log" /></span>ずかん
           </button>
         )}
       </nav>

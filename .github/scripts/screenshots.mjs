@@ -21,6 +21,14 @@ const SCREENS = [
   // 世話を選ぶ・休憩中の触れ合い
   { id: 'care-play',  label: '世話: あそぶを選んだところ', tab: 'ホーム', clickSelector: '[role=radio]:has-text("あそぶ")', fullPage: true },
   { id: 'break-pet',  label: '休憩中（なでられる）',       query: '?pet=1', tab: 'ホーム', click: 'ぷるるをなでる' },
+  // スライムの姿（#87）と、ずかん
+  { id: 'form-melted', label: '姿: とけちゃった', query: '?form=melted', tab: 'ホーム' },
+  { id: 'form-hungry', label: '姿: はらぺこ',     query: '?form=hungry', tab: 'ホーム' },
+  { id: 'form-chubby', label: '姿: ぽっちゃり',   query: '?form=chubby&outfit=5', tab: 'ホーム' },
+  { id: 'form-fit',    label: '姿: ひきしまった', query: '?form=fit', tab: 'ホーム' },
+  { id: 'form-sulky',  label: '姿: しょんぼり',   query: '?form=sulky', tab: 'ホーム' },
+  { id: 'book',        label: 'スライムずかん（全部見た）', query: '?seen=all', tab: 'ホーム', click: 'ずかん' },
+  { id: 'book-first',  label: 'スライムずかん（はじめ）',   tab: 'ホーム', click: 'ずかん' },
   // 帽子のある着せ替え（頭にのる位置を確かめる）
   { id: 'hat-crown',  label: '着せ替え: おうじさま',   query: '?outfit=5', tab: 'ホーム' },
   { id: 'hat-santa',  label: '着せ替え: サンタ',       query: '?outfit=6', tab: 'ホーム' },
