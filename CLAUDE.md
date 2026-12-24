@@ -124,7 +124,7 @@ PUT  /api/room               部屋テーマ変更
 - **スライムアセット**: CC0ライセンスの cute-slime（itch.io: zhengxiaoyao0716）
   - 色変更は CSS `hue-rotate()` フィルターで実現（ベースHue: 200°）
   - 元の GIF: idle（待機）、jump（ごきげん・反応したとき）、move（ごきげんで歩く）
-  - 状態ごとの絵（とけた・はらぺこ・ぽっちゃり・ひきしまった・しょんぼり）は `scripts/gen_slime_forms.py` が元の GIF を変形して作る
+  - 状態ごとの絵（とけた・はらぺこ・ぽっちゃり・ひきしまった・しょんぼり）は `scripts/gen_slime_forms.py` が元の GIF を変形して作る。表情（目と口）も姿ごとに描きかえる（#103）
   - 画面では GIF ではなく、全コマを並べた1枚絵（`public/slime/sprites/`、`scripts/gen_slime_sprites.py` が作る）を `SlimeFigure` が1コマずつ出す。帽子をコマごとの頭の高さに合わせて動かすため（#97）
 - **スライムの姿**: おなか・ごきげん・体重から決まる（`backend/model/care.go` の calcForm）。詳しくは docs/VISION.md
 
