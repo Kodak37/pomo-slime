@@ -60,9 +60,11 @@ const FORM_COLOR: Record<Form, string> = {
 }
 
 
+// おなかが減っていった先に変わる姿（care.go の calcForm と同じ境目）。
+// 言い方は実際に変わる姿の名前にそろえ、「瀕死」のような怖がらせる言葉は使わない（docs/VISION.md「責める言葉は出さない」、#109）
 const THRESHOLDS    = [
-  { value: 35, label: 'ちょっと元気がなくなる' },
-  { value: 15, label: '瀕死になる' },
+  { value: 35, label: 'はらぺこになる' },
+  { value: 15, label: 'とけちゃう' },
 ]
 
 // ────────────── ユーティリティ ──────────────
@@ -73,7 +75,7 @@ function calcTimeMsg(hunger: number, updatedAt: string): string | null {
   const next    = THRESHOLDS.find(t => eff > t.value)
   if (!next) return null
   const min = (eff - next.value) / DECAY_PER_MIN
-  if (min < 1)  return `まもなく${next.label}！`
+  if (min < 1)  return `もうすぐ${next.label}`
   if (min < 60) return `約${Math.floor(min)}分後に${next.label}`
   return `約${Math.floor(min / 60)}時間後に${next.label}`
 }
