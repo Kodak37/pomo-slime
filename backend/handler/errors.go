@@ -22,7 +22,9 @@ func writeError(w http.ResponseWriter, err error) {
 		status, code = http.StatusConflict, "pomodoro_not_started"
 	case model.ErrTooEarly:
 		status, code = http.StatusConflict, "pomodoro_too_early"
-	case model.ErrUnknownTheme:
+	case model.ErrPetNotNow:
+		status, code = http.StatusConflict, "pet_not_now"
+	case model.ErrUnknownTheme, model.ErrUnknownCare:
 		status, code = http.StatusBadRequest, "invalid_input"
 	default:
 		if errors.Is(err, sql.ErrNoRows) {

@@ -37,13 +37,14 @@ func UpdateName(w http.ResponseWriter, r *http.Request) {
 func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
 	var body struct {
-		DurationMin int `json:"durationMin"`
+		DurationMin int    `json:"durationMin"`
+		Care        string `json:"care"` // 今回する世話（food / play / train）。空ならごはん
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	startedAt, durationMin, err := model.StartPomodoro(uid, body.DurationMin)
+	startedAt, durationMin, err := model.StartPomodoro(uid, body.DurationMin, body.Care)
 	if err != nil {
 		writeError(w, err)
 		return
@@ -56,6 +57,16 @@ func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
 	s, err := model.AddPomodoroCoins(uid)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	json.NewEncoder(w).Encode(s)
+}
+
+// Pet は休憩中の触れ合い（なでる・話しかける）
+func Pet(w http.ResponseWriter, r *http.Request) {
+	s, err := model.Pet(GetUserID(r))
 	if err != nil {
 		writeError(w, err)
 		return

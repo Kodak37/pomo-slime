@@ -40,7 +40,7 @@ func TestPomodoroNeedsStartAndTime(t *testing.T) {
 	if _, err := AddPomodoroCoins(uid); err != ErrNotStarted {
 		t.Fatalf("開始なし: err = %v, want ErrNotStarted", err)
 	}
-	if _, _, err := StartPomodoro(uid, 25); err != nil {
+	if _, _, err := StartPomodoro(uid, 25, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := AddPomodoroCoins(uid); err != ErrTooEarly {
