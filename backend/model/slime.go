@@ -123,7 +123,17 @@ func AddPomodoroCoins(userID string, durationMin int) (*Slime, error) {
 	}
 	defer tx.Rollback()
 
-	// レートリミット: 直近ログから15分未満なら弾く（判定をTx内に入れ二重付与のレースを塞ぐ）
+	// 報酬に効く数値はクライアントではなくサーバーのslimesから取得する。
+	// FOR UPDATE でこのユーザーの行をロックし、同じユーザーの同時リクエストを直列化する。
+	// （ロックなしだと、2リクエストが同時に下のレートリミット判定を通り、二重に付与される）
+	var pomodoroCount, happinessBonus int
+	if err := tx.QueryRow(`
+		SELECT pomodoro_count, happiness_bonus FROM slimes WHERE user_id = $1 FOR UPDATE
+	`, userID).Scan(&pomodoroCount, &happinessBonus); err != nil {
+		return nil, err
+	}
+
+	// レートリミット: 直近ログから15分未満なら弾く。上のロックを持った状態で判定する
 	var lastCompleted time.Time
 	err = tx.QueryRow(`
 		SELECT completed_at FROM pomodoro_logs
@@ -134,14 +144,6 @@ func AddPomodoroCoins(userID string, durationMin int) (*Slime, error) {
 	}
 	if !lastCompleted.IsZero() && time.Since(lastCompleted) < 15*time.Minute {
 		return nil, ErrRateLimit
-	}
-
-	// 報酬に効く数値はクライアントではなくサーバーのslimesから取得する
-	var pomodoroCount, happinessBonus int
-	if err := tx.QueryRow(`
-		SELECT pomodoro_count, happiness_bonus FROM slimes WHERE user_id = $1
-	`, userID).Scan(&pomodoroCount, &happinessBonus); err != nil {
-		return nil, err
 	}
 
 	coins := pomodoroReward(pomodoroCount, durationMin, happinessBonus)
@@ -222,8 +224,9 @@ func ClaimMinigameReward(userID, game string, score int) (*Slime, int, error) {
 	}
 	defer tx.Rollback()
 
+	// FOR UPDATE で行をロックしてからクールダウンを判定する（同時請求の二重付与を防ぐ）
 	var last sql.NullTime
-	if err := tx.QueryRow(`SELECT last_minigame_at FROM slimes WHERE user_id = $1`, userID).Scan(&last); err != nil {
+	if err := tx.QueryRow(`SELECT last_minigame_at FROM slimes WHERE user_id = $1 FOR UPDATE`, userID).Scan(&last); err != nil {
 		return nil, 0, err
 	}
 	if last.Valid && time.Since(last.Time) < minigameCooldown {
