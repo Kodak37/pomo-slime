@@ -48,6 +48,7 @@ jobs:
         run: |
           mkdir -p tools
           cp head/.github/scripts/screenshots.mjs tools/
+          cp head/.github/scripts/motion_gif.py tools/ 2>/dev/null || true
           cd tools
           npm init -y >/dev/null
           npm install --no-save playwright@1.63.0
@@ -72,6 +73,13 @@ jobs:
           shoot after head 4173
           if [ -d base ]; then shoot before base 4174; else echo '[]' > shots-before.json; fi
           ls -R out || true
+
+      - name: 動きの連続写真を GIF にまとめる
+        run: |
+          if [ -f tools/motion_gif.py ] && ls -d out/*/motion-* >/dev/null 2>&1; then
+            python3 -m pip install --quiet pillow
+            python3 tools/motion_gif.py out
+          fi
 
       - name: 画像をアーティファクトにも残す
         uses: actions/upload-artifact@v5
@@ -121,7 +129,7 @@ jobs:
               `https://raw.githubusercontent.com/${context.repo.owner}/${context.repo.repo}/${process.env.STORE_SHA}/${process.env.DEST}/${side}/${file}`
             const cell = (list, side, s) => {
               const hit = list.find(x => x.id === s.id && x.viewport === s.viewport)
-              return hit ? `<img src="${raw(side, hit.file)}" width="${s.viewport === 'mobile' ? 200 : 420}">` : '（なし）'
+              return hit ? `<img src="${raw(side, hit.file)}" width="${hit.width ?? (s.viewport === 'mobile' ? 200 : 420)}">` : '（なし）'
             }
             const table = vp => {
               const rows = after.filter(s => s.viewport === vp)

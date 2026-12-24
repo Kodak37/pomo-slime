@@ -123,13 +123,10 @@ PUT  /api/room               部屋テーマ変更
 - **画面**: ホーム（部屋＋「はじめる」）／きろく／せってい。集中中はタイマーだけにして、スライムは見せない
 - **スライムアセット**: CC0ライセンスの cute-slime（itch.io: zhengxiaoyao0716）
   - 色変更は CSS `hue-rotate()` フィルターで実現（ベースHue: 200°）
-  - 状態別GIF: idle（dying/hungry/normal/待機中）、jump（slightly_happy）、move（happy）
-- **スライムの5段階状態**:
-  - `dying`（hunger < 15）: grayscale + 暗め、ほぼ動かない
-  - `hungry`（hunger 15〜34）: 彩度低下、のろい動き
-  - `normal`（hunger 35〜59）: 通常
-  - `slightly_happy`（hunger 60〜79）: ジャンプ
-  - `happy`（hunger ≥ 80）: 高速移動
+  - 元の GIF: idle（待機）、jump（ごきげん・反応したとき）、move（ごきげんで歩く）
+  - 状態ごとの絵（とけた・はらぺこ・ぽっちゃり・ひきしまった・しょんぼり）は `scripts/gen_slime_forms.py` が元の GIF を変形して作る
+  - 画面では GIF ではなく、全コマを並べた1枚絵（`public/slime/sprites/`、`scripts/gen_slime_sprites.py` が作る）を `SlimeFigure` が1コマずつ出す。帽子をコマごとの頭の高さに合わせて動かすため（#97）
+- **スライムの姿**: おなか・ごきげん・体重から決まる（`backend/model/care.go` の calcForm）。詳しくは docs/VISION.md
 
 ## デプロイ（Render）
 
