@@ -18,6 +18,8 @@ const state = {
     petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
     // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり、#106）
     lastDoneAt: minutesAgo(Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 40) as string | null,
+    // ずかん（#118）: アカウントに残っている、これまでに見た姿
+    seenForms: ['normal', 'happy', 'hungry'] as string[],
     result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
   // ?theme=forest のように指定すると、そのテーマで始まる（スクショCIでテーマごとに撮るため）
@@ -81,7 +83,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   const s = Object.assign(state.slime, { unlocks: unlocksFor(state.slime.pomodoroCount) })
   let m: RegExpMatchArray | null
   if (method === 'GET'  && path === '/api/config')  return ok({ supabaseUrl: 'https://demo.invalid', supabaseKey: 'demo' })
-  if (method === 'GET'  && path === '/api/slime')   return ok(s)
+  if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); return ok(s) }
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
   if (method === 'GET'  && path === '/api/outfits') return ok(state.outfits)
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })

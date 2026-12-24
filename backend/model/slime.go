@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"errors"
 	"pomodoro-slime/db"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -58,6 +60,7 @@ type Slime struct {
 	LastCare       string      `json:"lastCare"`         // 前回選んだ世話（次も最初からこれを選んでおく）
 	PetsLeft       int         `json:"petsLeft"`         // 今の休憩で、あと何回触れ合えるか（休憩中でなければ0）
 	Result         *CareResult `json:"result,omitempty"` // 集中を終えた直後だけ: した世話と変化
+	SeenForms      []string    `json:"seenForms"`        // ずかん（#118）: これまでに見た姿。今の姿も含む
 	LastDoneAt     *time.Time  `json:"lastDoneAt"`       // 最後に集中を終えた時刻（まだなければ null）。久しぶりに開いたときの「おかえり」に使う（#106）
 }
 
@@ -98,19 +101,38 @@ func GetSlime(userID string) (*Slime, error) {
 			CASE WHEN (SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id) >= NOW() - INTERVAL '30 minutes'
 					OR s.pomodoro_started_at IS NOT NULL
 				THEN pomodoro_streak ELSE 0 END,
-			(SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id)
+			(SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id),
+			array_to_string(seen_forms, ',')
 		FROM slimes s WHERE user_id = $1
 	`, userID)
 	s := &Slime{}
+	var seen string
 	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
 		&s.Mood, &s.Weight, &s.Care.Food, &s.Care.Play, &s.Care.Train, &s.LastCare, &s.PetsLeft,
-		&s.TodayCount, &s.Streak, &s.LastDoneAt); err != nil {
+		&s.TodayCount, &s.Streak, &s.LastDoneAt, &seen); err != nil {
 		return nil, err
 	}
 	s.Status = calcStatus(s.Hunger)
 	s.Unlocks = unlocksFor(s.PomodoroCount)
 	s.Form = calcForm(s.Hunger, s.Mood, s.Weight)
+	s.SeenForms = splitSeen(seen)
+	if !slices.Contains(s.SeenForms, s.Form) {
+		// 今の姿を初めて見た。同時に開いていても二重に入らないよう、まだないときだけ足す
+		if _, err := db.DB.Exec(`UPDATE slimes SET seen_forms = array_append(seen_forms, $2)
+			WHERE user_id = $1 AND NOT ($2 = ANY(seen_forms))`, userID, s.Form); err != nil {
+			return nil, err
+		}
+		s.SeenForms = append(s.SeenForms, s.Form)
+	}
 	return s, nil
+}
+
+// splitSeen はDBの「a,b,c」を姿の一覧にする（空なら空の一覧。JSONで null にしない）
+func splitSeen(v string) []string {
+	if v == "" {
+		return []string{}
+	}
+	return strings.Split(v, ",")
 }
 
 func UpdateName(userID, name string) (*Slime, error) {

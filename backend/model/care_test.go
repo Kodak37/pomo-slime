@@ -128,3 +128,31 @@ func TestLastDoneAt(t *testing.T) {
 		t.Fatalf("今終えた時刻が入るはず: %v", s.LastDoneAt)
 	}
 }
+
+// ずかん（#118）: 見た姿がアカウントに残り、同じ姿は二重に入らない
+func TestSeenForms(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+	s, err := GetSlime(uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(s.SeenForms) != 1 || s.SeenForms[0] != s.Form {
+		t.Fatalf("今の姿だけが入るはず: %v (form=%s)", s.SeenForms, s.Form)
+	}
+	if s, err = GetSlime(uid); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.SeenForms) != 1 {
+		t.Fatalf("同じ姿は二重に入らないはず: %v", s.SeenForms)
+	}
+	if _, err := db.DB.Exec(`UPDATE slimes SET hunger = 5, hunger_updated_at = NOW() WHERE user_id = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = GetSlime(uid); err != nil {
+		t.Fatal(err)
+	}
+	if s.Form != "melted" || len(s.SeenForms) != 2 || s.SeenForms[1] != "melted" {
+		t.Fatalf("とけた姿が足されるはず: form=%s seen=%v", s.Form, s.SeenForms)
+	}
+}
