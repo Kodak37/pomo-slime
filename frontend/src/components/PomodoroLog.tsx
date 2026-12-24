@@ -60,6 +60,55 @@ function BarChart({ data, labels, color }: { data: number[]; labels: string[]; c
   )
 }
 
+// ── 12週間の記録（1マス=1日）。GitHubの草のように、続けた日が一目で分かる ──
+const WEEKS = 12
+function dayKey(d: Date) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` }
+function heatLevel(n: number) { return n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3 }
+
+function Heatmap({ logs }: { logs: Log[] }) {
+  const counts = useMemo(() => {
+    const m = new Map<string, number>()
+    logs.forEach(l => { const k = dayKey(new Date(l.completedAt)); m.set(k, (m.get(k) ?? 0) + 1) })
+    return m
+  }, [logs])
+
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const mondayOffset = (today.getDay() + 6) % 7 // 月曜=0
+  const start = new Date(today)
+  start.setDate(today.getDate() - mondayOffset - (WEEKS - 1) * 7)
+
+  const cols = Array.from({ length: WEEKS }, (_, w) =>
+    Array.from({ length: 7 }, (_, d) => {
+      const day = new Date(start)
+      day.setDate(start.getDate() + w * 7 + d)
+      const n = counts.get(dayKey(day)) ?? 0
+      return { day, n, future: day > today }
+    }))
+  const activeDays = cols.flat().filter(c => c.n > 0).length
+
+  return (
+    <div className="pixel-box log-card">
+      <div className="log-title">🌱 12週間の記録 <span className="log-sub">{activeDays}日 続けた</span></div>
+      <div className="heatmap" role="img" aria-label={`直近12週間でポモドーロをした日は${activeDays}日`}>
+        <div className="heatmap-dows">{['月', '', '水', '', '金', '', '日'].map((d, i) => <span key={i}>{d}</span>)}</div>
+        {cols.map((col, w) => (
+          <div key={w} className="heatmap-col">
+            {col.map(c => (
+              <span key={c.day.getTime()}
+                className={`heat-cell lv${heatLevel(c.n)}${c.future ? ' is-future' : ''}${c.day.getTime() === today.getTime() ? ' is-today' : ''}`}
+                title={`${c.day.getMonth() + 1}/${c.day.getDate()} ${c.n}回`} />
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="heatmap-legend">
+        <span>少</span>{[0, 1, 2, 3].map(l => <span key={l} className={`heat-cell lv${l}`} />)}<span>多</span>
+      </div>
+    </div>
+  )
+}
+
 export function PomodoroLog() {
   const [logs, setLogs] = useState<Log[]>([])
   const [period, setPeriod] = useState<Period>('week')
@@ -132,6 +181,8 @@ export function PomodoroLog() {
           </button>
         ))}
       </div>
+
+      <Heatmap logs={logs} />
 
       {/* サマリーカード */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
