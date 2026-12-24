@@ -47,7 +47,7 @@ for (const vp of VIEWPORTS) {
       await page.evaluate(async () => {
         const text = document.body.innerText
         await Promise.all([...document.fonts].map(f => f.family).filter((v, i, a) => a.indexOf(v) === i)
-          .map(fam => document.fonts.load(`16px ${fam}`, text).catch(() => null)))
+          .map(fam => document.fonts.load(`16px "${fam.replace(/"/g, "")}"`, text).catch(() => null)))
         await document.fonts.ready
       })
       await page.waitForTimeout(300)
