@@ -597,3 +597,7 @@ body {
 .tomato { display: inline-flex; justify-content: center; color: var(--c-accent); }
 .tomato:not(.is-done) { opacity: 0.2; }
 .auth-steps li .pixel-icon { color: var(--c-accent); }
+/* ほのおは水色だと水滴に見えるので、アクセント色で描く */
+.timer-streak .pixel-icon, .icon-fire { color: var(--c-accent); }
+/* スマホ幅では「Space」の目印を出さない（ボタンの文字が折り返すため） */
+@media (max-width: 480px) { .kbd-hint { display: none; } }
