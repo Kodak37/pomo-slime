@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { isSoundOn, setSoundOn, playBeep } from '../lib/sound'
+import { GOAL_MAX, GOAL_MIN, getDailyGoal, setDailyGoal } from '../lib/prefs'
 
 type Props = {
   onGoSlime: () => void
@@ -15,6 +16,12 @@ function currentPermission(): Perm {
 // 設定タブ。きせかえ・家具・部屋はスライムの部屋の下のボタンに一本化したので、ここは「アプリの設定」だけ
 export function Settings({ onGoSlime, onLogout }: Props) {
   const [sound, setSound] = useState(isSoundOn)
+  const [goal, setGoal]   = useState(getDailyGoal)
+
+  function changeGoal(delta: number) {
+    setDailyGoal(goal + delta)
+    setGoal(getDailyGoal())
+  }
   const [perm, setPerm] = useState<Perm>(currentPermission)
 
   function toggleSound() {
@@ -38,6 +45,20 @@ export function Settings({ onGoSlime, onLogout }: Props) {
 
   return (
     <div className="settings">
+      <section className="pixel-box settings-card">
+        <h2 className="settings-title">1日の目標</h2>
+        <div className="settings-row">
+          <div>
+            <div className="settings-label">{goal} 回</div>
+            <div className="settings-help">作業タブの「今日」に、この数だけトマトの枠が出ます</div>
+          </div>
+          <div className="settings-stepper">
+            <button onClick={() => changeGoal(-1)} disabled={goal <= GOAL_MIN} className="pixel-btn btn-ghost btn-step" aria-label="1回へらす">－</button>
+            <button onClick={() => changeGoal(1)} disabled={goal >= GOAL_MAX} className="pixel-btn btn-ghost btn-step" aria-label="1回ふやす">＋</button>
+          </div>
+        </div>
+      </section>
+
       <section className="pixel-box settings-card">
         <h2 className="settings-title">タイマーが終わったとき</h2>
 
