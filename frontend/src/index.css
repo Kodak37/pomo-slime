@@ -264,6 +264,51 @@ body {
   .timer-card.is-running .timer-digits { font-size: 60px; }
 }
 
+/* ── ログタブ ─────────────────────────────── */
+.log-card { padding: var(--sp-4) 20px; }
+.log-title {
+  font-family: var(--pixel-font);
+  font-size: var(--fs-s);
+  color: var(--text-dim);
+  margin-bottom: var(--sp-3);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.log-sub { color: var(--green); }
+.heatmap { display: flex; gap: 3px; justify-content: center; }
+.heatmap-col, .heatmap-dows { display: flex; flex-direction: column; gap: 3px; }
+.heatmap-dows span {
+  height: 16px;
+  line-height: 16px;
+  font-family: var(--pixel-font);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  padding-right: 4px;
+}
+.heat-cell { display: inline-block; width: 16px; height: 16px; border: 1px solid rgba(0, 0, 0, 0.4); }
+.heat-cell.lv0 { background: rgba(255, 255, 255, 0.06); }
+.heat-cell.lv1 { background: #14532d; }
+.heat-cell.lv2 { background: #16a34a; }
+.heat-cell.lv3 { background: var(--green); }
+.heat-cell.is-future { visibility: hidden; }
+.heat-cell.is-today { outline: 2px solid var(--accent); outline-offset: -1px; }
+.heatmap-legend {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px;
+  margin-top: var(--sp-2);
+  font-family: var(--pixel-font);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+}
+.heatmap-legend .heat-cell { width: 10px; height: 10px; }
+@media (max-width: 420px) {
+  .heat-cell { width: 14px; height: 14px; }
+  .heatmap-dows span { height: 14px; line-height: 14px; }
+}
+
 /* ── ヘッダーとタブ ─────────────────────────────── */
 .app-header {
   display: flex;
