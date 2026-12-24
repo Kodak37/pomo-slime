@@ -24,10 +24,10 @@ func TestHungerDecaysWhileServerIsAsleep(t *testing.T) {
 		want  int
 	}{
 		{80, "0 seconds", 80},
-		{80, "5 minutes", 78},   // 5分で2減る
-		{80, "1 hour", 56},      // 60分で24減る
-		{80, "1 day", 0},        // 0より下にはならない
-		{80, "149 seconds", 80}, // 150秒たつまでは減らない
+		{80, "28 minutes", 80}, // 28.8分たつまでは減らない
+		{80, "29 minutes", 79}, // 28.8分で1減る
+		{80, "1 day", 30},      // 1日で50減る
+		{80, "3 days", 0},      // 0より下にはならない
 	}
 	for _, c := range cases {
 		setHunger(t, uid, c.value, c.ago)
@@ -47,14 +47,14 @@ func TestFeedStartsFromDecayedHunger(t *testing.T) {
 	if _, err := db.DB.Exec(`UPDATE slimes SET coins = 100 WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	setHunger(t, uid, 80, "1 hour") // 今は56
+	setHunger(t, uid, 80, "1 day") // 今は30
 
 	s, err := Feed(uid, 15) // おにぎり: +30
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Hunger != 86 {
-		t.Fatalf("hunger = %d, want 86（減った後の56に+30）", s.Hunger)
+	if s.Hunger != 60 {
+		t.Fatalf("hunger = %d, want 60（減った後の30に+30）", s.Hunger)
 	}
 	if s.Coins != 85 {
 		t.Fatalf("coins = %d, want 85", s.Coins)
@@ -80,5 +80,30 @@ func TestFeedAndBuyReportNotEnoughCoins(t *testing.T) {
 		if o.ID == 2 && o.Owned {
 			t.Fatal("残高不足なのに着せ替えが所持扱いになった")
 		}
+	}
+}
+
+// 集中を終えると、その場でスライムが元気になる（集中した分だけ。上限100）
+func TestCompletingPomodoroFeedsSlime(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+	setHunger(t, uid, 80, "1 day") // 今は30
+	startedLongAgo(t, uid, 25)
+
+	s, err := AddPomodoroCoins(uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Hunger != 55 {
+		t.Fatalf("hunger = %d, want 55（30に25分ぶん+25）", s.Hunger)
+	}
+
+	setHunger(t, uid, 90, "0 seconds")
+	startedLongAgo(t, uid, 25)
+	if s, err = AddPomodoroCoins(uid); err != nil {
+		t.Fatal(err)
+	}
+	if s.Hunger != 100 {
+		t.Fatalf("hunger = %d, want 100（上限）", s.Hunger)
 	}
 }

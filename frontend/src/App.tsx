@@ -8,6 +8,7 @@ import { apiJson, setAuthToken, notifyError, onNotify, ApiError } from './lib/ap
 import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
+import { DECAY_PER_MIN } from './lib/hunger'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
@@ -30,7 +31,6 @@ interface SlimeData {
 
 interface Outfit { id: number; bodyColor: string; hatType: string; equipped: boolean }
 
-const DECAY_PER_MIN = 2 / 5
 function workTabTimer(hunger: number, updatedAt: string): string {
   const eff = Math.max(0, hunger - (Date.now() - new Date(updatedAt).getTime()) / 60000 * DECAY_PER_MIN)
   const thresholds = [{ value: 35, label: 'ちょっと元気がなくなる' }, { value: 15, label: '瀕死になる' }]

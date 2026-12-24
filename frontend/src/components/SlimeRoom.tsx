@@ -10,6 +10,7 @@ import { ITEM_ART } from '../art/items'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 import { CELL_H, CELL_W, GRID_COLS, GRID_ROWS, snapSize, snapX, snapY } from '../lib/roomGrid'
 import { slimeColorFilter } from '../lib/slimeColor'
+import { DECAY_PER_MIN } from '../lib/hunger'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
 const WINDOW_UNIT = 1.4
@@ -71,7 +72,7 @@ const FOODS = [
   { name: 'ステーキ', art: 'steak' as const,    cost: 30, desc: '+60' },
 ]
 
-const DECAY_PER_MIN = 2 / 5
+
 const THRESHOLDS    = [
   { value: 35, label: 'ちょっと元気がなくなる' },
   { value: 15, label: '瀕死になる' },

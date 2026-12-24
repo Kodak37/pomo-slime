@@ -1,6 +1,10 @@
 package model
 
-import "testing"
+import (
+	"testing"
+
+	"pomodoro-slime/db"
+)
 
 func TestValidLayout(t *testing.T) {
 	cases := []struct {
@@ -49,6 +53,13 @@ func TestUnknownThemeIsRejected(t *testing.T) {
 
 	if _, err := UpdateRoomTheme(uid, "<script>"); err != ErrUnknownTheme {
 		t.Fatalf("err = %v, want ErrUnknownTheme", err)
+	}
+	// 海辺は30回で解放。0回では選べない
+	if _, err := UpdateRoomTheme(uid, "ocean"); err != ErrLocked {
+		t.Fatalf("err = %v, want ErrLocked", err)
+	}
+	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_count = 30 WHERE user_id = $1`, uid); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := UpdateRoomTheme(uid, "ocean"); err != nil {
 		t.Fatal(err)
