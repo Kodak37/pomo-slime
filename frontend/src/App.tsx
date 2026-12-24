@@ -14,7 +14,7 @@ import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
-import { CARES, careMessage, type Care, type CareResult, type Form } from './lib/care'
+import { CARES, careMessage, talkLine, type Care, type CareResult, type Form } from './lib/care'
 import { playSE } from './lib/se'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
@@ -176,12 +176,17 @@ export default function App() {
     }
   }
 
-  // 休憩中の触れ合い（なでる）。休憩が延びないよう、サーバーが回数と時間を絞っている
-  async function handlePet() {
+  // 休憩中の触れ合い（なでる・話しかける、#112）。休憩が延びないよう、サーバーが回数と時間を絞っている。
+  // どちらも同じ回数（合わせて3回）を使う。話しかけると、今の姿に合ったひとことが返る
+  const talks = useRef(0)
+  async function handlePet(kind: 'pet' | 'talk' = 'pet') {
     try {
-      setSlime(await apiJson<SlimeData>('/api/pet', { method: 'POST' }))
+      const next = await apiJson<SlimeData>('/api/pet', { method: 'POST' })
+      setSlime(next)
       playSE('pet')
-      setReaction({ key: Date.now(), text: 'えへへ' })
+      setReaction(kind === 'talk'
+        ? { key: Date.now(), text: talkLine(next.form, talks.current++), ms: 3500 }
+        : { key: Date.now(), text: 'えへへ' })
     } catch (e) {
       notifyError(e)
       fetchSlime()
@@ -315,9 +320,15 @@ export default function App() {
         <div style={{ display: tab === 'home' ? 'flex' : 'none', flexDirection:'column', gap:14 }}>
           {/* 休憩中だけ、スライムと触れ合える */}
           {!timerRunning && slime.petsLeft > 0 && (
-            <button onClick={handlePet} className="pixel-btn pet-btn">
-              <Icon name="heart" size="1.1em" />{slime.name}をなでる<span className="pet-left">あと{slime.petsLeft}回</span>
-            </button>
+            <div className="pet-row">
+              <button onClick={() => handlePet('pet')} className="pixel-btn pet-btn">
+                <Icon name="heart" size="1.1em" />なでる
+              </button>
+              <button onClick={() => handlePet('talk')} className="pixel-btn pet-btn">
+                <Icon name="chat" size="1.1em" />話しかける
+              </button>
+              <span className="pet-left">休憩中だけ・あと{slime.petsLeft}回</span>
+            </div>
           )}
           {/* 今回の世話。最後まで集中すると、この世話をしてあげられる */}
           {!timerRunning && (
