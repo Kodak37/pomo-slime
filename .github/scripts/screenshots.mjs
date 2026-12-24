@@ -15,7 +15,8 @@ const SCREENS = [
   { id: 'slime',    label: 'スライムタブ', tab: 'スライム' },
   { id: 'log',      label: 'ログタブ',     tab: 'ログ' },
   { id: 'settings', label: '設定タブ',     tab: '設定', fullPage: true },
-  { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'ゲーム' },
+  { id: 'feed',     label: 'ごはんパネル', tab: 'スライム', click: 'ごはん' },
+  { id: 'minigame', label: 'ミニゲーム',   tab: 'スライム', click: 'あそぶ' },
 ]
 const VIEWPORTS = [
   { id: 'desktop', width: 1280, height: 800 },

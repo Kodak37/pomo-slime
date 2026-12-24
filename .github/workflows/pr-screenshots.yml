@@ -84,7 +84,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           REMOTE="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          if git ls-remote --exit-code --heads "$REMOTE" pr-screenshots >/dev/null; then
+          if git ls-remote --exit-code "$REMOTE" refs/heads/pr-screenshots >/dev/null; then
             git clone --depth 1 --branch pr-screenshots "$REMOTE" store
           else
             git init -b pr-screenshots store
