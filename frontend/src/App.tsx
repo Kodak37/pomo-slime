@@ -28,14 +28,6 @@ interface SlimeData {
 
 interface Outfit { id: number; bodyColor: string; hatType: string; equipped: boolean }
 
-const THEME_COLORS: Record<string, { accent: string; accent2: string; borderLit: string }> = {
-  warm:   { accent: '#f59e0b', accent2: '#fb923c', borderLit: '#c8722a' },
-  forest: { accent: '#4ade80', accent2: '#86efac', borderLit: '#16a34a' },
-  ocean:  { accent: '#60a5fa', accent2: '#93c5fd', borderLit: '#2563eb' },
-  sakura: { accent: '#f472b6', accent2: '#f9a8d4', borderLit: '#db2777' },
-  night:  { accent: '#a78bfa', accent2: '#c4b5fd', borderLit: '#7c3aed' },
-}
-
 const DECAY_PER_MIN = 2 / 5
 function workTabTimer(hunger: number, updatedAt: string): string {
   const eff = Math.max(0, hunger - (Date.now() - new Date(updatedAt).getTime()) / 60000 * DECAY_PER_MIN)
@@ -60,14 +52,7 @@ export default function App() {
   const [theme,        setTheme]        = useState('warm')
   const [outfit,       setOutfit]       = useState<Outfit | null>(null)
 
-  // テーマ変更時にCSS変数をグローバルに更新 → 全コンポーネントに反映
-  useEffect(() => {
-    const c = THEME_COLORS[theme] ?? THEME_COLORS.warm
-    const root = document.documentElement.style
-    root.setProperty('--accent',     c.accent)
-    root.setProperty('--accent2',    c.accent2)
-    root.setProperty('--border-lit', c.borderLit)
-  }, [theme])
+  // 部屋のテーマは部屋の中の絵だけを変える。アクセント色は変えない（色の役割がテーマで入れ替わると、緑が「よい状態」なのか「森のテーマ」なのか分からなくなるため）
 
   // Supabase初期化 + 認証状態の監視
   useEffect(() => {
@@ -175,7 +160,7 @@ export default function App() {
   // 初期化待ち
   if (!authReady) return (
     <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'var(--bg-wall)' }}>
-      <div style={{ fontFamily:'var(--pixel-font)', fontSize:14, color:'var(--accent)' }}>よみこみ中…</div>
+      <div style={{ fontFamily:'var(--pixel-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
     </div>
   )
 
@@ -185,7 +170,7 @@ export default function App() {
   // スライムデータ読み込み待ち
   if (!slime) return (
     <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'var(--bg-wall)' }}>
-      <div style={{ fontFamily:'var(--pixel-font)', fontSize:14, color:'var(--accent)' }}>よみこみ中…</div>
+      <div style={{ fontFamily:'var(--pixel-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
     </div>
   )
 
@@ -195,7 +180,10 @@ export default function App() {
     <div className="room-bg" style={{
       backgroundImage: [
         `radial-gradient(circle, ${currentTheme.dot} 1px, transparent 1px)`,
-        `linear-gradient(to bottom, transparent 0%, transparent 71%, #5c3010 71%, #5c3010 73%, ${currentTheme.floor} 73%, ${currentTheme.floor} 100%)`,
+        // スライムタブでは部屋が自分で壁と床を描くので、背景の床の帯は出さない（境目が2本に見えるため）
+        tab === 'slime'
+          ? 'none'
+          : `linear-gradient(to bottom, transparent 0%, transparent 71%, #5c3010 71%, #5c3010 73%, ${currentTheme.floor} 73%, ${currentTheme.floor} 100%)`,
       ].join(', '),
       backgroundSize: '14px 14px, 100% 100%',
       backgroundColor: currentTheme.wall,
@@ -228,7 +216,7 @@ export default function App() {
 
       {/* 通知 */}
       {notification && (
-        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--pixel-font)', fontSize:11, background:'var(--accent)', color:'#000', padding:'12px 22px', border:'3px solid #fde68a', boxShadow:'4px 4px 0 #000', zIndex:100, whiteSpace:'nowrap' }}>
+        <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--pixel-font)', fontSize:11, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, whiteSpace:'nowrap' }}>
           {notification}
         </div>
       )}
@@ -280,20 +268,20 @@ export default function App() {
           {!timerRunning && <>
           <div className="pixel-box" style={{ padding:'14px 20px' }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:10 }}>
-              <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--text-dim)' }}>スライムのようす</div>
+              <div style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-text-sub)' }}>スライムのようす</div>
               <div style={{ display:'flex', gap:18 }}>
-                <span style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--accent)' }}>🪙 {slime.coins}</span>
-                <span style={{ fontFamily:'var(--pixel-font)', fontSize:13, color: slimeAlert ? 'var(--red)' : 'var(--green)' }}>
+                <span style={{ fontFamily:'var(--pixel-font)', fontSize:13, color:'var(--c-accent)' }}>🪙 {slime.coins}</span>
+                <span style={{ fontFamily:'var(--pixel-font)', fontSize:13, color: slimeAlert ? 'var(--c-bad)' : 'var(--c-good)' }}>
                   {slimeAlert ? '⚠ おなかすいた' : '♥ 元気'}
                 </span>
               </div>
             </div>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color: slimeAlert ? 'var(--red)' : 'var(--text-muted)', lineHeight:1.8 }}>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color: slimeAlert ? 'var(--c-bad)' : 'var(--c-text-faint)', lineHeight:1.8 }}>
               {timer}
             </div>
           </div>
           <div className="pixel-box" style={{ padding:'16px 20px' }}>
-            <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color:'var(--text-muted)', lineHeight:2.4 }}>
+            <div style={{ fontFamily:'var(--pixel-font)', fontSize:12, color:'var(--c-text-faint)', lineHeight:2.4 }}>
               <div>▸ 25分タイマーを回してコインをゲット</div>
               <div>▸ 25分が最高効率（前後するとコイン減）</div>
               <div>▸ 休憩のあとすぐ次を始めると連続ボーナス</div>

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { Customization } from './Customization'
 import { Shop } from './Shop'
-import { RoomSettings } from './RoomSettings'
+import { RoomSettings, THEMES } from './RoomSettings'
 import { apiFetch, apiJson, notifyError } from '../lib/api'
 import { FURNITURE_ART, UNIT, artSize } from '../art/furniture'
 import { PixelArt } from '../art/PixelArt'
@@ -50,11 +50,11 @@ const SPEED: Record<SlimeStatus, number> = {
 }
 
 const STATUS_CFG: Record<SlimeStatus, { gif: string; label: string; color: string; extraFilter: string; opacity: number }> = {
-  dying:          { gif: '/slime/idle.gif', label: '元気がない…',       color: '#64748b', extraFilter: 'grayscale(85%) brightness(0.45)', opacity: 0.5  },
-  hungry:         { gif: '/slime/idle.gif', label: 'おなかすいた…',     color: '#f87171', extraFilter: 'saturate(0.5) brightness(0.7)',   opacity: 0.8  },
-  normal:         { gif: '/slime/idle.gif', label: 'ふつう〜',           color: '#86efac', extraFilter: '',                                opacity: 1    },
-  slightly_happy: { gif: '/slime/jump.gif', label: 'たのしいな！',       color: '#34d399', extraFilter: '',                                opacity: 1    },
-  happy:          { gif: '/slime/move.gif', label: '元気いっぱい！！',   color: '#fbbf24', extraFilter: '',                                opacity: 1    },
+  dying:          { gif: '/slime/idle.gif', label: '元気がない…',       color: 'var(--c-text-faint)', extraFilter: 'grayscale(85%) brightness(0.45)', opacity: 0.5  },
+  hungry:         { gif: '/slime/idle.gif', label: 'おなかすいた…',     color: 'var(--c-bad)', extraFilter: 'saturate(0.5) brightness(0.7)',   opacity: 0.8  },
+  normal:         { gif: '/slime/idle.gif', label: 'ふつう〜',           color: 'var(--c-text-sub)', extraFilter: '',                                opacity: 1    },
+  slightly_happy: { gif: '/slime/jump.gif', label: 'たのしいな！',       color: 'var(--c-good)', extraFilter: '',                                opacity: 1    },
+  happy:          { gif: '/slime/move.gif', label: '元気いっぱい！！',   color: 'var(--c-good)', extraFilter: '',                                opacity: 1    },
 }
 
 const FOODS = [
@@ -112,40 +112,44 @@ function Hat({ type }: { type: string }) {
   return null
 }
 
-// ────────────── 部屋デコレーション ──────────────
-function RoomDecorations() {
+// ────────────── 部屋（壁・巾木・床） ──────────────
+// 以前は画面全体の背景に床の帯を描いていたが、部屋の高さと位置がずれ、境目が2本あるように見えていた。
+// 部屋の中で壁と床を描き分け、境目には巾木（壁の下の板）を置く
+function RoomDecorations({ themeId }: { themeId: string }) {
+  const t = THEMES.find(x => x.id === themeId) ?? THEMES[0]
+  const wallPct = WALL_RATIO * 100
   return (
     <>
-      {/* 壁と床の境界（巾木）*/}
+      {/* 壁: テーマ色に、細い縦じまの壁紙 */}
       <div style={{
-        position: 'absolute', left: 0, right: 0,
-        top: `calc(${WALL_RATIO * 100}% - 4px)`,
-        height: 8,
-        background: 'rgba(255,255,255,0.06)',
-        borderTop: '2px solid rgba(255,255,255,0.1)',
-        borderBottom: '2px solid rgba(0,0,0,0.3)',
+        position: 'absolute', left: 0, right: 0, top: 0, height: `${wallPct}%`,
+        backgroundColor: t.wall,
+        backgroundImage: [
+          `radial-gradient(circle, ${t.dot} 1px, transparent 1px)`,
+          'repeating-linear-gradient(to right, rgba(255,255,255,0.035) 0 3px, transparent 3px 28px)',
+        ].join(', '),
+        backgroundSize: '14px 14px, auto',
       }} />
 
-      {/* 床の木目ライン */}
-      {[15, 30, 45, 60, 75].map(pct => (
-        <div key={pct} style={{
-          position: 'absolute',
-          left: `${pct}%`,
-          top: `${WALL_RATIO * 100}%`,
-          bottom: 0,
-          width: 1,
-          background: 'rgba(255,255,255,0.04)',
-        }} />
-      ))}
-
-      {/* 床のラグ（ドット模様） */}
+      {/* 床: 壁より明るい板張り。横の継ぎ目と、ずらした縦の継ぎ目 */}
       <div style={{
-        position: 'absolute',
-        bottom: '10%', left: '22%', right: '22%',
-        height: '9%',
-        backgroundImage: 'repeating-linear-gradient(45deg, rgba(255,255,255,0.04) 0px, rgba(255,255,255,0.04) 2px, transparent 2px, transparent 10px)',
-        border: '1px solid rgba(255,255,255,0.05)',
-        borderRadius: 2,
+        position: 'absolute', left: 0, right: 0, top: `${wallPct}%`, bottom: 0,
+        backgroundColor: t.board,
+        backgroundImage: [
+          'linear-gradient(to bottom, rgba(0,0,0,0.35), transparent 18px)', // 巾木の影
+          `repeating-linear-gradient(to bottom, transparent 0 16px, ${t.boardLine} 16px 18px)`,
+          `repeating-linear-gradient(to right, transparent 0 94px, ${t.boardLine} 94px 96px)`,
+        ].join(', '),
+        backgroundSize: 'auto, auto, 192px 36px',
+      }} />
+
+      {/* 巾木: 境目に太い板。上に明るい線を入れて、壁から浮いて見えるようにする */}
+      <div style={{
+        position: 'absolute', left: 0, right: 0,
+        top: `calc(${wallPct}% - 10px)`, height: 10,
+        background: t.baseboard,
+        borderTop: `2px solid ${t.baseTop}`,
+        boxShadow: '0 2px 0 rgba(0,0,0,0.4)',
       }} />
     </>
   )
@@ -241,7 +245,7 @@ function PlacedItem({
 
   const handle: React.CSSProperties = {
     position: 'absolute', width: 10, height: 10,
-    background: 'var(--accent)', border: '2px solid rgba(0,0,0,0.7)',
+    background: 'var(--c-accent)', border: '2px solid rgba(0,0,0,0.7)',
     zIndex: 31, touchAction: 'none',
   }
 
@@ -350,7 +354,7 @@ function PanelModal({ title, onClose, children }: { title: string; onClose: () =
           display: 'flex', justifyContent: 'space-between', alignItems: 'center',
           flexShrink: 0,
         }}>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--text-dim)' }}>{title}</div>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{title}</div>
           <button onClick={onClose} className="pixel-btn" style={{ padding: '4px 12px', fontSize: 10 }}>✕ とじる</button>
         </div>
         {/* コンテンツ */}
@@ -409,7 +413,7 @@ export function SlimeRoom({
 
   const segs   = 12
   const filled = Math.round((slime.hunger / 100) * segs)
-  const barColor = slime.hunger >= 60 ? 'var(--green)' : slime.hunger >= 30 ? 'var(--accent)' : 'var(--red)'
+  const barColor = slime.hunger >= 60 ? 'var(--c-good)' : slime.hunger >= 30 ? 'var(--c-accent)' : 'var(--c-bad)'
 
   const pickTarget = useCallback(() => {
     setTarget({
@@ -531,7 +535,7 @@ export function SlimeRoom({
         userSelect: 'none',
       }}
     >
-      <RoomDecorations />
+      <RoomDecorations themeId={themeId} />
 
       {/* ────── 配置済み家具 ────── */}
       {placedItems.map(item => (
@@ -568,24 +572,24 @@ export function SlimeRoom({
                 autoFocus
                 style={{
                   fontFamily: 'var(--pixel-font)', fontSize: 10,
-                  color: 'var(--text)', background: 'rgba(0,0,0,0.6)',
-                  border: '1px solid var(--border-lit)', padding: '4px 8px',
+                  color: 'var(--c-text)', background: 'rgba(0,0,0,0.6)',
+                  border: '1px solid var(--c-line-strong)', padding: '4px 8px',
                   outline: 'none', width: 120,
                 }}
               />
-              <button onClick={saveName}    className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10, background: 'var(--accent)', color: '#000', borderColor: 'var(--accent)' }}>✓</button>
+              <button onClick={saveName}    className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10, background: 'var(--c-accent)', color: 'var(--c-on-accent)', borderColor: 'var(--c-accent)' }}>✓</button>
               <button onClick={() => setEditing(false)} className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10 }}>✕</button>
             </div>
           ) : (
             <div
               onClick={() => { setNameInput(slime.name); setEditing(true) }}
-              style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--text-dim)', cursor: 'pointer', marginBottom: 10 }}
+              style={{ fontFamily: 'var(--pixel-font)', fontSize: 13, color: 'var(--c-text-sub)', cursor: 'pointer', marginBottom: 10 }}
             >
               {slime.name} ✏️
             </div>
           )}
 
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>おなか</div>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-faint)', marginBottom: 6 }}>おなか</div>
           <div style={{ display: 'flex', gap: 2, marginBottom: 5 }}>
             {Array.from({ length: segs }).map((_, i) => (
               <div key={i} style={{
@@ -595,10 +599,10 @@ export function SlimeRoom({
               }} />
             ))}
           </div>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-muted)' }}>{slime.hunger}/100</div>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-faint)' }}>{slime.hunger}/100</div>
 
           {timeMsg && (
-            <div style={{ marginTop: 8, fontFamily: 'var(--pixel-font)', fontSize: 11, color: isCritical ? 'var(--red)' : 'var(--text-muted)', maxWidth: 240 }}>
+            <div style={{ marginTop: 8, fontFamily: 'var(--pixel-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
               ⏱ {timeMsg}
             </div>
           )}
@@ -609,8 +613,8 @@ export function SlimeRoom({
           background: 'rgba(0,0,0,0.55)', border: '2px solid rgba(255,255,255,0.1)',
           padding: '12px 16px', backdropFilter: 'blur(2px)',
         }}>
-          <span style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--text-muted)' }}>COIN</span>
-          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 18, color: 'var(--accent)', marginTop: 6 }}>{slime.coins}</div>
+          <span style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: 'var(--c-text-faint)' }}>COIN</span>
+          <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 18, color: 'var(--c-accent)', marginTop: 6 }}>{slime.coins}</div>
         </div>
       </div>
 
@@ -678,16 +682,16 @@ export function SlimeRoom({
                     display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4,
                     padding: '12px 20px',
                     background: ok ? 'rgba(30,14,4,0.9)' : 'rgba(18,8,3,0.9)',
-                    color: ok ? 'var(--text)' : 'var(--text-muted)',
-                    borderColor: ok ? 'var(--border-lit)' : 'var(--border)',
+                    color: ok ? 'var(--c-text)' : 'var(--c-text-faint)',
+                    borderColor: ok ? 'var(--c-line-strong)' : 'var(--c-line)',
                     opacity: ok ? 1 : 0.35,
                     minWidth: 90,
                   }}
                 >
                   <span style={{ fontSize: 28 }}>{food.emoji}</span>
                   <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10 }}>{food.name}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-muted)' }}>満腹{food.desc}</div>
-                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--accent)' : 'var(--text-muted)' }}>🪙{food.cost}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)' }}>満腹{food.desc}</div>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 10, color: ok ? 'var(--c-accent)' : 'var(--c-text-faint)' }}>🪙{food.cost}</div>
                 </button>
               )
             })}
@@ -719,7 +723,7 @@ export function SlimeRoom({
           position: 'absolute', bottom: 58, left: '50%', transform: 'translateX(-50%)',
           background: 'rgba(0,0,0,0.75)', border: '1px solid rgba(255,255,255,0.12)',
           padding: '4px 14px', zIndex: 15, whiteSpace: 'nowrap',
-          fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--text-muted)',
+          fontFamily: 'var(--pixel-font)', fontSize: 10, color: 'var(--c-text-faint)',
           pointerEvents: 'none',
         }}>
           📦 空きスペースをクリックで選択解除
