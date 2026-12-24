@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/cors"
@@ -44,6 +46,23 @@ func main() {
 	// mainマージ後のデプロイ確認（.github/workflows/deploy-check.yml）で使う。認証不要
 	r.Get("/api/version", func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]string{"commit": os.Getenv("RENDER_GIT_COMMIT")})
+	})
+
+	// DBまで届くかの確認（認証不要）。
+	// Supabaseの無料プロジェクトは7日ほど使われないと一時停止し、本番が起動できなくなる
+	// （2026-12-24に実際に起きた）。.github/workflows/keep-alive.yml が毎日これを呼んで
+	// DBに軽いクエリを流し、一時停止を防ぐ。
+	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+		var one int
+		if err := db.DB.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+			log.Println("health: DBに届かない:", err)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			json.NewEncoder(w).Encode(map[string]string{"status": "db_unreachable"})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	})
 
 	// 認証が必要なAPIルート
