@@ -151,6 +151,11 @@ for (const vp of VIEWPORTS) {
     } catch (e) {
       console.error(`撮影失敗: ${s.id} (${vp.id}): ${e.message}`)
     }
+    if (s.clearSeen) {
+      // 後の画面で「ずかんにのった」のお知らせが割り込まないよう、全部見た状態に戻す
+      await page.evaluate(() => localStorage.setItem('pomo-slime:seen-forms',
+        JSON.stringify(['normal', 'happy', 'hungry', 'melted', 'chubby', 'fit', 'sulky']))).catch(() => {})
+    }
     await page.close()
   }
   await ctx.close()
