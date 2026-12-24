@@ -1,5 +1,6 @@
 
 import { apiJson, notifyError } from '../lib/api'
+import { unlockAt } from '../lib/unlocks'
 
 // 部屋のテーマ。wall/floor/dot は画面全体の背景、board〜baseTop はスライムの部屋の床と巾木に使う。
 // 床（board）は壁よりはっきり明るい色にして、壁と床の境目がひと目で分かるようにしている
@@ -13,10 +14,12 @@ const THEMES = [
 
 interface Props {
   currentTheme: string
+  /** 累計の集中回数。この回数で選べるテーマが増える */
+  count: number
   onThemeChange: (theme: string) => void
 }
 
-export function RoomSettings({ currentTheme, onThemeChange }: Props) {
+export function RoomSettings({ currentTheme, count, onThemeChange }: Props) {
   async function setTheme(id: string) {
     try {
       await apiJson('/api/room', { method: 'PUT', body: JSON.stringify({ theme: id }) })
@@ -32,12 +35,17 @@ export function RoomSettings({ currentTheme, onThemeChange }: Props) {
         部屋のテーマ
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {THEMES.map(t => (
+        {THEMES.map(t => {
+          const need   = unlockAt('theme', t.id)
+          const locked = count < need && currentTheme !== t.id
+          return (
           <button
             key={t.id}
             onClick={() => setTheme(t.id)}
+            disabled={locked}
             className="pixel-btn"
             style={{
+              opacity: locked ? 0.45 : 1,
               display: 'flex', alignItems: 'center', gap: 14,
               padding: '12px 16px',
               background: currentTheme === t.id ? 'rgba(245,158,11,0.12)' : 'rgba(0,0,0,0.2)',
@@ -66,8 +74,10 @@ export function RoomSettings({ currentTheme, onThemeChange }: Props) {
             <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 12, color: currentTheme === t.id ? 'var(--c-accent)' : 'var(--c-text)' }}>
               {t.label} {currentTheme === t.id && '✓'}
             </div>
+            {locked && <div style={{ marginLeft: 'auto', fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>あと{need - count}回</div>}
           </button>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

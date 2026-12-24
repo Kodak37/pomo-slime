@@ -90,8 +90,8 @@ export function Settings({ onGoSlime, onLogout }: Props) {
       <section className="pixel-box settings-card">
         <h2 className="settings-title">スライムと部屋</h2>
         <div className="settings-row">
-          <div className="settings-help">きせかえ・家具・部屋のテーマは、スライムの部屋の下のボタンから変えられます。名前は部屋の左上の ✏️ から変えられます</div>
-          <button onClick={onGoSlime} className="pixel-btn settings-switch">部屋へ</button>
+          <div className="settings-help">きせかえと部屋のテーマは、ホームの部屋の下のボタンから変えられます。家具は集中した回数で増えます。名前は部屋の左上の ✏️ から変えられます</div>
+          <button onClick={onGoSlime} className="pixel-btn settings-switch">ホームへ</button>
         </div>
       </section>
 

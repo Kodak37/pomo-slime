@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
 import { apiJson, notifyError } from '../lib/api'
-import { Icon } from '../art/Icon'
 import { PixelArt } from '../art/PixelArt'
 import { ITEM_ART, type ItemName } from '../art/items'
 import { slimeColorFilter } from '../lib/slimeColor'
+import { unlockAt } from '../lib/unlocks'
 
 interface Outfit {
   id: number
@@ -17,7 +17,8 @@ interface Outfit {
 }
 
 interface Props {
-  coins: number
+  /** 累計の集中回数。この回数で着られる着せ替えが増える */
+  count: number
   onUpdate: () => void
 }
 
@@ -26,20 +27,11 @@ const HAT_ITEM: Record<string, ItemName | undefined> = { crown: 'crown', santa: 
 // 色を持たない着せ替え（帽子だけ等）は、部屋の既定の色で描く
 const DEFAULT_COLOR = '#4ade80'
 
-export function Customization({ coins, onUpdate }: Props) {
+export function Customization({ count, onUpdate }: Props) {
   const [outfits, setOutfits] = useState<Outfit[]>([])
 
   const load = () => apiJson<Outfit[]>('/api/outfits').then(setOutfits).catch(notifyError)
   useEffect(() => { load() }, [])
-
-  async function buy(id: number) {
-    try {
-      setOutfits(await apiJson<Outfit[]>(`/api/outfits/${id}/buy`, { method: 'POST' }))
-      onUpdate()
-    } catch (e) {
-      notifyError(e)
-    }
-  }
 
   async function equip(id: number) {
     try {
@@ -57,15 +49,17 @@ export function Customization({ coins, onUpdate }: Props) {
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {outfits.map(o => {
-          const canBuy     = !o.owned && coins >= o.cost
-          const cantAfford = !o.owned && coins < o.cost
+          // 以前コインで買ったものか、集中した回数で解放されたものが着られる
+          const need   = unlockAt('outfit', o.id)
+          const usable = o.owned || count >= need
+          const locked = !usable
           return (
             <div key={o.id} style={{
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
               padding: '10px 14px',
               background: o.equipped ? 'rgba(245,158,11,0.1)' : 'rgba(0,0,0,0.2)',
               border: `2px solid ${o.equipped ? 'var(--c-accent)' : 'var(--c-line)'}`,
-              opacity: cantAfford ? 0.35 : 1,
+              opacity: locked ? 0.45 : 1,
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                 {/* その色のスライム（部屋と同じ GIF に同じ色の filter をかける）と、帽子があれば頭に */}
@@ -84,7 +78,7 @@ export function Customization({ coins, onUpdate }: Props) {
                 </div>
               </div>
               <div style={{ flexShrink: 0 }}>
-                {o.owned ? (
+                {usable ? (
                   o.equipped ? (
                     <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-accent)' }}>装備中</div>
                   ) : (
@@ -93,9 +87,7 @@ export function Customization({ coins, onUpdate }: Props) {
                     </button>
                   )
                 ) : (
-                  <button onClick={() => buy(o.id)} disabled={cantAfford} className="pixel-btn" style={{ padding: '7px 14px', fontSize: 11, background: canBuy ? 'var(--c-accent)' : 'var(--c-surface-2)', color: canBuy ? 'var(--c-on-accent)' : 'var(--c-text-faint)', borderColor: canBuy ? 'var(--c-accent)' : 'var(--c-line)' }}>
-                    <Icon name="coin" size="1em" className="icon-inline" />{o.cost}
-                  </button>
+                  <div style={{ fontFamily: 'var(--pixel-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>あと{need - count}回</div>
                 )}
               </div>
             </div>
