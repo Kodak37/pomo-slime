@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { apiJson, notifyError } from '../lib/api'
+import { countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from '../lib/logStats'
 
 interface Log {
   id: number
@@ -62,29 +63,14 @@ function BarChart({ data, labels, color }: { data: number[]; labels: string[]; c
 
 // ── 12週間の記録（1マス=1日）。GitHubの草のように、続けた日が一目で分かる ──
 const WEEKS = 12
-function dayKey(d: Date) { return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` }
-function heatLevel(n: number) { return n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3 }
 
 function Heatmap({ logs }: { logs: Log[] }) {
-  const counts = useMemo(() => {
-    const m = new Map<string, number>()
-    logs.forEach(l => { const k = dayKey(new Date(l.completedAt)); m.set(k, (m.get(k) ?? 0) + 1) })
-    return m
-  }, [logs])
+  const counts = useMemo(() => countByDay(logs.map(l => l.completedAt)), [logs])
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const mondayOffset = (today.getDay() + 6) % 7 // 月曜=0
-  const start = new Date(today)
-  start.setDate(today.getDate() - mondayOffset - (WEEKS - 1) * 7)
-
-  const cols = Array.from({ length: WEEKS }, (_, w) =>
-    Array.from({ length: 7 }, (_, d) => {
-      const day = new Date(start)
-      day.setDate(start.getDate() + w * 7 + d)
-      const n = counts.get(dayKey(day)) ?? 0
-      return { day, n, future: day > today }
-    }))
+  const cols = heatmapWeeks(today, WEEKS).map(week =>
+    week.map(day => ({ day, n: counts.get(dayKey(day)) ?? 0, future: day > today })))
   const activeDays = cols.flat().filter(c => c.n > 0).length
 
   return (
@@ -123,21 +109,7 @@ export function PomodoroLog() {
   }, [logs, period])
 
   // ストリーク（全ログ対象・今日から遡る）
-  const streak = useMemo(() => {
-    const dates = new Set(logs.map(l => {
-      const d = new Date(l.completedAt)
-      return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-    }))
-    const today = new Date()
-    let count = 0
-    for (let i = 0; i < 365; i++) {
-      const d = new Date(today)
-      d.setDate(d.getDate() - i)
-      if (dates.has(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`)) count++
-      else if (i > 0) break  // 今日ゼロでも翌日以降に途切れたら終わり
-    }
-    return count
-  }, [logs])
+  const streak = useMemo(() => streakDays(logs.map(l => l.completedAt)), [logs])
 
   // 時間帯別（0〜23時）
   const hourData = useMemo(() => {
