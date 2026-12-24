@@ -263,3 +263,85 @@ body {
   .timer-digits { font-size: 52px; }
   .timer-card.is-running .timer-digits { font-size: 60px; }
 }
+
+/* ── ログイン画面 ─────────────────────────────── */
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-5);
+  padding: var(--sp-5) 20px;
+  background: var(--bg-wall);
+  background-image: radial-gradient(circle, rgba(255, 180, 80, 0.10) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+.auth-hero { text-align: center; }
+.auth-slime {
+  image-rendering: pixelated;
+  /* GIFの元の色（Hue 200°の水色）のまま。着せ替えの色はログイン後に反映される */
+}
+.auth-title {
+  font-family: var(--pixel-font);
+  font-size: var(--fs-xl);
+  color: var(--accent);
+  letter-spacing: 3px;
+  text-shadow: 0 0 20px rgba(245, 158, 11, 0.6);
+  margin: var(--sp-2) 0 0;
+}
+.auth-tagline {
+  font-family: var(--text-font);
+  font-size: var(--fs-m);
+  color: var(--text);
+  margin: var(--sp-3) 0 0;
+}
+.auth-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-family: var(--text-font);
+  font-size: var(--fs-s);
+  color: var(--text-dim);
+}
+.auth-steps li { display: flex; gap: var(--sp-2); align-items: center; }
+.auth-steps span { width: 20px; text-align: center; }
+.auth-card { padding: 28px; width: 100%; max-width: 320px; }
+.auth-card-title {
+  font-family: var(--pixel-font);
+  font-size: var(--fs-s);
+  color: var(--text-dim);
+  text-align: center;
+  margin-bottom: 20px;
+}
+.auth-buttons { display: flex; flex-direction: column; gap: 14px; }
+.auth-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 20px;
+  font-size: var(--fs-s);
+}
+.auth-btn:disabled { opacity: 0.6; }
+.auth-btn.is-google { background: #fff; color: #333; border-color: #ccc; }
+.auth-btn.is-github { background: #1a0f06; color: var(--text); border-color: var(--border-lit); }
+.auth-btn-icon { font-size: var(--fs-l); }
+.auth-msg {
+  font-family: var(--pixel-font);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: var(--sp-4);
+}
+.auth-msg.is-error { color: var(--red); }
+.auth-note {
+  font-family: var(--text-font);
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
+  text-align: center;
+  margin: 0;
+}
