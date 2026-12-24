@@ -1,13 +1,53 @@
 import { useState, useEffect, useMemo } from 'react'
 import { apiJson, notifyError } from '../lib/api'
-import { countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from '../lib/logStats'
+import { careCounts, countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from '../lib/logStats'
 import { Icon } from '../art/Icon'
+import { CARES } from '../lib/care'
 
 interface Log {
   id: number
   durationMin: number
   coinsEarned: number
   completedAt: string
+  /** その回にした世話。世話を選ぶようになる前の記録は空 */
+  care?: string
+}
+
+const CARE_BY_ID = Object.fromEntries(CARES.map(c => [c.id, c]))
+
+// ── 世話の内訳（#100）: どの世話をどれだけしたか。姿は世話の偏りで変わるので、育て方の振り返りになる ──
+function CareBreakdown({ logs }: { logs: Log[] }) {
+  const counts = useMemo(() => careCounts(logs.map(l => l.care ?? '')), [logs])
+  const top = CARES.reduce((a, b) => (counts[b.id] > counts[a.id] ? b : a))
+  return (
+    <div className="pixel-box" style={{ padding: '16px 20px' }}>
+      <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>世話の内訳</div>
+      {counts.total === 0 ? (
+        <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>
+          この期間は、まだ世話をしていません
+        </div>
+      ) : (
+        <>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {CARES.map(c => {
+              const n = counts[c.id]
+              const pct = Math.round((n / counts.total) * 100)
+              return (
+                <div key={c.id} className="log-care-row">
+                  <span className="log-care-name"><Icon name={c.icon} size="1.1em" className="icon-inline" />{c.label}</span>
+                  <span className="log-care-bar"><span style={{ width: `${pct}%` }} /></span>
+                  <span className="log-care-count">{n}回</span>
+                </div>
+              )
+            })}
+          </div>
+          <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-faint)', marginTop: 10 }}>
+            いちばん多いのは「{top.label}」。{top.effect}
+          </div>
+        </>
+      )}
+    </div>
+  )
 }
 
 type Period = 'today' | 'week' | 'month' | 'all'
@@ -165,6 +205,8 @@ export function PomodoroLog() {
         </div>
       </div>
 
+      <CareBreakdown logs={filtered} />
+
       {/* 時間帯グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
         <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>時間帯別（0〜23時）</div>
@@ -195,7 +237,12 @@ export function PomodoroLog() {
                   border: '1px solid var(--c-line)',
                 }}>
                   <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-faint)' }}>{fmt(l.completedAt)}</div>
-                  <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-sub)' }}>{l.durationMin}分</div>
+                  <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-sub)', display: 'flex', gap: 12, alignItems: 'center' }}>
+                    {l.care && CARE_BY_ID[l.care] && (
+                      <span><Icon name={CARE_BY_ID[l.care].icon} size="1em" className="icon-inline" />{CARE_BY_ID[l.care].label}</span>
+                    )}
+                    <span>{l.durationMin}分</span>
+                  </div>
                 </div>
               )
             })}

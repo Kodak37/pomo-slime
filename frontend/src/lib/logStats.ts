@@ -44,3 +44,12 @@ export function heatmapWeeks(today: Date, weeks: number): Date[][] {
       return day
     }))
 }
+
+/** 世話ごとの回数（#100）。世話を選ぶようになる前の記録（空）は数えない */
+export function careCounts(cares: string[]): { food: number; play: number; train: number; total: number } {
+  const c = { food: 0, play: 0, train: 0, total: 0 }
+  for (const v of cares) {
+    if (v === 'food' || v === 'play' || v === 'train') { c[v]++; c.total++ }
+  }
+  return c
+}
