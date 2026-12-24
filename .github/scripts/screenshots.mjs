@@ -11,6 +11,8 @@ fs.mkdirSync(outDir, { recursive: true })
 // 画面ごとの開き方。tab はヘッダーのタブボタンの文字の一部。
 const SCREENS = [
   { id: 'login',    label: 'ログイン',     query: '?demo=logged-out' },
+  { id: 'onboarding', label: '初めての案内', fresh: true },
+  { id: 'onboarding-3', label: '初めての案内（3枚目）', fresh: true, click: ['つぎへ', 'つぎへ'] },
   { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },
   { id: 'log',      label: 'きろく',       tab: 'きろく' },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
@@ -37,8 +39,18 @@ const browser = await chromium.launch()
 const shots = []
 for (const vp of VIEWPORTS) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+  // 初めての案内（#69）は、案内そのものを撮る画面（fresh）以外では出さない
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('shot-fresh')) localStorage.setItem('pomo-slime:onboarded', '1')
+  })
   for (const s of SCREENS) {
     const page = await ctx.newPage()
+    if (s.fresh) {
+      await page.addInitScript(() => {
+        sessionStorage.setItem('shot-fresh', '1')
+        localStorage.removeItem('pomo-slime:onboarded')
+      })
+    }
     const file = `${s.id}-${vp.id}.png`
     try {
       await page.goto(base + (s.query ?? ''), { waitUntil: 'networkidle' })

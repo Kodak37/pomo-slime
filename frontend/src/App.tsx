@@ -3,6 +3,8 @@ import type { Session } from '@supabase/supabase-js'
 import { PomodoroTimer } from './components/PomodoroTimer'
 import { THEMES } from './components/RoomSettings'
 import { AuthPage } from './components/AuthPage'
+import { Onboarding } from './components/Onboarding'
+import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 import { initSupabase, getSupabase } from './lib/supabase'
 import { apiJson, setAuthToken, notifyError, onNotify } from './lib/api'
 import './index.css'
@@ -49,6 +51,8 @@ export default function App() {
   const [timerRunning, setTimerRunning] = useState(false)
   const [theme,        setTheme]        = useState('warm')
   const [outfit,       setOutfit]       = useState<Outfit | null>(null)
+  // 初めての人向けの案内。見たことがなければ出す（せっていからもう一度開ける）
+  const [showGuide,    setShowGuide]    = useState(() => !hasSeenOnboarding())
 
   // 部屋のテーマは部屋の中の絵だけを変える。アクセント色は変えない（色の役割がテーマで入れ替わると、緑が「よい状態」なのか「森のテーマ」なのか分からなくなるため）
 
@@ -205,6 +209,8 @@ export default function App() {
         </div>
       )}
 
+      {showGuide && <Onboarding onDone={() => { markOnboardingSeen(); setShowGuide(false) }} />}
+
       {/* ホーム: 部屋とスライム、その下にタイマー。集中中はタイマーだけにする（VISION: 作業の邪魔をしない） */}
       {tab === 'home' && !timerRunning && (
         <div style={{ position:'relative', zIndex:2 }}>
@@ -246,7 +252,7 @@ export default function App() {
 
         {tab === 'settings' && (
           <Suspense fallback={<Loading />}>
-            <Settings onGoSlime={() => handleTabChange('home')} onLogout={handleLogout} />
+            <Settings onGoSlime={() => handleTabChange('home')} onLogout={handleLogout} onShowGuide={() => setShowGuide(true)} />
           </Suspense>
         )}
       </div>
