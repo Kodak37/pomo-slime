@@ -16,7 +16,10 @@ const SCREENS = [
   { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },
   { id: 'log',      label: 'きろく',       tab: 'きろく' },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
-  { id: 'outfit',   label: '着せ替え',     tab: 'ホーム', click: 'きせかえ' },
+  { id: 'outfit',   label: '着せ替え（からだの色）', tab: 'ホーム', click: 'きせかえ' },
+  { id: 'outfit-star', label: '着せ替え（頭の星の色）', query: '?count=45', tab: 'ホーム', click: ['きせかえ', 'ほし'] },
+  { id: 'outfit-hat',  label: '着せ替え（あたま）',     query: '?count=45', tab: 'ホーム', click: ['きせかえ', 'あたま'] },
+  { id: 'look-mix',    label: '組み合わせ: 青いからだ・赤い星・おうかん', query: '?look=2-6-5', tab: 'ホーム' },
   { id: 'theme-pick', label: '部屋のテーマを選ぶ', tab: 'ホーム', click: 'へや' },
   // 世話を選ぶ・休憩中の触れ合い
   { id: 'care-play',  label: '世話: あそぶを選んだところ', tab: 'ホーム', clickSelector: '[role=radio]:has-text("あそぶ")', fullPage: true },
@@ -128,7 +131,8 @@ for (const vp of VIEWPORTS) {
       }
       // click は1つのボタン名か、順に押すボタン名の配列
       for (const name of [s.click ?? []].flat()) {
-        await page.getByRole('button', { name }).first().click()
+        // タブ（role="tab"）のボタンも押せるようにする（きせかえの「ほし」「あたま」など）
+        await page.getByRole('button', { name }).or(page.getByRole('tab', { name, exact: true })).first().click()
         await page.waitForTimeout(600)
       }
       // Webフォントは使う文字の範囲ごとに後から読み込まれる（日本語フォントは特に分割が細かい）。

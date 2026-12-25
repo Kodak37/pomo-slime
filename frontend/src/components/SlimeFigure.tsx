@@ -20,13 +20,18 @@ const HAT_SINK = 0.3
 const HATS: Record<string, ItemName | undefined> = { crown: 'crown', santa: 'santa', helmet: 'helmet' }
 
 const spriteUrl = (name: string) => `/slime/sprites/${name}.png`
+/** 頭の星だけの絵（#121）。からだの絵の上に重ねて、からだとは別の色にする */
+const starUrl = (name: string) => `/slime/sprites/${name}-star.png`
 
 // 姿が変わった瞬間に絵が消えないよう、1枚絵は最初に全部読み込んでおく（合わせて約240KB）
 let preloaded = false
 function preloadSprites() {
   if (preloaded || typeof Image === 'undefined') return
   preloaded = true
-  for (const name of Object.keys(SPRITES)) new Image().src = spriteUrl(name)
+  for (const name of Object.keys(SPRITES)) {
+    new Image().src = spriteUrl(name)
+    new Image().src = starUrl(name)
+  }
 }
 
 /** 今のコマ番号。絵が変わったら1コマ目から始める（ジャンプが途中から始まらないように） */
@@ -47,11 +52,14 @@ function useFrame(sprite: string, meta: SpriteMeta): number {
   return frame % meta.frames
 }
 
-export function SlimeFigure({ art, size, filter, flip = false, hatType = 'none', className, style }: {
+export function SlimeFigure({ art, size, filter, starFilter, flip = false, hatType = 'none', className, style }: {
   art: SlimeArt
   /** 絵の高さ（px）。幅は絵の縦横比から決まる */
   size: number
+  /** からだにかける filter（色） */
   filter?: string
+  /** 頭の星にかける filter（#121）。なければもとのきいろ */
+  starFilter?: string
   /** 左右反転（歩く向き）。帽子も頭の位置に合わせて動かす */
   flip?: boolean
   hatType?: string
@@ -81,18 +89,21 @@ export function SlimeFigure({ art, size, filter, flip = false, hatType = 'none',
       zIndex: 1, pointerEvents: 'none',
     }} />
   }
+  const name = art.sprite in SPRITES ? art.sprite : 'idle'
+  const layer: CSSProperties = {
+    width, height: size,
+    backgroundRepeat: 'no-repeat',
+    backgroundSize: `${(meta.w + SPRITE_GAP) * meta.frames * scale}px ${size}px`,
+    backgroundPosition: `${-frame * stride}px 0`,
+    imageRendering: 'pixelated',
+    transform: flip ? 'scaleX(-1)' : undefined,
+  }
   return (
     <div className={className} style={{ position: 'relative', width, height: size, ...style }}>
       {hatEl}
-      <div aria-hidden="true" data-frame={frame} style={{
-        width, height: size,
-        backgroundImage: `url(${spriteUrl(art.sprite in SPRITES ? art.sprite : 'idle')})`,
-        backgroundRepeat: 'no-repeat',
-        backgroundSize: `${(meta.w + SPRITE_GAP) * meta.frames * scale}px ${size}px`,
-        backgroundPosition: `${-frame * stride}px 0`,
-        imageRendering: 'pixelated', filter,
-        transform: flip ? 'scaleX(-1)' : undefined,
-      }} />
+      <div aria-hidden="true" data-frame={frame} style={{ ...layer, backgroundImage: `url(${spriteUrl(name)})`, filter }} />
+      {/* からだの色を回すと星の色も一緒に回るので、星だけの絵を上に重ねて別の色にする */}
+      <div aria-hidden="true" style={{ ...layer, position: 'absolute', left: 0, top: 0, backgroundImage: `url(${starUrl(name)})`, filter: starFilter }} />
     </div>
   )
 }

@@ -8,7 +8,7 @@ import { SlimeFigure } from './SlimeFigure'
 import { slimeArtFor } from '../art/slimeArt'
 import { FORM_LABEL, type Form } from '../lib/care'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
-import { slimeColorFilter } from '../lib/slimeColor'
+import { slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { DECAY_PER_MIN } from '../lib/hunger'
 import { playSE } from '../lib/se'
 
@@ -31,6 +31,8 @@ interface SlimeData {
 interface Props {
   slime: SlimeData
   bodyColor?: string
+  /** 頭の星の色（#121）。空ならもとのきいろ */
+  starColor?: string
   hatType?: string
   themeId?: string
   onNameUpdate: (name: string) => void
@@ -189,7 +191,7 @@ export function RoomFurniture({ ids }: { ids: number[] }) {
 
 // ────────────── メインコンポーネント ──────────────
 export function SlimeRoom({
-  slime, bodyColor = '#4ade80', hatType = 'none', themeId = 'warm',
+  slime, bodyColor = '#4ade80', starColor = '', hatType = 'none', themeId = 'warm',
   onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe, onOpenBook,
 }: Props) {
   const roomRef        = useRef<HTMLDivElement>(null)
@@ -409,6 +411,7 @@ export function SlimeRoom({
           art={art}
           size={120}
           filter={imgFilter}
+          starFilter={starColorFilter(starColor)}
           flip={facingLeft && !isIdle}
           hatType={hatType}
         />
