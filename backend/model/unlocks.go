@@ -26,9 +26,12 @@ var outfitUnlocks = []unlockRule{
 	{At: 0, ID: 1, Name: "デフォルト"},
 	{At: 4, ID: 2, Name: "ブルーベリー"},
 	{At: 8, ID: 3, Name: "サンゴ"},
+	{At: 10, ID: 8, Name: "リボン"},
 	{At: 15, ID: 4, Name: "ラベンダー"},
+	{At: 20, ID: 9, Name: "ふたば"},
 	{At: 25, ID: 5, Name: "おうじさま"},
 	{At: 40, ID: 6, Name: "サンタ"},
+	{At: 55, ID: 10, Name: "ねこみみ"},
 	{At: 70, ID: 7, Name: "うちゅうじん"},
 }
 

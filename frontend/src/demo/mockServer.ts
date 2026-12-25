@@ -32,6 +32,9 @@ const state = {
     { id: 5, name: 'おうじさま',   description: 'きんのおうかん',      cost: 150, bodyColor: '#fbbf24', hatType: 'crown',  owned: false, equipped: false },
     { id: 6, name: 'サンタ',       description: 'あかいぼうし',        cost: 150, bodyColor: '#ef4444', hatType: 'santa',  owned: false, equipped: false },
     { id: 7, name: 'うちゅうじん', description: 'ぎんいろのヘルメット', cost: 200, bodyColor: '#94a3b8', hatType: 'helmet', owned: false, equipped: false },
+    { id: 8, name: 'リボン',       description: 'ももいろのリボン',     cost: 0,   bodyColor: '#f9a8d4', hatType: 'ribbon',  owned: false, equipped: false },
+    { id: 9, name: 'ふたば',       description: 'わかばいろのふたば',   cost: 0,   bodyColor: '#a3e635', hatType: 'leaf',    owned: false, equipped: false },
+    { id: 10, name: 'ねこみみ',    description: 'オレンジのねこみみ',   cost: 0,   bodyColor: '#fb923c', hatType: 'catears', owned: false, equipped: false },
   ],
   // 直近2週間ぶんの、それらしいログ
   logs: Array.from({ length: 26 }, (_, i) => ({

@@ -24,6 +24,16 @@ export const ITEM_ART = {
   helmet: { colors: { w: '#f6f0e0', W: '#b8b0a0', r: '#d0443a' }, rows: [
     '....wwww....', '..wwwwwwww..', '.wwwwrrwwww.', '.wwwrrrrwww.', 'wwwwwrrwwwww', 'wwwwwwwwwwww', 'WWWWWWWWWWWW',
   ] },
+  // #124 で追加: リボン・ふたば・ねこみみ
+  ribbon: { colors: { p: '#e0559a', P: '#f9b8d8', k: '#b8306f' }, rows: [
+    '.ppp....ppp.', 'pPPPp..pPPPp', 'pPPPPkkPPPPp', 'pPPPPkkPPPPp', 'pPPPp..pPPPp', '.ppp....ppp.',
+  ] },
+  leaf: { colors: { G: '#2f8a3a', g: '#8ee08a', s: '#2a6a30' }, rows: [
+    '.GGG....GGG.', 'GgggG..GgggG', 'GggggGGggggG', '.GgggGGgggG.', '..GGGssGGG..', '.....ss.....', '.....ss.....',
+  ] },
+  catears: { colors: { K: '#c8601a', k: '#f0903a', p: '#f8a8b0' }, rows: [
+    'K..........K', 'KK........KK', 'KpK......KpK', 'KppK....KppK', 'KkppK..KppkK', 'KkkkK..KkkkK',
+  ] },
 } satisfies Record<string, Art>
 
 export type ItemName = keyof typeof ITEM_ART
