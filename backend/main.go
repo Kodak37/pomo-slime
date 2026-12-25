@@ -80,6 +80,8 @@ func main() {
 
 		r.Get("/api/outfits", handler.GetOutfits)
 		r.Post("/api/outfits/{id}/equip", handler.EquipOutfit)
+		r.Get("/api/look", handler.GetLook)
+		r.Put("/api/look", handler.SetLook)
 
 		r.Get("/api/room", handler.GetRoom)
 		r.Put("/api/room", handler.UpdateRoom)

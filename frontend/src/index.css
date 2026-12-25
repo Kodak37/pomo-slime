@@ -678,6 +678,10 @@ body {
 .wd-close { padding: 8px 12px; font-family: var(--ui-font); font-size: var(--fs-s); }
 .wd-preview { position: relative; flex: 1; min-height: 220px; overflow: hidden; border-top: 2px solid var(--c-line); border-bottom: 2px solid var(--c-line); }
 .wd-slime { position: absolute !important; left: 50%; top: 82%; transform: translate(-50%, -100%); z-index: 10; }
+/* きせかえの「からだ・ほし・あたま」（#121）。上のタブより小さく、一覧の見出しのように置く */
+.wd-parts { display: flex; gap: var(--sp-2); padding: 10px 12px 0; background: var(--c-surface); }
+.wd-part { flex: 1; max-width: 140px; padding: 6px 10px; font-family: var(--ui-font); font-size: var(--fs-s); font-weight: 700; background: var(--c-surface-2); color: var(--c-text-sub); border-color: var(--c-line); }
+.wd-part.is-on { color: var(--c-text); border-color: var(--c-accent); background: rgba(242, 162, 58, 0.14); }
 .wd-list {
   display: flex; gap: var(--sp-2); overflow-x: auto; scroll-snap-type: x mandatory;
   padding: 12px; background: var(--c-surface);

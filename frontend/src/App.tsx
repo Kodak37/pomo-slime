@@ -10,6 +10,7 @@ import { Onboarding } from './components/Onboarding'
 import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 import { initSupabase, getSupabase } from './lib/supabase'
 import { apiJson, setAuthToken, notifyError, onNotify } from './lib/api'
+import type { Look } from './lib/look'
 import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
@@ -48,7 +49,6 @@ interface SlimeData {
 // これより長く間が空いてから開いたら「おかえり」と迎える（#106）。毎日使う人には出ない長さ
 const WELCOME_BACK_MS = 20 * 60 * 60 * 1000
 
-interface Outfit { id: number; bodyColor: string; hatType: string; equipped: boolean }
 
 // 集中を終えて回数が prev から next に増えたときに、新しく増えたものの名前
 function newlyUnlocked(prev: number, next: number): string[] {
@@ -66,7 +66,7 @@ export default function App() {
   const [slimeAlert,   setSlimeAlert]   = useState(false)
   const [timerRunning, setTimerRunning] = useState(false)
   const [theme,        setTheme]        = useState('warm')
-  const [outfit,       setOutfit]       = useState<Outfit | null>(null)
+  const [look,         setLook]         = useState<Look | null>(null)
   // 今回の集中でする世話。最初は前回と同じものを選んでおく（そのまま1タップで始められるように）
   const [care,         setCare]         = useState<Care | null>(null)
   // スライムの反応（世話・触れ合いのあと）
@@ -110,19 +110,20 @@ export default function App() {
     }
   }, [])
 
-  const fetchOutfit = useCallback(async () => {
-    const list = await apiJson<Outfit[]>('/api/outfits').catch(() => null)
-    if (list) setOutfit(list.find(o => o.equipped) ?? null)
+  // 見た目（からだの色・頭の星の色・あたま、#121）
+  const fetchLook = useCallback(async () => {
+    const l = await apiJson<Look>('/api/look').catch(() => null)
+    if (l) setLook(l)
   }, [])
 
   useEffect(() => {
     if (!session) return
     fetchSlime()
-    fetchOutfit()
+    fetchLook()
     apiJson<{ theme: string }>('/api/room').then(d => setTheme(d.theme)).catch(() => {})
     const id = setInterval(fetchSlime, 10000)
     return () => clearInterval(id)
-  }, [session, fetchSlime, fetchOutfit])
+  }, [session, fetchSlime, fetchLook])
 
   // 久しぶりに開いたら、スライムが跳ねて迎える（#106）。弱っていても責めず、また一緒にやろうと誘うだけ
   useEffect(() => {
@@ -292,7 +293,7 @@ export default function App() {
           furniture={slime.unlocks?.furniture ?? []}
           themeId={theme}
           onThemeChange={setTheme}
-          onOutfitChange={() => { fetchSlime(); fetchOutfit() }}
+          onOutfitChange={() => { fetchSlime(); fetchLook() }}
           onClose={() => setWardrobe(null)}
         />
         </Suspense>
@@ -300,7 +301,7 @@ export default function App() {
 
       {showBook && (
         <Suspense fallback={<Loading />}>
-          <SlimeBook bodyColor={outfit?.bodyColor} serverSeen={slime?.seenForms} onClose={() => setShowBook(false)} />
+          <SlimeBook bodyColor={look?.bodyColor} starColor={look?.starColor} serverSeen={slime?.seenForms} onClose={() => setShowBook(false)} />
         </Suspense>
       )}
 
@@ -312,8 +313,9 @@ export default function App() {
           <Suspense fallback={<Loading />}>
           <SlimeRoom
             slime={slime}
-            bodyColor={outfit?.bodyColor}
-            hatType={outfit?.hatType}
+            bodyColor={look?.bodyColor}
+            starColor={look?.starColor}
+            hatType={look?.hatType}
             themeId={theme}
             height="min(56vh, 520px)"
             onNameUpdate={name => setSlime(s => s ? { ...s, name } : s)}
