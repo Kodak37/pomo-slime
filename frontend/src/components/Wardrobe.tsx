@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiJson, notifyError } from '../lib/api'
 import { slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { COLOR_PARTS, HAT_PARTS, STAR_PARTS, lookOf, type Look } from '../lib/look'
@@ -51,6 +51,7 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
   const [saved, setSaved] = useState<Look | null>(null)
   const [pick, setPick] = useState({ body: 1, star: 0, hat: 0 })
   const [pickTheme, setPickTheme] = useState(themeId)
+  const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     apiJson<Outfit[]>('/api/outfits').then(list => setOwned(new Set(list.filter(o => o.owned).map(o => o.id)))).catch(notifyError)
@@ -62,6 +63,15 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  // 「からだ・ほし・あたま」や「きせかえ・へや」を切り替えたとき、一覧の横スクロールが前の位置のまま残り、
+  // 先頭（いま選んでいるもの）が画面の外に隠れることがあった（#127）。切り替えたら、選んでいるカードが見える位置に戻す
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const on = list.querySelector<HTMLElement>('.wd-card.is-on')
+    list.scrollLeft = on ? Math.max(0, on.offsetLeft - list.offsetLeft - 12) : 0
+  }, [tab, part, saved])
 
   const shown = lookOf(pick.body, pick.star, pick.hat)
   // 0（星のもとのきいろ・帽子なし）はいつでも選べる
@@ -122,7 +132,7 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
       )}
 
       {/* 一覧: 横に流れるカード */}
-      <div className="wd-list" role="listbox" aria-label={tab === 'outfit' ? 'きせかえ' : '部屋のテーマ'}>
+      <div ref={listRef} className="wd-list" role="listbox" aria-label={tab === 'outfit' ? 'きせかえ' : '部屋のテーマ'}>
         {tab === 'outfit' && (part === 'hat' ? HAT_PARTS : part === 'star' ? STAR_PARTS : COLOR_PARTS).map(item => {
           const ok = usable(item.id)
           const on = item.id === pick[part]
