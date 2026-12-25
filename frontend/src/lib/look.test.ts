@@ -8,8 +8,8 @@ describe('look（#121）', () => {
   it('星0はもとのきいろ、あたま0は帽子なし', () => {
     expect(lookOf(1, 0, 0)).toMatchObject({ starColor: '', hatType: 'none' })
   })
-  it('星の色はもとのきいろとからだの色、あたまはなしと帽子3つ', () => {
+  it('星の色はもとのきいろとからだの色、あたまはなしと帽子6つ', () => {
     expect(STAR_PARTS.length).toBe(COLOR_PARTS.length + 1)
-    expect(HAT_PARTS.map(h => h.hatType)).toEqual(['none', 'crown', 'santa', 'helmet'])
+    expect(HAT_PARTS.map(h => h.hatType)).toEqual(['none', 'crown', 'santa', 'helmet', 'ribbon', 'leaf', 'catears'])
   })
 })

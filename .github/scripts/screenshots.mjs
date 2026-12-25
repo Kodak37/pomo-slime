@@ -18,7 +18,7 @@ const SCREENS = [
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
   { id: 'outfit',   label: '着せ替え（からだの色）', tab: 'ホーム', click: 'きせかえ' },
   { id: 'outfit-star', label: '着せ替え（頭の星の色）', query: '?count=45', tab: 'ホーム', click: ['きせかえ', 'ほし'] },
-  { id: 'outfit-hat',  label: '着せ替え（あたま）',     query: '?count=45', tab: 'ホーム', click: ['きせかえ', 'あたま'] },
+  { id: 'outfit-hat',  label: '着せ替え（あたま）',     query: '?count=60', tab: 'ホーム', click: ['きせかえ', 'あたま'] },
   { id: 'look-mix',    label: '組み合わせ: 青いからだ・赤い星・おうかん', query: '?look=2-6-5', tab: 'ホーム' },
   { id: 'theme-pick', label: '部屋のテーマを選ぶ', tab: 'ホーム', click: 'へや' },
   // 世話を選ぶ・休憩中の触れ合い
@@ -39,6 +39,9 @@ const SCREENS = [
   { id: 'hat-crown',  label: '着せ替え: おうじさま',   query: '?outfit=5', tab: 'ホーム' },
   { id: 'hat-santa',  label: '着せ替え: サンタ',       query: '?outfit=6', tab: 'ホーム' },
   { id: 'hat-helmet', label: '着せ替え: うちゅうじん', query: '?outfit=7', tab: 'ホーム' },
+  { id: 'hat-ribbon',  label: '着せ替え: リボン',   query: '?outfit=8', tab: 'ホーム' },
+  { id: 'hat-leaf',    label: '着せ替え: ふたば',   query: '?outfit=9', tab: 'ホーム' },
+  { id: 'hat-catears', label: '着せ替え: ねこみみ', query: '?outfit=10', tab: 'ホーム' },
   // 動き（#97）: スライムの絵を連続で撮って GIF にする（帽子が頭と一緒に上下するか）。PCだけ
   { id: 'motion-crown',  label: '動き: おうじさま（ジャンプ）',   query: '?outfit=5', tab: 'ホーム', click: 'きせかえ', motion: '.wd-slime' },
   { id: 'motion-santa',  label: '動き: サンタ（ジャンプ）',       query: '?outfit=6', tab: 'ホーム', click: 'きせかえ', motion: '.wd-slime' },

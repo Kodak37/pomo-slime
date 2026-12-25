@@ -17,7 +17,7 @@ import { SPRITES, SPRITE_GAP, type SpriteMeta } from '../art/slimeSprites'
 const HAT_WIDTH = 0.4
 const HAT_SINK = 0.3
 
-const HATS: Record<string, ItemName | undefined> = { crown: 'crown', santa: 'santa', helmet: 'helmet' }
+const HATS: Record<string, ItemName | undefined> = { crown: 'crown', santa: 'santa', helmet: 'helmet', ribbon: 'ribbon', leaf: 'leaf', catears: 'catears' }
 
 const spriteUrl = (name: string) => `/slime/sprites/${name}.png`
 /** 頭の星だけの絵（#121）。からだの絵の上に重ねて、からだとは別の色にする */
