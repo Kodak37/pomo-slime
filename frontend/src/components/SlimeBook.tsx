@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FORM_BOOK, formArt, originalArt } from '../art/slimeArt'
 import { mergeSeen, seenForms } from '../lib/formBook'
-import { slimeColorFilter, starColorFilter } from '../lib/slimeColor'
+import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { SlimeFigure } from './SlimeFigure'
 
 // イラスト帳（#87）: これまでに見たスライムの姿を集める。まだ見ていない姿は影だけ見せ、どうするとなるかのヒントを出す。
@@ -31,7 +31,7 @@ export function SlimeBook({ bodyColor, starColor = '', serverSeen, onClose }: { 
           const art = f.form === 'happy' ? originalArt('move') : formArt(f.form)
           return (
             <div key={f.form} className={`pixel-box book-card${known ? '' : ' is-unknown'}`}>
-              <SlimeFigure art={art} size={72} filter={known ? filter : SILHOUETTE} starFilter={known ? starColorFilter(starColor) : SILHOUETTE} />
+              <SlimeFigure art={art} size={72} filter={known ? filter : SILHOUETTE} starFilter={known ? starColorFilter(starColor) : SILHOUETTE} cheekFilter={known ? cheekColorFilter(starColor) : SILHOUETTE} />
               <div className="book-name">{known ? f.name : '？？？'}</div>
               <div className="book-how">{f.how}</div>
             </div>

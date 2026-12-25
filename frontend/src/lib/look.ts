@@ -30,8 +30,8 @@ export const COLOR_PARTS: ColorPart[] = [
   { id: 10, name: 'オレンジ',    color: '#fb923c' },
 ]
 
-/** 頭の星の色。もとのきいろ（0）と、からだと同じ色の中から選ぶ */
-export const STAR_PARTS: ColorPart[] = [{ id: 0, name: 'もとのきいろ', color: '' }, ...COLOR_PARTS]
+/** 頭の星とほっぺの色（#130 でほっぺも同じ色に）。もとの色（星はきいろ・ほっぺはピンク、0）と、からだと同じ色の中から選ぶ */
+export const STAR_PARTS: ColorPart[] = [{ id: 0, name: 'もとのいろ', color: '' }, ...COLOR_PARTS]
 
 export const HAT_PARTS: HatPart[] = [
   { id: 0, name: 'なし',           hatType: 'none' },
