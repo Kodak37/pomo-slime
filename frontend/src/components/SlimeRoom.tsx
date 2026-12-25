@@ -8,7 +8,7 @@ import { SlimeFigure } from './SlimeFigure'
 import { slimeArtFor } from '../art/slimeArt'
 import { FORM_LABEL, type Form } from '../lib/care'
 import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
-import { slimeColorFilter, starColorFilter } from '../lib/slimeColor'
+import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { DECAY_PER_MIN } from '../lib/hunger'
 import { playSE } from '../lib/se'
 
@@ -412,6 +412,7 @@ export function SlimeRoom({
           size={120}
           filter={imgFilter}
           starFilter={starColorFilter(starColor)}
+          cheekFilter={cheekColorFilter(starColor)}
           flip={facingLeft && !isIdle}
           hatType={hatType}
         />

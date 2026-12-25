@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hexToHue, slimeColorFilter, starColorFilter } from './slimeColor'
+import { cheekColorFilter, hexToHue, slimeColorFilter, starColorFilter } from './slimeColor'
 
 describe('スライムの色', () => {
   it('色相を求める', () => {
@@ -22,5 +22,14 @@ describe('starColorFilter（#121）', () => {
   })
   it('星はきいろ（50°）から回す', () => {
     expect(starColorFilter('#ff0000')).toBe('hue-rotate(-50deg)')
+  })
+})
+
+describe('cheekColorFilter（#130）', () => {
+  it('星がもとのままなら、ほっぺももとのピンクのまま', () => {
+    expect(cheekColorFilter('')).toBeUndefined()
+  })
+  it('星の色を変えたら、ほっぺも同じ色相に回す（ピンク310°から）', () => {
+    expect(cheekColorFilter('#ff0000')).toBe('hue-rotate(-310deg) saturate(1.6)')
   })
 })

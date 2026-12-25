@@ -17,9 +17,10 @@ const SCREENS = [
   { id: 'log',      label: 'きろく',       tab: 'きろく' },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
   { id: 'outfit',   label: '着せ替え（からだの色）', tab: 'ホーム', click: 'きせかえ' },
-  { id: 'outfit-star', label: '着せ替え（頭の星の色）', query: '?count=45', tab: 'ホーム', click: ['きせかえ', 'ほし'] },
+  { id: 'outfit-star', label: '着せ替え（頭の星とほっぺの色）', query: '?count=45', tab: 'ホーム', click: ['きせかえ', 'ほし・ほっぺ'] },
   { id: 'outfit-hat',  label: '着せ替え（あたま）',     query: '?count=60', tab: 'ホーム', click: ['きせかえ', 'あたま'] },
-  { id: 'look-mix',    label: '組み合わせ: 青いからだ・赤い星・おうかん', query: '?look=2-6-5', tab: 'ホーム' },
+  { id: 'look-mix',    label: '組み合わせ: 青いからだ・赤い星とほっぺ・おうかん', query: '?look=2-6-5', tab: 'ホーム' },
+  { id: 'look-face',   label: '組み合わせ: みどりのからだ・ラベンダーの星とほっぺ（帽子なし）', query: '?look=1-4-0', tab: 'ホーム' },
   { id: 'theme-pick', label: '部屋のテーマを選ぶ', tab: 'ホーム', click: 'へや' },
   // 世話を選ぶ・休憩中の触れ合い
   { id: 'care-play',  label: '世話: あそぶを選んだところ', tab: 'ホーム', clickSelector: '[role=radio]:has-text("あそぶ")', fullPage: true },
