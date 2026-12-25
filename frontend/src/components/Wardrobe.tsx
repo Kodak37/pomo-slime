@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { apiJson, notifyError } from '../lib/api'
-import { slimeColorFilter, starColorFilter } from '../lib/slimeColor'
+import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { COLOR_PARTS, HAT_PARTS, STAR_PARTS, lookOf, type Look } from '../lib/look'
 import { unlockAt } from '../lib/unlocks'
 import { playSE } from '../lib/se'
@@ -20,19 +20,26 @@ export type WardrobeTab = 'outfit' | 'room'
 interface Outfit { id: number; owned: boolean }
 type Part = 'body' | 'star' | 'hat'
 
-// 頭の星はスライムの絵では数ドットしかなく、カードの小さなスライムでは色の違いが見えない。
-// 「ほし」のカードには、星だけの絵（idle-star.png の1コマ目、星のある 9×9 ドット）を大きくして出す
-const STAR_BOX = { x: 53, y: 37, size: 9, sheetW: 3120, sheetH: 128 }
-function StarChip({ filter, px = 40 }: { filter?: string; px?: number }) {
-  const k = px / STAR_BOX.size
-  return <span aria-hidden="true" style={{
-    display: 'block', width: px, height: px, imageRendering: 'pixelated', filter,
-    backgroundImage: 'url(/slime/sprites/idle-star.png)', backgroundRepeat: 'no-repeat',
-    backgroundSize: `${STAR_BOX.sheetW * k}px ${STAR_BOX.sheetH * k}px`,
-    backgroundPosition: `${-STAR_BOX.x * k}px ${-STAR_BOX.y * k}px`,
-  }} />
+// 頭の星とほっぺはスライムの絵では数ドットしかなく、カードの小さなスライムでは色の違いが見えない。
+// 「ほし・ほっぺ」のカードには、顔のまわり（idle の1コマ目の星とほっぺを含む範囲）を大きくして出す（#121, #130）
+const FACE_BOX = { x: 24, y: 32, w: 66, h: 34, sheetW: 3120, sheetH: 128 }
+function FaceChip({ bodyFilter, starFilter, cheekFilter, px = 44 }: { bodyFilter?: string; starFilter?: string; cheekFilter?: string; px?: number }) {
+  const k = px / FACE_BOX.h
+  const layer = (sheet: string, filter?: string): CSSProperties => ({
+    position: 'absolute', inset: 0, imageRendering: 'pixelated', filter,
+    backgroundImage: `url(/slime/sprites/${sheet}.png)`, backgroundRepeat: 'no-repeat',
+    backgroundSize: `${FACE_BOX.sheetW * k}px ${FACE_BOX.sheetH * k}px`,
+    backgroundPosition: `${-FACE_BOX.x * k}px ${-FACE_BOX.y * k}px`,
+  })
+  return (
+    <span aria-hidden="true" style={{ position: 'relative', display: 'block', width: FACE_BOX.w * k, height: px }}>
+      <span style={layer('idle', bodyFilter)} />
+      <span style={layer('idle-star', starFilter)} />
+      <span style={layer('idle-cheek', cheekFilter)} />
+    </span>
+  )
 }
-const PART_LABEL: Record<Part, string> = { body: 'からだ', star: 'ほし', hat: 'あたま' }
+const PART_LABEL: Record<Part, string> = { body: 'からだ', star: 'ほし・ほっぺ', hat: 'あたま' }
 
 export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange, onOutfitChange, onClose }: {
   initialTab: WardrobeTab
@@ -117,7 +124,7 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
         <RoomDecorations themeId={tab === 'room' ? pickTheme : themeId} />
         <RoomFurniture ids={furniture} />
         <SlimeFigure art={originalArt('jump')} size={150} className="wd-slime"
-          filter={slimeColorFilter(shown.bodyColor)} starFilter={starColorFilter(shown.starColor)} hatType={shown.hatType} />
+          filter={slimeColorFilter(shown.bodyColor)} starFilter={starColorFilter(shown.starColor)} cheekFilter={cheekColorFilter(shown.starColor)} hatType={shown.hatType} />
       </div>
 
       {tab === 'outfit' && (
@@ -143,9 +150,9 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
             <button key={item.id} role="option" aria-selected={on} onClick={() => { playSE('tap'); setPick(p => ({ ...p, [part]: item.id })) }}
               className={`pixel-btn wd-card${on ? ' is-on' : ''}${ok ? '' : ' is-locked'}`}>
               {part === 'star'
-                ? <span className="wd-star-chip"><StarChip filter={starColorFilter(card.starColor)} /></span>
+                ? <span className="wd-star-chip"><FaceChip bodyFilter={slimeColorFilter(card.bodyColor)} starFilter={starColorFilter(card.starColor)} cheekFilter={cheekColorFilter(card.starColor)} /></span>
                 : <SlimeFigure art={originalArt('idle')} size={56} filter={slimeColorFilter(card.bodyColor)}
-                    starFilter={starColorFilter(card.starColor)} hatType={card.hatType} />}
+                    starFilter={starColorFilter(card.starColor)} cheekFilter={cheekColorFilter(card.starColor)} hatType={card.hatType} />}
               <span className="wd-card-name">{item.name}</span>
               <span className="wd-card-sub">{isNow ? 'いまの' : ok ? '' : `あと${unlockAt('outfit', item.id) - count}回`}</span>
             </button>
