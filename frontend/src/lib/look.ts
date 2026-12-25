@@ -25,6 +25,9 @@ export const COLOR_PARTS: ColorPart[] = [
   { id: 5, name: 'きんいろ',     color: '#fbbf24' },
   { id: 6, name: 'あか',         color: '#ef4444' },
   { id: 7, name: 'ぎんいろ',     color: '#94a3b8' },
+  { id: 8, name: 'ももいろ',     color: '#f9a8d4' },
+  { id: 9, name: 'わかば',       color: '#a3e635' },
+  { id: 10, name: 'オレンジ',    color: '#fb923c' },
 ]
 
 /** 頭の星の色。もとのきいろ（0）と、からだと同じ色の中から選ぶ */
@@ -35,6 +38,9 @@ export const HAT_PARTS: HatPart[] = [
   { id: 5, name: 'おうかん',       hatType: 'crown' },
   { id: 6, name: 'サンタのぼうし', hatType: 'santa' },
   { id: 7, name: 'ヘルメット',     hatType: 'helmet' },
+  { id: 8, name: 'リボン',         hatType: 'ribbon' },
+  { id: 9, name: 'ふたば',         hatType: 'leaf' },
+  { id: 10, name: 'ねこみみ',      hatType: 'catears' },
 ]
 
 export const DEFAULT_LOOK: Look = { body: 1, star: 0, hat: 0, bodyColor: '#4ade80', starColor: '', hatType: 'none' }

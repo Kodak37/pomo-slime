@@ -163,7 +163,11 @@ func seedCatalog() error {
 		(4, 'ラベンダー',   'やさしいむらさき',      80, '#c084fc', 'none'),
 		(5, 'おうじさま',   'きんのおうかん',       150, '#fbbf24', 'crown'),
 		(6, 'サンタ',       'あかいぼうし',         150, '#ef4444', 'santa'),
-		(7, 'うちゅうじん', 'ぎんいろのヘルメット',  200, '#94a3b8', 'helmet')
+		(7, 'うちゅうじん', 'ぎんいろのヘルメット',  200, '#94a3b8', 'helmet'),
+		-- #124 で追加（コインでは買えない。集中した回数で解放される）
+		(8,  'リボン',   'ももいろのリボン',   0, '#f9a8d4', 'ribbon'),
+		(9,  'ふたば',   'わかばいろのふたば', 0, '#a3e635', 'leaf'),
+		(10, 'ねこみみ', 'オレンジのねこみみ', 0, '#fb923c', 'catears')
 		ON CONFLICT DO NOTHING;
 
 		INSERT INTO furniture_catalog (id, name, emoji, cost, happiness_bonus, floor_only, default_x, default_y, default_w, default_h) VALUES
