@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiJson, notifyError } from '../lib/api'
-import { slimeColorFilter } from '../lib/slimeColor'
+import { slimeColorFilter, starColorFilter } from '../lib/slimeColor'
+import { COLOR_PARTS, HAT_PARTS, STAR_PARTS, lookOf, type Look } from '../lib/look'
 import { unlockAt } from '../lib/unlocks'
 import { playSE } from '../lib/se'
 import { RoomDecorations, RoomFurniture } from './SlimeRoom'
@@ -11,12 +12,27 @@ import { THEMES } from './RoomSettings'
 // きせかえ・部屋のテーマを選ぶ画面（#93）。
 // 以前は部屋の下半分に開くパネルの中を縦にスクロールして選んでいて、横長で縦が狭い画面では一覧も結果も見えにくかった（Kodak の指摘）。
 // 上に大きなプレビュー、下に横に流れるカードを置き、押すとすぐプレビューに反映、「これにする」で決める。
+// きせかえは「からだ（色）」「ほし（頭の星の色）」「あたま（帽子）」を別々に選ぶ（#121）。
+// 以前は着せ替えを1つ選ぶと色と帽子がセットで決まり、おうかんを選ぶと必ず金色のからだになっていた（Kodak の指摘）。
 
 export type WardrobeTab = 'outfit' | 'room'
 
-interface Outfit { id: number; name: string; description: string; bodyColor: string; hatType: string; owned: boolean; equipped: boolean }
+interface Outfit { id: number; owned: boolean }
+type Part = 'body' | 'star' | 'hat'
 
-const DEFAULT_COLOR = '#4ade80'
+// 頭の星はスライムの絵では数ドットしかなく、カードの小さなスライムでは色の違いが見えない。
+// 「ほし」のカードには、星だけの絵（idle-star.png の1コマ目、星のある 9×9 ドット）を大きくして出す
+const STAR_BOX = { x: 53, y: 37, size: 9, sheetW: 3120, sheetH: 128 }
+function StarChip({ filter, px = 40 }: { filter?: string; px?: number }) {
+  const k = px / STAR_BOX.size
+  return <span aria-hidden="true" style={{
+    display: 'block', width: px, height: px, imageRendering: 'pixelated', filter,
+    backgroundImage: 'url(/slime/sprites/idle-star.png)', backgroundRepeat: 'no-repeat',
+    backgroundSize: `${STAR_BOX.sheetW * k}px ${STAR_BOX.sheetH * k}px`,
+    backgroundPosition: `${-STAR_BOX.x * k}px ${-STAR_BOX.y * k}px`,
+  }} />
+}
+const PART_LABEL: Record<Part, string> = { body: 'からだ', star: 'ほし', hat: 'あたま' }
 
 export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange, onOutfitChange, onClose }: {
   initialTab: WardrobeTab
@@ -30,15 +46,15 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
   onClose: () => void
 }) {
   const [tab, setTab] = useState<WardrobeTab>(initialTab)
-  const [outfits, setOutfits] = useState<Outfit[]>([])
-  const [pickOutfit, setPickOutfit] = useState<number | null>(null)
+  const [part, setPart] = useState<Part>('body')
+  const [owned, setOwned] = useState<Set<number>>(new Set())
+  const [saved, setSaved] = useState<Look | null>(null)
+  const [pick, setPick] = useState({ body: 1, star: 0, hat: 0 })
   const [pickTheme, setPickTheme] = useState(themeId)
 
   useEffect(() => {
-    apiJson<Outfit[]>('/api/outfits').then(list => {
-      setOutfits(list)
-      setPickOutfit(list.find(o => o.equipped)?.id ?? 1)
-    }).catch(notifyError)
+    apiJson<Outfit[]>('/api/outfits').then(list => setOwned(new Set(list.filter(o => o.owned).map(o => o.id)))).catch(notifyError)
+    apiJson<Look>('/api/look').then(l => { setSaved(l); setPick({ body: l.body, star: l.star, hat: l.hat }) }).catch(notifyError)
   }, [])
 
   useEffect(() => {
@@ -47,18 +63,19 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const equipped = outfits.find(o => o.equipped)
-  const shown    = outfits.find(o => o.id === pickOutfit) ?? equipped
-  const outfitUsable = (o: Outfit) => o.owned || count >= unlockAt('outfit', o.id)
-  const themeUsable  = (id: string) => id === themeId || count >= unlockAt('theme', id)
+  const shown = lookOf(pick.body, pick.star, pick.hat)
+  // 0（星のもとのきいろ・帽子なし）はいつでも選べる
+  const usable      = (id: number) => id === 0 || owned.has(id) || count >= unlockAt('outfit', id)
+  const themeUsable = (id: string) => id === themeId || count >= unlockAt('theme', id)
 
-  const pendingOutfit = tab === 'outfit' && shown && !shown.equipped && outfitUsable(shown)
+  const changed = !!saved && (pick.body !== saved.body || pick.star !== saved.star || pick.hat !== saved.hat)
+  const pendingOutfit = tab === 'outfit' && changed && usable(pick.body) && usable(pick.star) && usable(pick.hat)
   const pendingTheme  = tab === 'room' && pickTheme !== themeId && themeUsable(pickTheme)
 
   async function decide() {
     try {
-      if (tab === 'outfit' && shown) {
-        setOutfits(await apiJson<Outfit[]>(`/api/outfits/${shown.id}/equip`, { method: 'POST' }))
+      if (tab === 'outfit') {
+        setSaved(await apiJson<Look>('/api/look', { method: 'PUT', body: JSON.stringify(pick) }))
         onOutfitChange()
       } else {
         await apiJson('/api/room', { method: 'PUT', body: JSON.stringify({ theme: pickTheme }) })
@@ -90,20 +107,37 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
         <RoomDecorations themeId={tab === 'room' ? pickTheme : themeId} />
         <RoomFurniture ids={furniture} />
         <SlimeFigure art={originalArt('jump')} size={150} className="wd-slime"
-          filter={slimeColorFilter(shown?.bodyColor || DEFAULT_COLOR)} hatType={shown?.hatType} />
+          filter={slimeColorFilter(shown.bodyColor)} starFilter={starColorFilter(shown.starColor)} hatType={shown.hatType} />
       </div>
+
+      {tab === 'outfit' && (
+        <div className="wd-parts" role="tablist" aria-label="えらぶところ">
+          {(['body', 'star', 'hat'] as const).map(p => (
+            <button key={p} role="tab" aria-selected={part === p} onClick={() => { playSE('tab'); setPart(p) }}
+              className={`pixel-btn wd-part${part === p ? ' is-on' : ''}`}>
+              {PART_LABEL[p]}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 一覧: 横に流れるカード */}
       <div className="wd-list" role="listbox" aria-label={tab === 'outfit' ? 'きせかえ' : '部屋のテーマ'}>
-        {tab === 'outfit' && outfits.map(o => {
-          const usable = outfitUsable(o)
-          const on = o.id === shown?.id
+        {tab === 'outfit' && (part === 'hat' ? HAT_PARTS : part === 'star' ? STAR_PARTS : COLOR_PARTS).map(item => {
+          const ok = usable(item.id)
+          const on = item.id === pick[part]
+          const isNow = !!saved && item.id === saved[part]
+          // カードのスライムは、選んでいる他の部位はそのままに、この部位だけ差し替えた見た目
+          const card = lookOf(part === 'body' ? item.id : pick.body, part === 'star' ? item.id : pick.star, part === 'hat' ? item.id : pick.hat)
           return (
-            <button key={o.id} role="option" aria-selected={on} onClick={() => { playSE('tap'); setPickOutfit(o.id) }}
-              className={`pixel-btn wd-card${on ? ' is-on' : ''}${usable ? '' : ' is-locked'}`}>
-              <SlimeFigure art={originalArt('idle')} size={56} filter={slimeColorFilter(o.bodyColor || DEFAULT_COLOR)} hatType={o.hatType} />
-              <span className="wd-card-name">{o.name}</span>
-              <span className="wd-card-sub">{o.equipped ? '着ている' : usable ? o.description : `あと${unlockAt('outfit', o.id) - count}回`}</span>
+            <button key={item.id} role="option" aria-selected={on} onClick={() => { playSE('tap'); setPick(p => ({ ...p, [part]: item.id })) }}
+              className={`pixel-btn wd-card${on ? ' is-on' : ''}${ok ? '' : ' is-locked'}`}>
+              {part === 'star'
+                ? <span className="wd-star-chip"><StarChip filter={starColorFilter(card.starColor)} /></span>
+                : <SlimeFigure art={originalArt('idle')} size={56} filter={slimeColorFilter(card.bodyColor)}
+                    starFilter={starColorFilter(card.starColor)} hatType={card.hatType} />}
+              <span className="wd-card-name">{item.name}</span>
+              <span className="wd-card-sub">{isNow ? 'いまの' : ok ? '' : `あと${unlockAt('outfit', item.id) - count}回`}</span>
             </button>
           )
         })}

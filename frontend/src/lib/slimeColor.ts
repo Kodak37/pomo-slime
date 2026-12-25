@@ -24,3 +24,13 @@ export function slimeColorFilter(bodyColor: string): string {
   const rotate = hexToHue(bodyColor) - BASE_HUE
   return `hue-rotate(${rotate}deg)${bodyColor === GRAY ? ' saturate(0.25)' : ''}`
 }
+
+/** 頭の星のもとの色相（きいろ） */
+const STAR_HUE = 50
+
+/** 頭の星の色を、星だけの絵（*-star.png、#121）にかける CSS filter にする。空ならもとのきいろのまま */
+export function starColorFilter(starColor: string): string | undefined {
+  if (!starColor) return undefined
+  const rotate = hexToHue(starColor) - STAR_HUE
+  return `hue-rotate(${rotate}deg)${starColor === GRAY ? ' saturate(0.15) brightness(1.1)' : ''}`
+}

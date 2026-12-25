@@ -62,6 +62,11 @@ func migrate() error {
 		ALTER TABLE pomodoro_logs ADD COLUMN IF NOT EXISTS care TEXT;
 		-- ずかん（#118）: これまでに見た姿。端末ごとではなくアカウントに残す
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS seen_forms TEXT[] NOT NULL DEFAULT '{}';
+		-- 見た目（#121）: からだの色・頭の星の色・あたまを別々に選ぶ。値は outfits の id（星とあたまは0で「なし／もとのまま」）。
+		-- NULL のあいだは、これまで着ていた着せ替え（user_outfits.equipped）から決める
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS look_body INTEGER;
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS look_star INTEGER;
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS look_hat INTEGER;
 
 		-- コインは非負（防御の最終ライン）
 		DO $$ BEGIN

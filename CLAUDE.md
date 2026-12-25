@@ -112,6 +112,8 @@ POST /api/pomodoro/done      ポモドーロ完了→スライムが元気に・
 GET  /api/logs               ポモドーロ履歴
 GET  /api/outfits            着せ替え一覧
 POST /api/outfits/{id}/equip 着せ替え装備（以前買ったものか、回数で解放されたもの）
+GET  /api/look               見た目（からだの色・頭の星の色・あたま、#121）
+PUT  /api/look               見た目を決める {body, star, hat}（outfits の id。star/hat は 0 で「もとのまま／なし」）
 GET  /api/room               部屋テーマ取得
 PUT  /api/room               部屋テーマ変更
 ```

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hexToHue, slimeColorFilter } from './slimeColor'
+import { hexToHue, slimeColorFilter, starColorFilter } from './slimeColor'
 
 describe('スライムの色', () => {
   it('色相を求める', () => {
@@ -13,5 +13,14 @@ describe('スライムの色', () => {
   })
   it('グレーは彩度も落とす', () => {
     expect(slimeColorFilter('#94a3b8')).toContain('saturate(0.25)')
+  })
+})
+
+describe('starColorFilter（#121）', () => {
+  it('空ならもとのきいろのまま（filter なし）', () => {
+    expect(starColorFilter('')).toBeUndefined()
+  })
+  it('星はきいろ（50°）から回す', () => {
+    expect(starColorFilter('#ff0000')).toBe('hue-rotate(-50deg)')
   })
 })

@@ -7,10 +7,13 @@ GIF のままだと、ブラウザが勝手に再生するので、頭にのせ�
 - 元の GIF（idle / jump / move）は、頭のてっぺん（体の中心付近の列で一番上のドット）を各コマで測る
 - 状態ごとの絵（forms/*.gif）は idle の各コマを変形して作っているので（gen_slime_forms.py）、
   頭の動きは idle と同じ量にする（雲やしずくなどの飾りを頭と間違えないため）
+- 頭の星だけを抜き出した1枚絵（*-star.png）も書き出す（#121）。画面ではからだの絵の上に重ね、
+  からだとは別の色にできるようにする（からだの色を変えると、星も一緒に色が回っていた）
 - 出力: frontend/public/slime/sprites/*.png と frontend/src/art/slimeSprites.ts
 
 使い方: python3 scripts/gen_slime_sprites.py   （Pillow が必要。gen_slime_forms.py のあとに実行する）
 """
+import colorsys
 import json
 import os
 from PIL import Image
@@ -53,6 +56,25 @@ def motion(frames):
     return [t - tops[0] for t in tops]
 
 
+def is_star(p):
+    """頭の星のドット（きいろ）。からだは水色・白・紺、ほっぺはピンクなので、黄色の色相だけで分けられる"""
+    if p[3] <= 128:
+        return False
+    h, s, _ = colorsys.rgb_to_hsv(*(c / 255 for c in p[:3]))
+    return 25 / 360 <= h <= 75 / 360 and s >= 0.15
+
+
+def star_only(img):
+    out = Image.new('RGBA', img.size, (0, 0, 0, 0))
+    src, dst = img.load(), out.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            if is_star(src[x, y]):
+                dst[x, y] = src[x, y]
+    return out
+
+
 def write_sheet(name, frames):
     w, h = frames[0][0].size
     sheet = Image.new('RGBA', ((w + GAP) * len(frames), h), (0, 0, 0, 0))
@@ -61,6 +83,10 @@ def write_sheet(name, frames):
     # 元の GIF と同じく256色にする（色数を減らすとファイルが約1/8になる。見た目は変わらない）
     sheet = sheet.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
     sheet.save(os.path.join(OUT_DIR, f'{name}.png'), optimize=True)
+    star = Image.new('RGBA', ((w + GAP) * len(frames), h), (0, 0, 0, 0))
+    for i, (f, _) in enumerate(frames):
+        star.paste(star_only(f), (i * (w + GAP), 0))
+    star.save(os.path.join(OUT_DIR, f'{name}-star.png'), optimize=True)
     return w, h
 
 

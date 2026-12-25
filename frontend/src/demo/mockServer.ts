@@ -61,6 +61,16 @@ if (new URLSearchParams(location.search).get('seen') === 'all') {
 // ?outfit=5 のように指定すると、その着せ替えを着た状態で始まる（帽子の見え方をスクショで見るため）
 const outfitParam = Number(new URLSearchParams(location.search).get('outfit') ?? 0)
 if (outfitParam) state.outfits.forEach(o => { o.equipped = o.id === outfitParam })
+// 見た目（#121）。?outfit= の着せ替えから決める（その色のからだ、帽子があればあたまに）
+const eq = state.outfits.find(o => o.equipped) ?? state.outfits[0]
+const lookState = { body: eq.id, star: 0, hat: eq.hatType !== 'none' ? eq.id : 0 }
+// ?look=2-6-5 で「からだ-ほし-あたま」を直接決める（部位を組み合わせた見た目をスクショで見るため）
+const lookParam = new URLSearchParams(location.search).get('look')?.split('-').map(Number)
+if (lookParam?.length === 3) Object.assign(lookState, { body: lookParam[0], star: lookParam[1], hat: lookParam[2] })
+const lookOut = () => {
+  const by = (id: number) => state.outfits.find(o => o.id === id)
+  return { ...lookState, bodyColor: by(lookState.body)?.bodyColor ?? '#4ade80', starColor: lookState.star ? by(lookState.star)?.bodyColor ?? '' : '', hatType: lookState.hat ? by(lookState.hat)?.hatType ?? 'none' : 'none' }
+}
 
 // サーバー（backend/model/care.go）と同じ世話の効き方と、姿の決まり方
 const clamp = (v: number) => Math.max(0, Math.min(100, v))
@@ -86,6 +96,14 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); return ok(s) }
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
   if (method === 'GET'  && path === '/api/outfits') return ok(state.outfits)
+  if (method === 'GET'  && path === '/api/look')    return ok(lookOut())
+  if (method === 'PUT'  && path === '/api/look') {
+    const b = { body: Number(body.body), star: Number(body.star ?? 0), hat: Number(body.hat ?? 0) }
+    const usable = (id: number) => id === 0 || state.outfits.some(o => o.id === id && (o.owned || s.unlocks.outfits.includes(id)))
+    if (!usable(b.body) || !usable(b.star) || !usable(b.hat)) return ok({ error: 'not_owned' }, 409)
+    Object.assign(lookState, { body: b.body, star: b.star, hat: b.hat })
+    return ok(lookOut())
+  }
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(s) }
