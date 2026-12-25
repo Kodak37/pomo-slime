@@ -19,6 +19,19 @@ export type WardrobeTab = 'outfit' | 'room'
 
 interface Outfit { id: number; owned: boolean }
 type Part = 'body' | 'star' | 'hat'
+
+// 頭の星はスライムの絵では数ドットしかなく、カードの小さなスライムでは色の違いが見えない。
+// 「ほし」のカードには、星だけの絵（idle-star.png の1コマ目、星のある 9×9 ドット）を大きくして出す
+const STAR_BOX = { x: 53, y: 37, size: 9, sheetW: 3120, sheetH: 128 }
+function StarChip({ filter, px = 40 }: { filter?: string; px?: number }) {
+  const k = px / STAR_BOX.size
+  return <span aria-hidden="true" style={{
+    display: 'block', width: px, height: px, imageRendering: 'pixelated', filter,
+    backgroundImage: 'url(/slime/sprites/idle-star.png)', backgroundRepeat: 'no-repeat',
+    backgroundSize: `${STAR_BOX.sheetW * k}px ${STAR_BOX.sheetH * k}px`,
+    backgroundPosition: `${-STAR_BOX.x * k}px ${-STAR_BOX.y * k}px`,
+  }} />
+}
 const PART_LABEL: Record<Part, string> = { body: 'からだ', star: 'ほし', hat: 'あたま' }
 
 export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange, onOutfitChange, onClose }: {
@@ -119,8 +132,10 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
           return (
             <button key={item.id} role="option" aria-selected={on} onClick={() => { playSE('tap'); setPick(p => ({ ...p, [part]: item.id })) }}
               className={`pixel-btn wd-card${on ? ' is-on' : ''}${ok ? '' : ' is-locked'}`}>
-              <SlimeFigure art={originalArt('idle')} size={56} filter={slimeColorFilter(card.bodyColor)}
-                starFilter={starColorFilter(card.starColor)} hatType={card.hatType} />
+              {part === 'star'
+                ? <span className="wd-star-chip"><StarChip filter={starColorFilter(card.starColor)} /></span>
+                : <SlimeFigure art={originalArt('idle')} size={56} filter={slimeColorFilter(card.bodyColor)}
+                    starFilter={starColorFilter(card.starColor)} hatType={card.hatType} />}
               <span className="wd-card-name">{item.name}</span>
               <span className="wd-card-sub">{isNow ? 'いまの' : ok ? '' : `あと${unlockAt('outfit', item.id) - count}回`}</span>
             </button>

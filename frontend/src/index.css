@@ -693,6 +693,7 @@ body {
 }
 .wd-card.is-on { border-color: var(--c-accent); background: rgba(242, 162, 58, 0.14); }
 .wd-card.is-locked { opacity: 0.5; }
+.wd-star-chip { display: flex; align-items: center; justify-content: center; height: 56px; }
 .wd-card-name { font-family: var(--ui-font); font-size: var(--fs-s); font-weight: 700; white-space: nowrap; }
 .wd-card-sub { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); min-height: 1.4em; text-align: center; }
 .wd-swatch { position: relative; width: 64px; height: 48px; border: 2px solid rgba(255,255,255,0.12); overflow: hidden; display: block; }
