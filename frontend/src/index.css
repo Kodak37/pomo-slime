@@ -772,7 +772,7 @@ body {
 .fb-done { padding: 6px 12px; font-size: var(--fs-xs); }
 
 /* おきゃくさん（#136）。部屋の左の床に立って、ゆっくり上下する。触るとひとこと */
-.guest { position: absolute; left: 18%; top: 84%; transform: translate(-50%, -100%); z-index: 9; padding: 0; border: 0; background: none; cursor: pointer; animation: guest-bob 1.6s steps(2, end) infinite; }
+.guest { position: absolute; left: 18%; top: 84%; transform: translate(-50%, -100%); z-index: 11; padding: 0; border: 0; background: none; cursor: pointer; animation: guest-bob 1.6s steps(2, end) infinite; }
 .guest-art { display: block; width: 100%; height: 100%; }
 /* 部屋の左端に近いので、ふきだしは絵の左端からそろえて右へのばす（はみ出さないように） */
 .guest-bubble { position: absolute; bottom: calc(100% + 4px); left: -4px; white-space: nowrap; color: var(--c-text); }

@@ -1,4 +1,4 @@
-// おきゃくさん（#136）のドット絵（自作）。1文字が1ドット、'.' は透明。
+// おきゃくさん（#136）のドット絵（自作）。かめは横向きで、頭が甲らの右に出る形（#161）。1文字が1ドット、'.' は透明。
 // その日に GUEST_THRESHOLD 回集中すると、その日だけ部屋に来る。並びはサーバーの model/guest.go の Guests と同じ
 import type { Art } from './furniture'
 
@@ -51,14 +51,14 @@ export const GUESTS: Guest[] = [
     art: {
       colors: { d: D, h: '#5f9a48', H: '#3f6e30', s: '#a8c878', k: D },
       rows: [
-        '...dddd......',
-        '..dhhhhd.....',
-        '.dhHhhHhd.ddd',
-        'dhhhhhhhhdssd',
-        'dhHhhHhhhdskd',
-        'ddddddddddssd',
-        '.dsd...dsdddd',
-        '.ddd...ddd...',
+        '....ddddd.......',
+        '..ddhhHhhdd..dd.',
+        '.dhhHhhhHhhddssd',
+        'dhhHhhhhHhhhsksd',
+        'dHhhhHHhhhHhsssd',
+        'ddddddddddddddd.',
+        '.dsd....dsd.....',
+        '.ddd....ddd.....',
       ],
     },
   },
