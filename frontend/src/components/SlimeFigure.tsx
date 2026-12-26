@@ -100,7 +100,9 @@ export function SlimeFigure({ art, size, filter, starFilter, cheekFilter, flip =
     backgroundRepeat: 'no-repeat',
     backgroundSize: `${(meta.w + SPRITE_GAP) * meta.frames * scale}px ${size}px`,
     backgroundPosition: `${-frame * stride}px 0`,
-    imageRendering: 'pixelated',
+    // 元より小さく出すときは、ドットを間引かずになめらかに縮める（#152）。
+    // pixelated のまま縮めると、ところどころで行と列が抜けて、線の太さがそろわずガビガビに見える
+    imageRendering: scale < 1 ? 'auto' : 'pixelated',
     transform: flip ? 'scaleX(-1)' : undefined,
   }
   return (
