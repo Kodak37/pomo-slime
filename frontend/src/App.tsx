@@ -17,14 +17,15 @@ import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
 import { CARES, careMessage, carePromise, growthHint, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
+import { reloadOnFail } from './lib/reloadOnFail'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
-const SlimeRoom   = lazy(() => import('./components/SlimeRoom').then(m => ({ default: m.SlimeRoom })))
-const PomodoroLog = lazy(() => import('./components/PomodoroLog').then(m => ({ default: m.PomodoroLog })))
-const Wardrobe    = lazy(() => import('./components/Wardrobe').then(m => ({ default: m.Wardrobe })))
-const SlimeBook   = lazy(() => import('./components/SlimeBook').then(m => ({ default: m.SlimeBook })))
-const Settings    = lazy(() => import('./components/Settings').then(m => ({ default: m.Settings })))
+const SlimeRoom   = lazy(reloadOnFail(() => import('./components/SlimeRoom').then(m => ({ default: m.SlimeRoom }))))
+const PomodoroLog = lazy(reloadOnFail(() => import('./components/PomodoroLog').then(m => ({ default: m.PomodoroLog }))))
+const Wardrobe    = lazy(reloadOnFail(() => import('./components/Wardrobe').then(m => ({ default: m.Wardrobe }))))
+const SlimeBook   = lazy(reloadOnFail(() => import('./components/SlimeBook').then(m => ({ default: m.SlimeBook }))))
+const Settings    = lazy(reloadOnFail(() => import('./components/Settings').then(m => ({ default: m.Settings }))))
 
 function Loading() {
   return <div className="lazy-loading">よみこみ中…</div>
