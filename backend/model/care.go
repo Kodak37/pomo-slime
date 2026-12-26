@@ -144,7 +144,10 @@ const growthSQL = `LEFT JOIN LATERAL (
 	SELECT
 		COALESCE(SUM(w) FILTER (WHERE care = 'food'), 0)  AS g_food,
 		COALESCE(SUM(w) FILTER (WHERE care = 'play'), 0)  AS g_play,
-		COALESCE(SUM(w) FILTER (WHERE care = 'train'), 0) AS g_train
+		COALESCE(SUM(w) FILTER (WHERE care = 'train'), 0) AS g_train,
+		COUNT(*) FILTER (WHERE care = 'food')  AS c_food,
+		COUNT(*) FILTER (WHERE care = 'play')  AS c_play,
+		COUNT(*) FILTER (WHERE care = 'train') AS c_train
 	FROM (
 		SELECT care, 7 - ((NOW() AT TIME ZONE 'Asia/Tokyo')::date - (l.completed_at AT TIME ZONE 'Asia/Tokyo')::date) AS w
 		FROM pomodoro_logs l

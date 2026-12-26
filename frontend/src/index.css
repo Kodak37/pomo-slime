@@ -733,3 +733,6 @@ body {
   display: flex; align-items: center; justify-content: center; gap: var(--sp-3);
 }
 .start-bar-btn small { font-size: var(--fs-s); opacity: 0.8; }
+
+/* 次に起きること（#137）。あと何回で姿が変わるか */
+.growth-hint { margin-top: 6px; font-family: var(--ui-font); font-size: 11px; color: var(--c-accent); max-width: 240px; line-height: 1.5; }

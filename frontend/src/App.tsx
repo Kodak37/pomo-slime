@@ -15,7 +15,7 @@ import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
-import { CARES, careMessage, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
+import { CARES, careMessage, growthHint, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
@@ -43,6 +43,8 @@ interface SlimeData {
   growth?: Growth
   /** 直近7日間の世話の点数（今日=7点…6日前=1点） */
   week?: Record<Care, number>
+  /** 直近7日間の世話の回数（重みなし） */
+  weekCount?: Record<Care, number>
   care: Record<Care, number>; lastCare: Care; petsLeft: number
   seenForms?: string[]
   result?: CareResult
@@ -352,6 +354,9 @@ export default function App() {
             reaction={reaction}
             onOpenWardrobe={setWardrobe}
             onOpenBook={() => setShowBook(true)}
+            growthHint={slime.week && slime.weekCount
+              ? growthHint(slime.week, slime.weekCount, care ?? slime.lastCare ?? 'food', slime.todayCount ?? 0)
+              : undefined}
           />
           </Suspense>
         </div>

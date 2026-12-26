@@ -95,6 +95,9 @@ func TestGrowthFromLogs(t *testing.T) {
 	if s.Week != (CareCount{Food: 1, Play: 0, Train: 13}) {
 		t.Fatalf("重みつきの点数がちがう: %+v", s.Week)
 	}
+	if s.WeekCount != (CareCount{Food: 1, Play: 0, Train: 2}) {
+		t.Fatalf("回数がちがう: %+v", s.WeekCount)
+	}
 	if s.Growth != GrowthNonbiri {
 		t.Fatalf("21点未満はのんびりのはず: %s", s.Growth)
 	}

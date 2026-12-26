@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcGrowth, careMessage, growthStage, TALK_LINES, talkLine } from './care'
+import { calcGrowth, careMessage, growthHint, growthStage, TALK_LINES, talkLine } from './care'
 
 describe('careMessage', () => {
   it('ごはん: 増えた量を伝える。太ったら食べすぎと伝える', () => {
@@ -44,5 +44,25 @@ describe('calcGrowth（#139、care.go と同じ式）', () => {
     expect(growthStage('nonbiri')).toBe(0)
     expect(growthStage('muscle')).toBe(1)
     expect(growthStage('king')).toBe(2)
+  })
+})
+
+describe('growthHint（#137）', () => {
+  const zero = { food: 0, play: 0, train: 0 }
+  it('はじめは、選んだ世話をあと何回で1段目になるか', () => {
+    expect(growthHint(zero, zero, 'train', 0)).toBe('トレーニングであと3回 →「ムキムキ」')
+  })
+  it('選ぶ世話で、行き先が分かれる', () => {
+    const week = { food: 0, play: 0, train: 21 }
+    expect(growthHint(week, { food: 0, play: 0, train: 3 }, 'food', 3)).toBe('ごはんであと3回 →「まんまる」')
+  })
+  it('今日まだ集中しておらず、明日もどりそうなら知らせる', () => {
+    // 昨日2回・一昨日2回のトレーニング = 6×2+5×2 = 22点（ムキムキ）。明日は 22−4 = 18点で21点未満
+    const week = { food: 0, play: 0, train: 22 }
+    expect(growthHint(week, { food: 0, play: 0, train: 4 }, 'train', 0)).toBe('最近は集中が少なめ。このままだと明日は「のんびり」にもどるかも')
+  })
+  it('今日集中していれば、もどる話はしない', () => {
+    const week = { food: 0, play: 0, train: 22 }
+    expect(growthHint(week, { food: 0, play: 0, train: 4 }, 'train', 1)).toMatch(/^トレーニングであと/)
   })
 })

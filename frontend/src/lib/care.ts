@@ -90,3 +90,34 @@ export function talkLine(form: Form, n: number): string {
   const lines = TALK_LINES[form] ?? TALK_LINES.nonbiri
   return lines[((n % lines.length) + lines.length) % lines.length]
 }
+
+// 育ちの姿の名前（ずかんと同じ）。art/slimeArt.ts の FORM_BOOK と揃える
+export const GROWTH_NAME: Record<Growth, string> = {
+  nonbiri: 'のんびり', muscle: 'ムキムキ', chubby: 'ぽっちゃり', bouncy: 'ぴょんぴょん', round: 'まんまる',
+  gorigori: 'ゴリゴリ', dossiri: 'どっしり', kirakira: 'きらきら', king: 'まんまるキング',
+}
+
+type CareNums = Record<Care, number>
+
+/**
+ * 部屋に出す「次に起きること」の1行（#137）。
+ * - 今日まだ集中していなくて、明日には手前の姿に戻りそうなら、責めずにそう知らせる
+ * - そうでなければ、選んでいる世話をあと何回すると姿が変わるか（変わる先が分かれ道になる）
+ * week は重みつきの点数（今日=7点…6日前=1点）、count は回数。明日の点数は week − count になる
+ */
+export function growthHint(week: CareNums, count: CareNums, care: Care, doneToday: number): string {
+  const cur = calcGrowth(week.food, week.play, week.train)
+  if (doneToday === 0) {
+    const tomorrow = calcGrowth(week.food - count.food, week.play - count.play, week.train - count.train)
+    if (growthStage(tomorrow) < growthStage(cur)) {
+      return `最近は集中が少なめ。このままだと明日は「${GROWTH_NAME[tomorrow]}」にもどるかも`
+    }
+  }
+  const label = CARES.find(c => c.id === care)?.label ?? ''
+  for (let n = 1; n <= 12; n++) {
+    const w = { ...week, [care]: week[care] + 7 * n }
+    const g = calcGrowth(w.food, w.play, w.train)
+    if (g !== cur) return `${label}であと${n}回 →「${GROWTH_NAME[g]}」`
+  }
+  return `「${GROWTH_NAME[cur]}」をキープ中`
+}

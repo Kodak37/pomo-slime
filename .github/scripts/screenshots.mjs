@@ -33,6 +33,9 @@ const SCREENS = [
   { id: 'form-melted', label: '様子: とけちゃった', query: '?form=melted', tab: 'ホーム' },
   { id: 'form-hungry', label: '様子: はらぺこ',     query: '?form=hungry', tab: 'ホーム' },
   { id: 'form-sulky',  label: '様子: しょんぼり',   query: '?form=sulky', tab: 'ホーム' },
+  // 次に起きること（#137）: 部屋のおなか・ごきげんの下に1行
+  { id: 'growth-next',    label: '次に起きること（トレーニングを選んだとき）', tab: 'ホーム', clickSelector: '[role=radio]:has-text("トレーニング")' },
+  { id: 'growth-decline', label: '次に起きること（明日もどりそうなとき）', query: '?decline=1', tab: 'ホーム' },
   // 育ちの姿（#139・#140）: 直近7日間の世話で決まる
   { id: 'form-nonbiri',  label: '育ち: のんびり',     query: '?form=nonbiri', tab: 'ホーム' },
   { id: 'form-muscle',   label: '育ち: ムキムキ',     query: '?form=muscle', tab: 'ホーム' },
