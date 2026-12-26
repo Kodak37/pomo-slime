@@ -368,6 +368,7 @@ export default function App() {
             todayCount={slime.todayCount ?? 0}
             streak={slime.streak ?? 0}
             onRunningChange={setTimerRunning}
+            startLabel={CARES.find(c => c.id === (care ?? slime.lastCare ?? 'food'))?.label}
           />
           {/* 次に増えるもの。続ける理由が1つ先に見えるようにする */}
           {!timerRunning && slime.unlocks?.next && (

@@ -717,3 +717,19 @@ body {
 .log-care-bar { height: 10px; background: var(--c-surface-2); border: 1px solid var(--c-line); }
 .log-care-bar > span { display: block; height: 100%; background: var(--c-accent); }
 .log-care-count { text-align: right; font-family: var(--num-font); font-size: 11px; }
+
+/* 「はじめる」が画面の外にあるときだけ出す、下の帯（#133）。きせかえ・ずかん（z-index 150〜）より下 */
+.start-bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  display: flex; justify-content: center;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: rgba(0, 0, 0, 0.72);
+  border-top: 2px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(4px);
+}
+.start-bar-btn {
+  --phase: var(--c-accent);
+  width: 100%; max-width: 528px;
+  display: flex; align-items: center; justify-content: center; gap: var(--sp-3);
+}
+.start-bar-btn small { font-size: var(--fs-s); opacity: 0.8; }
