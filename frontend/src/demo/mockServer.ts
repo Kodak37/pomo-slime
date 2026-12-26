@@ -20,7 +20,8 @@ const state = {
     // ?pet=1 で休憩中（触れ合える）状態から始まる
     petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
     // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり、#106）
-    lastDoneAt: minutesAgo(Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 40) as string | null,
+    // ?pet=1 のときは2分前に終えたことにする（触れ合える10分の中、#176）
+    lastDoneAt: minutesAgo(new URLSearchParams(location.search).get('pet') ? 2 : Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 40) as string | null,
     // ずかん（#118）: アカウントに残っている、これまでに見た姿
     seenForms: ['nonbiri', 'round', 'hungry'] as string[],
     // おきゃくさん（#136）: 今日3回集中すると来る。?today=3 で来ている状態から始まる
