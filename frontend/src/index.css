@@ -739,3 +739,10 @@ body {
 
 /* 集中中の「終わったら何の世話になるか」（#147）。数字の邪魔をしないよう小さく、うすく */
 .timer-promise { font-family: var(--ui-font); font-size: var(--fs-s); color: var(--c-text-sub); text-align: center; margin-top: -6px; }
+
+/* 画面の表示に失敗したとき（#150）。背景だけにならないよう、真ん中に知らせを出す */
+.crash { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: var(--sp-4); background: var(--bg-wall); }
+.crash-box { max-width: 360px; padding: var(--sp-5); text-align: center; }
+.crash-title { margin: 0 0 var(--sp-3); font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; color: var(--c-text); }
+.crash-body { margin: 0 0 var(--sp-4); font-family: var(--text-font); font-size: var(--fs-s); line-height: 1.8; color: var(--c-text-sub); text-align: left; }
+.crash-btn { --phase: var(--c-accent); width: 100%; }
