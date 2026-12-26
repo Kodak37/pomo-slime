@@ -11,6 +11,7 @@ import { THEME_SCENES, floorBackground, windowArt } from '../art/themes'
 import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { DECAY_PER_MIN } from '../lib/hunger'
 import { playSE } from '../lib/se'
+import { guestById, guestHint } from '../art/guests'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
 const WINDOW_UNIT = 1.4
@@ -26,6 +27,10 @@ interface SlimeData {
   unlocks?: { furniture: number[] }
   mood?: number
   form?: Form
+  /** 今日の集中回数（日本時間） */
+  todayCount?: number
+  /** 今日来ているおきゃくさん（#136） */
+  guest?: string
 }
 
 interface Props {
@@ -180,6 +185,33 @@ const FURNITURE_SPOTS: Record<number, { left: number; base?: number; top?: numbe
   6: { left: 86, base: 71 },             // 観葉植物
   4: { left: 30, base: 88 },             // ラグ（床）
   7: { left: 68, base: 80 },             // ぬいぐるみ（床）
+}
+
+// おきゃくさん（#136）: その日に3回集中すると、その日だけ部屋の左の床に来る。触るとひとこと
+const GUEST_UNIT = 1.1
+function GuestVisitor({ id }: { id?: string }) {
+  const guest = guestById(id)
+  const [talking, setTalking] = useState(false)
+  useEffect(() => {
+    if (!talking) return
+    const t = setTimeout(() => setTalking(false), 2600)
+    return () => clearTimeout(t)
+  }, [talking])
+  if (!guest) return null
+  const { cols, rows } = artSize(guest.art)
+  return (
+    <button
+      type="button"
+      className="guest"
+      data-testid="guest"
+      aria-label={`おきゃくさん: ${guest.name}`}
+      onClick={() => { playSE('pet'); setTalking(true) }}
+      style={{ height: `${rows * GUEST_UNIT}%`, aspectRatio: `${cols} / ${rows}` }}
+    >
+      <span className="slime-bubble guest-bubble" aria-live="polite">{talking ? guest.line : `${guest.name}が きた`}</span>
+      <PixelArt art={guest.art} className="guest-art" />
+    </button>
+  )
 }
 
 export function RoomFurniture({ ids }: { ids: number[] }) {
@@ -401,8 +433,13 @@ export function SlimeRoom({
               <Icon name="slime" size="1em" className="icon-inline" />{growthHint}
             </div>
           )}
+          {guestHint(slime.todayCount ?? 0, slime.guest) && (
+            <div className="growth-hint guest-hint">{guestHint(slime.todayCount ?? 0, slime.guest)}</div>
+          )}
         </div>
       </div>
+
+      <GuestVisitor id={slime.guest} />
 
       {/* ────── スライム（徘徊・ドラッグ） ────── */}
       <div

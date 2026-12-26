@@ -15,6 +15,7 @@ import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
+import { guestById } from './art/guests'
 import { CARES, careMessage, carePromise, growthHint, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
 import { reloadOnFail } from './lib/reloadOnFail'
@@ -48,6 +49,9 @@ interface SlimeData {
   weekCount?: Record<Care, number>
   care: Record<Care, number>; lastCare: Care; petsLeft: number
   seenForms?: string[]
+  /** 今日来ているおきゃくさん（#136）と、これまでに会ったおきゃくさん */
+  guest?: string
+  seenGuests?: string[]
   result?: CareResult
   /** 最後に集中を終えた時刻（まだなければ null） */
   lastDoneAt?: string | null
@@ -206,10 +210,13 @@ export default function App() {
       const parts = [msg]
       if (grew) parts.push(`${next.name}は「${grew}」に育った！`)
       if (added.length > 0) parts.push(`${added.join('・')}がふえた`)
-      showNotif(parts.join('。'), grew ? 5000 : 3000)
+      // 今日のおきゃくさんが来た（#136）
+      const visitor = next.guest && !prev?.guest ? guestById(next.guest) : undefined
+      if (visitor) parts.push(`${visitor.name}が あそびに きた！`)
+      showNotif(parts.join('。'), grew || visitor ? 5000 : 3000)
       // 世話の音のあとに、増えたものがあればきらきら
       if (next.result) playSE(next.result.care)
-      if (added.length > 0 || grew) setTimeout(() => playSE('unlock'), 700)
+      if (added.length > 0 || grew || visitor) setTimeout(() => playSE('unlock'), 700)
       setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
     } catch (e) {
       // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
@@ -334,7 +341,7 @@ export default function App() {
 
       {showBook && (
         <Suspense fallback={<Loading />}>
-          <SlimeBook bodyColor={look?.bodyColor} starColor={look?.starColor} serverSeen={slime?.seenForms} onClose={() => setShowBook(false)} />
+          <SlimeBook bodyColor={look?.bodyColor} starColor={look?.starColor} serverSeen={slime?.seenForms} serverGuests={slime?.seenGuests} onClose={() => setShowBook(false)} />
         </Suspense>
       )}
 
