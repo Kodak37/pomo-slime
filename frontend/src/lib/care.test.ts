@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcGrowth, careMessage, carePromise, growthHint, growthStage, TALK_LINES, talkLine } from './care'
+import { calcGrowth, careMessage, carePromise, growthHint, growthStage, TALK_LINES, talkLine, petOpenUntil } from './care'
 
 describe('careMessage', () => {
   it('ごはん: 増えた量を伝える。太ったら食べすぎと伝える', () => {
@@ -72,5 +72,13 @@ describe('carePromise（#147）', () => {
     expect(carePromise('ぷるる', 'food')).toBe('おわったら ぷるるに ごはんをあげる')
     expect(carePromise('ぷるる', 'play')).toBe('おわったら ぷるると いっしょにあそぶ')
     expect(carePromise('ぷるる', 'train')).toBe('おわったら ぷるると トレーニング')
+  })
+})
+
+describe('触れ合える時間（#176）', () => {
+  it('集中を終えてから10分で閉じる。まだなら0', () => {
+    expect(petOpenUntil(null)).toBe(0)
+    expect(petOpenUntil('こわれた日付')).toBe(0)
+    expect(petOpenUntil('2026-12-26T10:00:00Z')).toBe(new Date('2026-12-26T10:10:00Z').getTime())
   })
 })
