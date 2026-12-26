@@ -15,6 +15,15 @@ export type Growth = 'nonbiri' | 'muscle' | 'chubby' | 'bouncy' | 'round' | 'gor
 export type Condition = 'melted' | 'hungry' | 'sulky'
 export type Form = Condition | Growth
 
+/** 集中中に出す「終わったら何をするか」（#147）。name はスライムの名前 */
+export function carePromise(name: string, care: Care): string {
+  switch (care) {
+    case 'food':  return `おわったら ${name}に ごはんをあげる`
+    case 'play':  return `おわったら ${name}と いっしょにあそぶ`
+    case 'train': return `おわったら ${name}と トレーニング`
+  }
+}
+
 /** 育ちの段階（0=のんびり、1=1段目、2=2段目）。上がった・戻ったを知らせるのに使う */
 export function growthStage(g: Growth): 0 | 1 | 2 {
   if (g === 'nonbiri') return 0

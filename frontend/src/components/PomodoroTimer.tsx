@@ -21,6 +21,8 @@ interface Props {
   onRunningChange?: (running: boolean) => void
   /** 今回の世話の名前（「ごはん」など）。「はじめる」が画面の外にあるとき、下に出す帯に入れる（#133） */
   startLabel?: string
+  /** 集中中に出す「終わったら何の世話になるか」の1行（#147） */
+  promise?: string
 }
 
 const BREAK_SEC = 5 * 60
@@ -57,7 +59,7 @@ function announce(message: string) {
   if (isSoundOn()) playBeep()
 }
 
-export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange, startLabel }: Props) {
+export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange, startLabel, promise }: Props) {
   // 前回の状態があれば引き継ぐ。動いていたなら、閉じていた間も時間は進んでいる
   const [saved] = useState(loadTimer)
   const [durationMin, setDurationMin] = useState(saved?.durationMin ?? 25)
@@ -201,6 +203,9 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
       <div className="timer-digits" aria-live="off">
         {String(minutes).padStart(2, '0')}:{String(secs).padStart(2, '0')}
       </div>
+
+      {/* 集中中だけ、終わったら何の世話になるかを小さく出す（#147）。スライムの絵は出さない */}
+      {running && isWork && promise && <div className="timer-promise">{promise}</div>}
 
       <div className="timer-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={elapsed}>
         {Array.from({ length: segments }).map((_, i) => (
