@@ -16,6 +16,7 @@ import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
 import { guestById } from './art/guests'
+import { startVisiblePolling } from './lib/visiblePoll'
 import { CARES, careMessage, carePromise, growthHint, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
 import { reloadOnFail } from './lib/reloadOnFail'
@@ -85,7 +86,7 @@ export default function App() {
   const [care,         setCare]         = useState<Care | null>(null)
   // スライムの反応（世話・触れ合いのあと）
   const [reaction,     setReaction]     = useState<{ key: number; text: string; ms?: number } | undefined>()
-  // おかえりは1回開くごとに1度だけ（10秒ごとの更新で何度も出さない）
+  // おかえりは1回開くごとに1度だけ（自動更新で何度も出さない）
   const welcomed = useRef(false)
   // きせかえ・へやの画面（開いているときはどちらのタブか）
   const [wardrobe,     setWardrobe]     = useState<WardrobeTab | null>(null)
@@ -119,7 +120,7 @@ export default function App() {
       setSlime(data)
       setSlimeAlert(data.status === 'dying' || data.status === 'hungry')
     } catch (e) {
-      // 10秒ごとの自動更新でも呼ばれるので、通知は出さず前の値を残す（初回だけ別で扱う）
+      // 自動更新でも呼ばれるので、通知は出さず前の値を残す（初回だけ別で扱う）
       console.warn('スライムの取得に失敗', e)
     }
   }, [])
@@ -135,8 +136,8 @@ export default function App() {
     fetchSlime()
     fetchLook()
     apiJson<{ theme: string }>('/api/room').then(d => setTheme(d.theme)).catch(() => {})
-    const id = setInterval(fetchSlime, 10000)
-    return () => clearInterval(id)
+    // 見えている間だけ1分ごとに取り直す。裏から戻ったらすぐ取り直す（#173）
+    return startVisiblePolling(fetchSlime, 60_000)
   }, [session, fetchSlime, fetchLook])
 
   // 久しぶりに開いたら、スライムが跳ねて迎える（#106）。弱っていても責めず、また一緒にやろうと誘うだけ
