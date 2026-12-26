@@ -215,6 +215,8 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
           ))}
           {todayCount > slots && <span className="tomato-more">+{todayCount - slots}</span>}
         </span>
+        {/* 自分で決めた目標に届いた日（#135）。届かなくても何も出さない */}
+        {todayCount >= dailyGoal && <span className="goal-done">★たっせい</span>}
         {streak >= 1 && (
           <span className="timer-streak">
             <Icon name="fire" size="1em" className="icon-inline" />連続{streak}回

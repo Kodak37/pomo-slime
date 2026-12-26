@@ -5,7 +5,7 @@ import { isSoundOn } from './sound'
 
 export type SoundName =
   | 'tap' | 'select' | 'tab' | 'start' | 'error'
-  | 'food' | 'play' | 'train' | 'pet' | 'squish' | 'unlock'
+  | 'food' | 'play' | 'train' | 'pet' | 'squish' | 'unlock' | 'goal'
 
 let ctx: AudioContext | null = null
 function audio(): AudioContext | null {
@@ -92,6 +92,13 @@ export const SOUNDS: Record<SoundName, { notes: Note[]; noise?: { at: number; le
   // スライムをつかんだ: ぷにっと下がる音
   squish: { notes: [{ at: 0, len: 0.12, freq: 420, to: 180, type: 'sine', vol: 0.09 }] },
   // 新しいものが増えた: きらきらの分散和音
+  // 1日の目標に届いた（#135）: ド・ミ・ソ・ド と上がって、最後の高いドを長くのばすファンファーレ
+  goal:   { notes: [
+    ...[523, 659, 784].map((f, i) => ({ at: i * 0.11, len: 0.1, freq: f, vol: 0.05 })),
+    { at: 0.33, len: 0.12, freq: 1047, vol: 0.05 },
+    { at: 0.48, len: 0.1, freq: 784, vol: 0.045 },
+    { at: 0.6, len: 0.38, freq: 1047, type: 'triangle' as const, vol: 0.06 },
+  ] },
   unlock: { notes: [784, 988, 1175, 1568, 1976].map((f, i) => ({ at: i * 0.06, len: 0.18, freq: f, type: 'triangle' as const, vol: 0.05 })) },
 }
 

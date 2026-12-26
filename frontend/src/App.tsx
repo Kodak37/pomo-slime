@@ -17,6 +17,7 @@ import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
 import { CARES, careMessage, talkLine, type Care, type CareResult, type Form } from './lib/care'
 import { playSE } from './lib/se'
+import { getDailyGoal } from './lib/prefs'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
@@ -70,7 +71,7 @@ export default function App() {
   // 今回の集中でする世話。最初は前回と同じものを選んでおく（そのまま1タップで始められるように）
   const [care,         setCare]         = useState<Care | null>(null)
   // スライムの反応（世話・触れ合いのあと）
-  const [reaction,     setReaction]     = useState<{ key: number; text: string; ms?: number } | undefined>()
+  const [reaction,     setReaction]     = useState<{ key: number; text: string; ms?: number; celebrate?: boolean } | undefined>()
   // おかえりは1回開くごとに1度だけ（10秒ごとの更新で何度も出さない）
   const welcomed = useRef(false)
   // きせかえ・へやの画面（開いているときはどちらのタブか）
@@ -173,11 +174,20 @@ export default function App() {
       setSlime(next)
       const added  = prev ? newlyUnlocked(prev.pomodoroCount, next.pomodoroCount) : []
       const msg = next.result ? careMessage(next.name, next.result) : `おつかれさま！${next.name}が元気になった`
-      showNotif(added.length > 0 ? `${msg}。${added.join('・')}がふえた` : msg)
-      // 世話の音のあとに、増えたものがあればきらきら
+      // 自分で決めた1日の目標に、この回でちょうど届いたか（#135）。届かなくても何も起きない
+      const goal = getDailyGoal()
+      const reachedGoal = !!prev && (prev.todayCount ?? 0) < goal && (next.todayCount ?? 0) >= goal
+      const parts = [msg]
+      if (added.length > 0) parts.push(`${added.join('・')}がふえた`)
+      if (reachedGoal) parts.push(`きょうのもくひょう${goal}回たっせい！`)
+      showNotif(parts.join('。'))
+      // 世話の音のあとに、増えたものがあればきらきら、目標に届いたらファンファーレ
       if (next.result) playSE(next.result.care)
       if (added.length > 0) setTimeout(() => playSE('unlock'), 700)
-      setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
+      if (reachedGoal) setTimeout(() => playSE('goal'), added.length > 0 ? 1400 : 800)
+      setReaction(reachedGoal
+        ? { key: Date.now(), text: 'やったー！もくひょうたっせい！', ms: 4500, celebrate: true }
+        : { key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
     } catch (e) {
       // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
       notifyError(e)

@@ -717,3 +717,16 @@ body {
 .log-care-bar { height: 10px; background: var(--c-surface-2); border: 1px solid var(--c-line); }
 .log-care-bar > span { display: block; height: 100%; background: var(--c-accent); }
 .log-care-count { text-align: right; font-family: var(--num-font); font-size: 11px; }
+
+/* 1日の目標に届いたときの紙吹雪（#135） */
+.confetti { position: absolute; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+.confetti span {
+  position: absolute; top: -12px; width: 8px; height: 8px;
+  animation-name: confetti-fall; animation-timing-function: steps(14); animation-iteration-count: 2;
+}
+@keyframes confetti-fall {
+  from { transform: translateY(0) rotate(0deg); }
+  to   { transform: translateY(560px) rotate(270deg); }
+}
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+.goal-done { display: inline-flex; align-items: center; gap: 2px; color: var(--c-accent); font-weight: 700; font-size: var(--fs-s); }

@@ -56,6 +56,8 @@ const SCREENS = [
   { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean&count=30',   tab: 'ホーム' },
   { id: 'theme-sakura', label: 'テーマ: 桜の部屋', query: '?theme=sakura&count=60',  tab: 'ホーム' },
   { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night&count=100',  tab: 'ホーム' },
+  // 1日の目標に届いた回の終わり（#135）。終了時刻を過ぎたタイマーを置いて開き、その場で集中を終える（デモは今日3回、目標4回）
+  { id: 'goal-done', label: '1日の目標に届いたとき', tab: 'ホーム', finishWork: true },
   // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
   { id: 'running',  label: '集中中',       tab: 'ホーム', click: 'はじめる' },
 ]
@@ -114,6 +116,14 @@ for (const vp of VIEWPORTS) {
     if (s.clearSeen) {
       await page.addInitScript(() => localStorage.removeItem('pomo-slime:seen-forms'))
     }
+    if (s.finishWork) {
+      await page.addInitScript(() => {
+        if (sessionStorage.getItem('shot-finish')) return
+        sessionStorage.setItem('shot-finish', '1')
+        localStorage.setItem('pomo-slime:daily-goal', '4')
+        localStorage.setItem('pomo-slime:timer', JSON.stringify({ phase: 'work', durationMin: 25, endAt: Date.now() + 1500, seconds: 2 }))
+      })
+    }
     if (s.fresh) {
       await page.addInitScript(() => {
         sessionStorage.setItem('shot-fresh', '1')
@@ -139,6 +149,8 @@ for (const vp of VIEWPORTS) {
         await page.getByRole('button', { name }).or(page.getByRole('tab', { name, exact: true })).first().click()
         await page.waitForTimeout(600)
       }
+      // タイマーが終わって、お祝いが出るまで待つ（紙吹雪は4.5秒で消える）
+      if (s.finishWork) await page.waitForTimeout(2200)
       // Webフォントは使う文字の範囲ごとに後から読み込まれる（日本語フォントは特に分割が細かい）。
       // 画面の文字が全部そろうまで待ってから撮る
       await page.waitForLoadState('networkidle')
@@ -158,6 +170,10 @@ for (const vp of VIEWPORTS) {
       shots.push({ id: s.id, label: s.label, viewport: vp.id, file })
     } catch (e) {
       console.error(`撮影失敗: ${s.id} (${vp.id}): ${e.message}`)
+    }
+    if (s.finishWork) {
+      // 休憩のタイマーが残ると後の画面が休憩中になるので消す
+      await page.evaluate(() => localStorage.removeItem('pomo-slime:timer')).catch(() => {})
     }
     if (s.clearSeen) {
       // 後の画面で「ずかんにのった」のお知らせが割り込まないよう、全部見た状態に戻す

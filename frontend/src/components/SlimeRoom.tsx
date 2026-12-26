@@ -39,7 +39,7 @@ interface Props {
   /** 部屋の高さ（CSSの値）。ホームではタイマーの上に収まる高さにする */
   height?: string
   /** スライムの反応（世話・触れ合いのあと）。key が変わるたびに、ひとことを出して少し跳ねる */
-  reaction?: { key: number; text: string; ms?: number }
+  reaction?: { key: number; text: string; ms?: number; celebrate?: boolean }
   /** きせかえ・へやの画面を開く */
   onOpenWardrobe?: (tab: 'outfit' | 'room') => void
   /** スライムずかん（#87）を開く */
@@ -190,6 +190,23 @@ export function RoomFurniture({ ids }: { ids: number[] }) {
 
 
 // ────────────── メインコンポーネント ──────────────
+// 1日の目標に届いたときの紙吹雪（#135）。ドット絵に合わせて四角い粒を降らせる。並びは毎回同じ
+const CONFETTI_COLORS = ['var(--c-accent)', 'var(--c-good)', '#f9a8d4', '#fde68a', '#93c5fd']
+function Confetti() {
+  return (
+    <div className="confetti" aria-hidden="true">
+      {Array.from({ length: 24 }).map((_, i) => (
+        <span key={i} style={{
+          left: `${(i * 37) % 100}%`,
+          background: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+          animationDelay: `${(i % 6) * 0.18}s`,
+          animationDuration: `${1.8 + (i % 4) * 0.35}s`,
+        }} />
+      ))}
+    </div>
+  )
+}
+
 export function SlimeRoom({
   slime, bodyColor = '#4ade80', starColor = '', hatType = 'none', themeId = 'warm',
   onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe, onOpenBook,
@@ -220,10 +237,13 @@ export function SlimeRoom({
 
   // 世話・触れ合いの反応: しばらくひとことを出して跳ねる
   const [reacting, setReacting] = useState<string | null>(null)
+  // 1日の目標に届いたときは、紙吹雪を降らせる（#135）
+  const [celebrating, setCelebrating] = useState(false)
   useEffect(() => {
     if (!reaction) return
     setReacting(reaction.text)
-    const id = setTimeout(() => setReacting(null), reaction.ms ?? 2200)
+    setCelebrating(!!reaction.celebrate)
+    const id = setTimeout(() => { setReacting(null); setCelebrating(false) }, reaction.ms ?? 2200)
     return () => clearTimeout(id)
   }, [reaction])
 
@@ -331,6 +351,7 @@ export function SlimeRoom({
     >
       <RoomDecorations themeId={themeId} />
       <RoomFurniture ids={slime.unlocks?.furniture ?? []} />
+      {celebrating && <Confetti />}
 
 
       {/* ────── HUD: 上部 ────── */}
