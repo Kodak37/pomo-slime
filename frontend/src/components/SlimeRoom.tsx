@@ -452,7 +452,8 @@ export function SlimeRoom({
           left:   `${pos.x}%`,
           top:    `${pos.y}%`,
           transform: `translate(-50%, -100%) scale(${isDragging ? 1.15 : 1})`,
-          zIndex: isDragging ? 20 : 10,
+          // おきゃくさん（z 11、#161）より手前（下）にいるときだけ前に出す。奥にいるときは、おきゃくさんとふきだしが隠れない
+          zIndex: isDragging ? 20 : pos.y > 84 ? 12 : 10,
           transition: isDragging
             ? 'transform 0.1s'
             : 'left 0.06s linear, top 0.06s linear, transform 0.2s',
