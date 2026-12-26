@@ -16,7 +16,7 @@ const state = {
     pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
     mood: 64, weight: 50, form: 'round', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
     // 育ち（#139）: 直近7日間の世話の点数（今日=7点…6日前=1点）と、そこから決まる姿
-    week: { food: 12, play: 10, train: 9 }, growth: 'round',
+    week: { food: 12, play: 10, train: 9 }, weekCount: { food: 2, play: 2, train: 2 }, growth: 'round',
     // ?pet=1 で休憩中（触れ合える）状態から始まる
     petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
     // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり、#106）
@@ -65,7 +65,12 @@ if (formParam && CONDITION_STATE[formParam]) {
 }
 if (formParam && GROWTH_WEEK[formParam]) {
   const [food, play, train] = GROWTH_WEEK[formParam]
-  Object.assign(state.slime, { week: { food, play, train }, growth: formParam, form: formParam })
+  const n = (v: number) => Math.round(v / 5)
+  Object.assign(state.slime, { week: { food, play, train }, weekCount: { food: n(food), play: n(play), train: n(train) }, growth: formParam, form: formParam })
+}
+// ?decline=1 で、今日まだ集中しておらず、明日は手前の姿にもどりそうな状態にする（#137）
+if (new URLSearchParams(location.search).get('decline')) {
+  Object.assign(state.slime, { week: { food: 0, play: 0, train: 22 }, weekCount: { food: 0, play: 0, train: 4 }, growth: 'muscle', form: 'muscle', todayCount: 0, lastCare: 'train' })
 }
 // ?seen=all でずかんを全部見た状態にする
 if (new URLSearchParams(location.search).get('seen') === 'all') {
@@ -126,6 +131,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
     s.week[pendingCare as 'food'] += 7
+    s.weekCount[pendingCare as 'food'] += 1
     s.growth = calcGrowth(s.week.food, s.week.play, s.week.train)
     Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, s.growth), lastCare: pendingCare, petsLeft: 3, lastDoneAt: new Date().toISOString() })
     s.care[pendingCare as 'food'] += 1

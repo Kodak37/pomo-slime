@@ -36,6 +36,8 @@ interface Props {
   hatType?: string
   themeId?: string
   onNameUpdate: (name: string) => void
+  /** 次に起きること（あと何回で姿が変わるか・明日もどりそうか、#137） */
+  growthHint?: string
   /** 部屋の高さ（CSSの値）。ホームではタイマーの上に収まる高さにする */
   height?: string
   /** スライムの反応（世話・触れ合いのあと）。key が変わるたびに、ひとことを出して少し跳ねる */
@@ -195,7 +197,7 @@ export function RoomFurniture({ ids }: { ids: number[] }) {
 // ────────────── メインコンポーネント ──────────────
 export function SlimeRoom({
   slime, bodyColor = '#4ade80', starColor = '', hatType = 'none', themeId = 'warm',
-  onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe, onOpenBook,
+  onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe, onOpenBook, growthHint,
 }: Props) {
   const roomRef        = useRef<HTMLDivElement>(null)
   const [editing, setEditing]       = useState(false)
@@ -381,6 +383,11 @@ export function SlimeRoom({
           {timeMsg && (
             <div style={{ marginTop: 8, fontFamily: 'var(--ui-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
               {timeMsg}
+            </div>
+          )}
+          {growthHint && (
+            <div className="growth-hint">
+              <Icon name="slime" size="1em" className="icon-inline" />{growthHint}
             </div>
           )}
         </div>
