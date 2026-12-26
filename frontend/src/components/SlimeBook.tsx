@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FORM_BOOK, formArt, originalArt } from '../art/slimeArt'
+import { FORM_BOOK, formArt } from '../art/slimeArt'
 import { mergeSeen, seenForms } from '../lib/formBook'
 import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { SlimeFigure } from './SlimeFigure'
@@ -28,7 +28,7 @@ export function SlimeBook({ bodyColor, starColor = '', serverSeen, onClose }: { 
       <div className="book-grid">
         {FORM_BOOK.map(f => {
           const known = seen.has(f.form)
-          const art = f.form === 'happy' ? originalArt('move') : formArt(f.form)
+          const art = formArt(f.form, true)
           return (
             <div key={f.form} className={`pixel-box book-card${known ? '' : ' is-unknown'}`}>
               <SlimeFigure art={art} size={72} filter={known ? filter : SILHOUETTE} starFilter={known ? starColorFilter(starColor) : SILHOUETTE} cheekFilter={known ? cheekColorFilter(starColor) : SILHOUETTE} />

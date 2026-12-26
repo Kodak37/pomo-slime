@@ -55,7 +55,9 @@ type Slime struct {
 	Unlocks        Unlocks     `json:"unlocks"`          // 集中した回数で解放された家具・着せ替え・テーマ
 	Mood           int         `json:"mood"`             // ごきげん（UpdatedAt 時点）
 	Weight         int         `json:"weight"`           // 体つき 0=ひきしまる〜100=ぽっちゃり
-	Form           string      `json:"form"`             // 今の姿（calcForm）
+	Form           string      `json:"form"`             // 今見えている姿（calcForm）。おなか・ごきげんが空っぽに近いと、その様子
+	Growth         string      `json:"growth"`           // 育ちの姿（#139）。直近7日間の世話で決まる
+	Week           CareCount   `json:"week"`             // 直近7日間の世話の点数（今日=7点…6日前=1点）。育ちのもと
 	Care           CareCount   `json:"care"`             // これまでにした世話の回数
 	LastCare       string      `json:"lastCare"`         // 前回選んだ世話（次も最初からこれを選んでおく）
 	PetsLeft       int         `json:"petsLeft"`         // 今の休憩で、あと何回触れ合えるか（休憩中でなければ0）
@@ -102,19 +104,21 @@ func GetSlime(userID string) (*Slime, error) {
 					OR s.pomodoro_started_at IS NOT NULL
 				THEN pomodoro_streak ELSE 0 END,
 			(SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id),
-			array_to_string(seen_forms, ',')
-		FROM slimes s WHERE user_id = $1
+			array_to_string(seen_forms, ','),
+			g.g_food, g.g_play, g.g_train
+		FROM slimes s `+growthSQL+` WHERE s.user_id = $1
 	`, userID)
 	s := &Slime{}
 	var seen string
 	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
 		&s.Mood, &s.Weight, &s.Care.Food, &s.Care.Play, &s.Care.Train, &s.LastCare, &s.PetsLeft,
-		&s.TodayCount, &s.Streak, &s.LastDoneAt, &seen); err != nil {
+		&s.TodayCount, &s.Streak, &s.LastDoneAt, &seen, &s.Week.Food, &s.Week.Play, &s.Week.Train); err != nil {
 		return nil, err
 	}
 	s.Status = calcStatus(s.Hunger)
 	s.Unlocks = unlocksFor(s.PomodoroCount)
-	s.Form = calcForm(s.Hunger, s.Mood, s.Weight)
+	s.Growth = calcGrowth(s.Week.Food, s.Week.Play, s.Week.Train)
+	s.Form = calcForm(s.Hunger, s.Mood, s.Growth)
 	s.SeenForms = splitSeen(seen)
 	if !slices.Contains(s.SeenForms, s.Form) {
 		// 今の姿を初めて見た。同時に開いていても二重に入らないよう、まだないときだけ足す

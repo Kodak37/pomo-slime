@@ -17,10 +17,10 @@ describe('formBook', () => {
 
 describe('mergeSeen（#118）', () => {
   it('アカウントの記録とこの端末の記録を合わせる', () => {
-    const all = mergeSeen(['happy', 'chubby'], new Set(['melted'] as const))
-    expect([...all].sort()).toEqual(['chubby', 'happy', 'melted'])
+    const all = mergeSeen(['muscle', 'chubby'], new Set(['melted'] as const))
+    expect([...all].sort()).toEqual(['chubby', 'melted', 'muscle'])
   })
   it('サーバーの記録がなくても端末の記録は残る', () => {
-    expect([...mergeSeen(undefined, new Set(['fit'] as const))]).toEqual(['fit'])
+    expect([...mergeSeen(undefined, new Set(['bouncy'] as const))]).toEqual(['bouncy'])
   })
 })

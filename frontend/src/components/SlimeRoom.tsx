@@ -52,13 +52,16 @@ const FLOOR_MAX_Y = 88  // 床エリアの下限（%）。ボトムバー分を�
 
 // 姿ごとの歩く速さ。とけているときはほとんど動かない
 const SPEED: Record<Form, number> = {
-  melted: 0.03, hungry: 0.12, sulky: 0.14, chubby: 0.18, normal: 0.28, fit: 0.6, happy: 0.82,
+  melted: 0.03, hungry: 0.12, sulky: 0.14,
+  dossiri: 0.14, chubby: 0.18, nonbiri: 0.24, round: 0.32, king: 0.36,
+  muscle: 0.6, gorigori: 0.7, bouncy: 0.82, kirakira: 0.9,
 }
 
 // ひとことの色（よい・わるい・ふつう）
 const FORM_COLOR: Record<Form, string> = {
-  melted: 'var(--c-bad)', hungry: 'var(--c-bad)', sulky: 'var(--c-text-sub)',
-  chubby: 'var(--c-text-sub)', normal: 'var(--c-text-sub)', fit: 'var(--c-good)', happy: 'var(--c-good)',
+  melted: 'var(--c-bad)', hungry: 'var(--c-bad)', sulky: 'var(--c-text-sub)', nonbiri: 'var(--c-text-sub)',
+  muscle: 'var(--c-good)', chubby: 'var(--c-good)', bouncy: 'var(--c-good)', round: 'var(--c-good)',
+  gorigori: 'var(--c-good)', dossiri: 'var(--c-good)', kirakira: 'var(--c-good)', king: 'var(--c-good)',
 }
 
 
@@ -210,7 +213,7 @@ export function SlimeRoom({
   const idleScheduled         = useRef(false)
 
   // 姿は絵そのもので表す（#87）。色は着せ替えの色だけ
-  const form: Form = slime.form ?? 'normal'
+  const form: Form = slime.form ?? 'nonbiri'
   const imgFilter  = slimeColorFilter(bodyColor)
   const timeMsg    = calcTimeMsg(slime.hunger, slime.updatedAt)
   const isCritical = slime.status === 'hungry' || slime.status === 'dying'
