@@ -22,16 +22,15 @@ export function originalArt(name: 'idle' | 'jump' | 'move'): SlimeArt {
 }
 
 // 描いてある姿の絵（public/slime/sprites/form-*.png）
-type DrawnForm = 'normal' | 'melted' | 'hungry' | 'chubby' | 'fit' | 'sulky'
+// 育ちの姿（#139）は、scripts/gen_slime_forms.py が姿ごとに描き起こしている（#140）
+type DrawnForm = Form | 'normal' | 'fit'
 
-// 育ちの姿（#139）に当てる絵。新しい姿の絵は #140 で描き起こすまで、近い絵を仮に使う。
-// 'move' は元の歩く絵（ぴょんぴょん跳ねる）
 const ART_OF: Record<Form, DrawnForm | 'move'> = {
   melted: 'melted', hungry: 'hungry', sulky: 'sulky',
-  nonbiri: 'normal', round: 'normal', king: 'normal',
-  muscle: 'fit', gorigori: 'fit',
-  chubby: 'chubby', dossiri: 'chubby',
-  bouncy: 'move', kirakira: 'move',
+  nonbiri: 'nonbiri', round: 'round', king: 'king',
+  muscle: 'muscle', gorigori: 'gorigori',
+  chubby: 'chubby', dossiri: 'dossiri',
+  bouncy: 'bouncy', kirakira: 'kirakira',
 }
 
 export function drawnArt(form: DrawnForm): SlimeArt {

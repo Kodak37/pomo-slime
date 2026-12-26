@@ -25,5 +25,37 @@ export const FORM_HEAD: Record<string, { headTop: number; headCenterX: number }>
   "sulky": {
     "headTop": 0.25,
     "headCenterX": 0.5031
+  },
+  "nonbiri": {
+    "headTop": 0.2188,
+    "headCenterX": 0.4969
+  },
+  "muscle": {
+    "headTop": 0.1562,
+    "headCenterX": 0.5
+  },
+  "gorigori": {
+    "headTop": 0.125,
+    "headCenterX": 0.4969
+  },
+  "dossiri": {
+    "headTop": 0.25,
+    "headCenterX": 0.4969
+  },
+  "bouncy": {
+    "headTop": 0.1094,
+    "headCenterX": 0.5
+  },
+  "kirakira": {
+    "headTop": 0.1016,
+    "headCenterX": 0.5
+  },
+  "round": {
+    "headTop": 0.25,
+    "headCenterX": 0.5
+  },
+  "king": {
+    "headTop": 0.1953,
+    "headCenterX": 0.4969
   }
 }
