@@ -751,7 +751,7 @@ body {
 .fb-kinds { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 .fb-kind { padding: 8px 12px; font-size: var(--fs-s); background: var(--c-surface-2); color: var(--c-text-sub); border-color: var(--c-line); }
 .fb-kind.is-on { color: var(--c-accent); border-color: var(--c-accent); background: rgba(242, 162, 58, 0.14); }
-.fb-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 96px; padding: 10px; font-family: var(--text-font); font-size: var(--fs-m); line-height: 1.6; color: var(--c-text); background: rgba(0,0,0,0.35); border: 2px solid var(--c-line); outline: none; }
+.fb-text { width: 100%; box-sizing: border-box; resize: vertical; min-height: 96px; padding: 10px; font-family: var(--text-font); font-size: 16px; line-height: 1.6; color: var(--c-text); background: rgba(0,0,0,0.35); border: 2px solid var(--c-line); outline: none; }
 .fb-text:focus { border-color: var(--c-accent); }
 .fb-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
 .fb-count { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); }
@@ -782,3 +782,9 @@ body {
 /* ずかんのおきゃくさん */
 .book-section { grid-column: 1 / -1; margin-top: var(--sp-3); }
 .book-guest-art { height: 48px; }
+
+/* キーボードで操作できるように（#170）。iPhone は16pxより小さい入力欄にフォーカスすると画面を拡大してしまうので、入力欄は16px */
+.name-btn { display: block; padding: 0; margin-bottom: 10px; border: 0; background: none; font-family: var(--ui-font); font-size: 13px; color: var(--c-text-sub); cursor: pointer; text-align: left; }
+.name-btn:focus-visible, .guest:focus-visible { outline: 3px dashed var(--c-text); outline-offset: 3px; }
+.name-input { font-family: var(--ui-font); font-size: 16px; color: var(--c-text); background: rgba(0,0,0,0.6); border: 1px solid var(--c-line-strong); padding: 3px 8px; outline: none; width: 130px; }
+.name-input:focus { border-color: var(--c-accent); }

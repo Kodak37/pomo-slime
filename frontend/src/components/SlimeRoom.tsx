@@ -401,23 +401,22 @@ export function SlimeRoom({
                 onKeyDown={e => { if (e.key === 'Enter') saveName(); if (e.key === 'Escape') setEditing(false) }}
                 maxLength={12}
                 autoFocus
-                style={{
-                  fontFamily: 'var(--ui-font)', fontSize: 10,
-                  color: 'var(--c-text)', background: 'rgba(0,0,0,0.6)',
-                  border: '1px solid var(--c-line-strong)', padding: '4px 8px',
-                  outline: 'none', width: 120,
-                }}
+                aria-label="スライムの名前"
+                className="name-input"
               />
-              <button onClick={saveName}    className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10, background: 'var(--c-accent)', color: 'var(--c-on-accent)', borderColor: 'var(--c-accent)' }}>✓</button>
-              <button onClick={() => setEditing(false)} className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10 }}>✕</button>
+              <button onClick={saveName} aria-label="名前を保存" className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10, background: 'var(--c-accent)', color: 'var(--c-on-accent)', borderColor: 'var(--c-accent)' }}>✓</button>
+              <button onClick={() => setEditing(false)} aria-label="名前の変更をやめる" className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10 }}>✕</button>
             </div>
           ) : (
-            <div
+            // キーボードと読み上げでも名前を変えられるよう、ボタンにする（#170）
+            <button
+              type="button"
+              className="name-btn"
+              aria-label={`名前を変える（今は「${slime.name}」）`}
               onClick={() => { setNameInput(slime.name); setEditing(true) }}
-              style={{ fontFamily: 'var(--ui-font)', fontSize: 13, color: 'var(--c-text-sub)', cursor: 'pointer', marginBottom: 10 }}
             >
               {slime.name} <Icon name="pencil" size="1em" className="icon-inline" />
-            </div>
+            </button>
           )}
 
           <StatBar label="おなか" value={slime.hunger} segs={segs} />
