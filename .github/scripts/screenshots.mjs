@@ -14,6 +14,8 @@ const SCREENS = [
   { id: 'onboarding', label: '初めての案内', fresh: true },
   { id: 'onboarding-3', label: '初めての案内（3枚目）', fresh: true, click: ['つぎへ', 'つぎへ'] },
   { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },
+  // 開いた直後の1画面。「はじめる」が画面の外なら下に帯が出る（#133）
+  { id: 'home-first', label: 'ホーム（開いた直後の1画面）', tab: 'ホーム' },
   { id: 'log',      label: 'きろく',       tab: 'きろく' },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
   { id: 'outfit',   label: '着せ替え（からだの色）', tab: 'ホーム', click: 'きせかえ' },

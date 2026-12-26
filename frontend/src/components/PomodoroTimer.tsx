@@ -19,6 +19,8 @@ interface Props {
   onBreakStart?: () => void
   /** 作業タイマーが動いているかどうかが変わったとき（作業中はほかのタブに移れないようにするため） */
   onRunningChange?: (running: boolean) => void
+  /** 今回の世話の名前（「ごはん」など）。「はじめる」が画面の外にあるとき、下に出す帯に入れる（#133） */
+  startLabel?: string
 }
 
 const BREAK_SEC = 5 * 60
@@ -55,7 +57,7 @@ function announce(message: string) {
   if (isSoundOn()) playBeep()
 }
 
-export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange }: Props) {
+export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange, startLabel }: Props) {
   // 前回の状態があれば引き継ぐ。動いていたなら、閉じていた間も時間は進んでいる
   const [saved] = useState(loadTimer)
   const [durationMin, setDurationMin] = useState(saved?.durationMin ?? 25)
@@ -157,6 +159,18 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
     }
     setEndAt(Date.now() + seconds * 1000)
   }
+  // 「はじめる」ボタンが画面に見えているか。見えていないときだけ、画面の下に始める帯を出す（#133）。
+  // 帯の高さぶん下を狭めて判定し、ボタンが帯に隠れている間は帯を出したままにする
+  const mainBtnRef = useRef<HTMLButtonElement>(null)
+  const [mainVisible, setMainVisible] = useState(true)
+  useEffect(() => {
+    const el = mainBtnRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    const io = new IntersectionObserver(([e]) => setMainVisible(e.isIntersecting), { rootMargin: '0px 0px -84px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
   function reset()  { playSE('tap'); setEndAt(null); setPhase('work'); setSeconds(workSec) }
 
   // 設定ボタンは停止中の作業フェーズしか表示されないので、残り時間も一緒に更新してよい
@@ -176,7 +190,11 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   // 今日のトマト: 目安の4個（1セット）までは空き枠も見せ、超えたら増やす。画面が崩れないよう12個まで
   const slots = Math.min(12, Math.max(dailyGoal, todayCount))
 
+  // 帯は、作業フェーズを最初から始められるときだけ出す（集中中・休憩中・一時停止中は出さない）
+  const showStartBar = !!startLabel && !running && isWork && seconds === workSec && !mainVisible
+
   return (
+    <>
     <div ref={cardRef} className={`pixel-box timer-card ${isWork ? 'is-work' : 'is-break'} ${running ? 'is-running' : ''}`}>
       <div className="timer-phase"><Icon name={isWork ? 'timer' : 'cup'} size="1.1em" />{isWork ? '作業タイム' : '休憩タイム'}</div>
 
@@ -191,7 +209,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
       </div>
 
       <div className="timer-actions">
-        <button onClick={toggle} className={`pixel-btn timer-main ${running ? 'is-pause' : ''}`}>
+        <button ref={mainBtnRef} onClick={toggle} className={`pixel-btn timer-main ${running ? 'is-pause' : ''}`}>
           {running ? '⏸ 一時停止' : '▶ はじめる'}<kbd className="kbd-hint">Space</kbd>
         </button>
         <button onClick={reset} className="pixel-btn btn-ghost">↺ リセット</button>
@@ -222,5 +240,13 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
         )}
       </div>
     </div>
+      {showStartBar && (
+        <div className="start-bar">
+          <button onClick={toggle} className="pixel-btn timer-main start-bar-btn">
+            ▶ {startLabel}で はじめる<small>{durationMin}分</small>
+          </button>
+        </div>
+      )}
+    </>
   )
 }
