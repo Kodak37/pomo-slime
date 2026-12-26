@@ -736,3 +736,6 @@ body {
 
 /* 次に起きること（#137）。あと何回で姿が変わるか */
 .growth-hint { margin-top: 6px; font-family: var(--ui-font); font-size: 11px; color: var(--c-accent); max-width: 240px; line-height: 1.5; }
+
+/* 集中中の「終わったら何の世話になるか」（#147）。数字の邪魔をしないよう小さく、うすく */
+.timer-promise { font-family: var(--ui-font); font-size: var(--fs-s); color: var(--c-text-sub); text-align: center; margin-top: -6px; }
