@@ -26,7 +26,8 @@ META_TS = os.path.join(ROOT, 'frontend', 'src', 'art', 'slimeSprites.ts')
 
 GAP = 2           # コマの間のすき間（拡大したときに隣のコマがにじまないように）
 ORIGINALS = ['idle', 'jump', 'move']
-FORMS = ['normal', 'melted', 'hungry', 'chubby', 'fit', 'sulky']
+FORMS = ['normal', 'melted', 'hungry', 'chubby', 'fit', 'sulky',
+         'nonbiri', 'muscle', 'gorigori', 'dossiri', 'bouncy', 'kirakira', 'round', 'king']
 BODY_CX = 66      # 元の絵の体の中心の列
 
 

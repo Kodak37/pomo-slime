@@ -74,14 +74,59 @@ func applyCare(care string, hunger, mood, weight, amount int) (int, int, int) {
 	return clamp100(hunger), clamp100(mood), clamp100(weight)
 }
 
-// calcForm は今の姿。状態ごとの絵（#87）を選ぶもとになる。優先度の高いものから決める
+// 育ち（#139、docs/VISION.md「また開く理由」）。今の姿は、直近7日間（日本時間の日付）の世話の量と内訳で決まる。
+// 古い日ほど軽く数える: 今日の1回は7点、昨日は6点 … 6日前は1点、7日前からは0点。
+// 単純に7日分を足すと、1日にまとめてやった分が7日後に一度に抜け、何もしていない日に急に姿が落ちる。重みをつけて、なだらかに変わるようにした。
+// 毎日1回なら 7+6+…+1 = 28点。
+const (
+	growthDays   = 7
+	growthStage1 = 21 // これ以上で1段目（今日3回、または毎日1回弱）
+	growthStage2 = 70 // これ以上で2段目（毎日2〜3回）
+)
+
+// 育ちの姿。いちばん下は「のんびり」。たまごに戻る・いなくなる、はない
+const (
+	GrowthNonbiri  = "nonbiri"  // のんびり
+	GrowthMuscle   = "muscle"   // ムキムキ（トレーニングが半分以上）
+	GrowthChubby   = "chubby"   // ぽっちゃり（ごはんが半分以上）
+	GrowthBouncy   = "bouncy"   // ぴょんぴょん（あそぶが半分以上）
+	GrowthRound    = "round"    // まんまる（どれも半分未満）
+	GrowthGorigori = "gorigori" // ゴリゴリ（ムキムキの2段目）
+	GrowthDossiri  = "dossiri"  // どっしり（ぽっちゃりの2段目）
+	GrowthKirakira = "kirakira" // きらきら（ぴょんぴょんの2段目）
+	GrowthKing     = "king"     // まんまるキング（まんまるの2段目）
+)
+
+// calcGrowth は、重みつきで数えた世話の点数（ごはん・あそぶ・トレーニング）から、育ちの姿を決める。
+// 一番多い世話が全体の半分以上なら、その世話の姿。同点やどれも半分未満なら、まんまる
+func calcGrowth(food, play, train int) string {
+	total := food + play + train
+	if total < growthStage1 {
+		return GrowthNonbiri
+	}
+	kind := GrowthRound
+	switch {
+	case train*2 >= total && train > food && train > play:
+		kind = GrowthMuscle
+	case food*2 >= total && food > train && food > play:
+		kind = GrowthChubby
+	case play*2 >= total && play > food && play > train:
+		kind = GrowthBouncy
+	}
+	if total < growthStage2 {
+		return kind
+	}
+	return map[string]string{
+		GrowthMuscle: GrowthGorigori, GrowthChubby: GrowthDossiri, GrowthBouncy: GrowthKirakira, GrowthRound: GrowthKing,
+	}[kind]
+}
+
+// calcForm は今見えている姿。おなかやごきげんが空っぽに近いときは、育ちに関係なくその様子が出る
+// （世話をすればすぐ戻る）。それ以外は育ちの姿
 //   - melted: おなかがほぼ空（溶けてぺたんとなる。いなくなりはしない）
 //   - hungry: おなかが空いている
 //   - sulky: ごきげんが悪い
-//   - chubby / fit: 体つき
-//   - happy: おなかもごきげんも十分
-//   - normal
-func calcForm(hunger, mood, weight int) string {
+func calcForm(hunger, mood int, growth string) string {
 	switch {
 	case hunger < 15:
 		return "melted"
@@ -89,15 +134,26 @@ func calcForm(hunger, mood, weight int) string {
 		return "hungry"
 	case mood < 30:
 		return "sulky"
-	case weight >= 75:
-		return "chubby"
-	case weight <= 25:
-		return "fit"
-	case hunger >= 60 && mood >= 60:
-		return "happy"
 	}
-	return "normal"
+	return growth
 }
+
+// growthSQL は、直近7日間の世話を重みつきで数える（GetSlime の FROM に LATERAL で付ける）。
+// 日付は日本時間で区切る。今日=7点 … 6日前=1点
+const growthSQL = `LEFT JOIN LATERAL (
+	SELECT
+		COALESCE(SUM(w) FILTER (WHERE care = 'food'), 0)  AS g_food,
+		COALESCE(SUM(w) FILTER (WHERE care = 'play'), 0)  AS g_play,
+		COALESCE(SUM(w) FILTER (WHERE care = 'train'), 0) AS g_train,
+		COUNT(*) FILTER (WHERE care = 'food')  AS c_food,
+		COUNT(*) FILTER (WHERE care = 'play')  AS c_play,
+		COUNT(*) FILTER (WHERE care = 'train') AS c_train
+	FROM (
+		SELECT care, 7 - ((NOW() AT TIME ZONE 'Asia/Tokyo')::date - (l.completed_at AT TIME ZONE 'Asia/Tokyo')::date) AS w
+		FROM pomodoro_logs l
+		WHERE l.user_id = s.user_id AND l.completed_at >= NOW() - INTERVAL '8 days'
+	) x WHERE w BETWEEN 1 AND 7
+) g ON TRUE`
 
 // petWindowSQL / petLimitSQL は GetSlime の SQL に埋める定数
 var (

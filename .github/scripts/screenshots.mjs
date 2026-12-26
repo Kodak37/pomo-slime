@@ -30,11 +30,22 @@ const SCREENS = [
   { id: 'break-pet',  label: '休憩中（なでられる）',       query: '?pet=1', tab: 'ホーム', click: 'なでる' },
   { id: 'break-talk', label: '休憩中に話しかけた（はらぺこ）', query: '?pet=1&form=hungry', tab: 'ホーム', click: '話しかける' },
   // スライムの姿（#87）と、ずかん
-  { id: 'form-melted', label: '姿: とけちゃった', query: '?form=melted', tab: 'ホーム' },
-  { id: 'form-hungry', label: '姿: はらぺこ',     query: '?form=hungry', tab: 'ホーム' },
-  { id: 'form-chubby', label: '姿: ぽっちゃり',   query: '?form=chubby&outfit=5', tab: 'ホーム' },
-  { id: 'form-fit',    label: '姿: ひきしまった', query: '?form=fit', tab: 'ホーム' },
-  { id: 'form-sulky',  label: '姿: しょんぼり',   query: '?form=sulky', tab: 'ホーム' },
+  { id: 'form-melted', label: '様子: とけちゃった', query: '?form=melted', tab: 'ホーム' },
+  { id: 'form-hungry', label: '様子: はらぺこ',     query: '?form=hungry', tab: 'ホーム' },
+  { id: 'form-sulky',  label: '様子: しょんぼり',   query: '?form=sulky', tab: 'ホーム' },
+  // 次に起きること（#137）: 部屋のおなか・ごきげんの下に1行
+  { id: 'growth-next',    label: '次に起きること（トレーニングを選んだとき）', tab: 'ホーム', clickSelector: '[role=radio]:has-text("トレーニング")' },
+  { id: 'growth-decline', label: '次に起きること（明日もどりそうなとき）', query: '?decline=1', tab: 'ホーム' },
+  // 育ちの姿（#139・#140）: 直近7日間の世話で決まる
+  { id: 'form-nonbiri',  label: '育ち: のんびり',     query: '?form=nonbiri', tab: 'ホーム' },
+  { id: 'form-muscle',   label: '育ち: ムキムキ',     query: '?form=muscle', tab: 'ホーム' },
+  { id: 'form-chubby',   label: '育ち: ぽっちゃり',   query: '?form=chubby&outfit=5', tab: 'ホーム' },
+  { id: 'form-bouncy',   label: '育ち: ぴょんぴょん', query: '?form=bouncy', tab: 'ホーム' },
+  { id: 'form-round',    label: '育ち: まんまる',     query: '?form=round', tab: 'ホーム' },
+  { id: 'form-gorigori', label: '育ち: ゴリゴリ',     query: '?form=gorigori&outfit=7', tab: 'ホーム' },
+  { id: 'form-dossiri',  label: '育ち: どっしり',     query: '?form=dossiri', tab: 'ホーム' },
+  { id: 'form-kirakira', label: '育ち: きらきら',     query: '?form=kirakira&outfit=8', tab: 'ホーム' },
+  { id: 'form-king',     label: '育ち: まんまるキング', query: '?form=king&outfit=5', tab: 'ホーム' },
   { id: 'book',        label: 'スライムずかん（全部見た）', query: '?seen=all', tab: 'ホーム', click: 'ずかん' },
   // 同じブラウザで先に ?seen=all を撮るので、この端末の記録を消してから撮る（アカウントの記録だけが出る、#118）
   { id: 'book-first',  label: 'スライムずかん（この端末では初めて）', tab: 'ホーム', click: 'ずかん', clearSeen: true },

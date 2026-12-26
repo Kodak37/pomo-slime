@@ -21,25 +21,49 @@ export function originalArt(name: 'idle' | 'jump' | 'move'): SlimeArt {
   return { sprite: name, ...ORIGINAL }
 }
 
-export function formArt(form: Exclude<Form, 'happy'>): SlimeArt {
+// 描いてある姿の絵（public/slime/sprites/form-*.png）
+// 育ちの姿（#139）は、scripts/gen_slime_forms.py が姿ごとに描き起こしている（#140）
+type DrawnForm = Form | 'normal' | 'fit'
+
+const ART_OF: Record<Form, DrawnForm | 'move'> = {
+  melted: 'melted', hungry: 'hungry', sulky: 'sulky',
+  nonbiri: 'nonbiri', round: 'round', king: 'king',
+  muscle: 'muscle', gorigori: 'gorigori',
+  chubby: 'chubby', dossiri: 'dossiri',
+  bouncy: 'bouncy', kirakira: 'kirakira',
+}
+
+export function drawnArt(form: DrawnForm): SlimeArt {
   const head = FORM_HEAD[form] ?? FORM_HEAD.normal
   return { sprite: `form-${form}`, aspect: FORM_GIF_SIZE.w / FORM_GIF_SIZE.h, ...head }
+}
+
+/** 姿の絵（止まっているとき） */
+export function formArt(form: Form, moving = false): SlimeArt {
+  const a = ART_OF[form] ?? 'normal'
+  if (a === 'move') return originalArt(moving ? 'move' : 'jump')
+  return drawnArt(a)
 }
 
 /** 今の姿と、動いているか・反応しているかから、使う絵を決める */
 export function slimeArtFor(form: Form, moving: boolean, reacting: boolean): SlimeArt {
   if (reacting) return originalArt('jump')
-  if (form === 'happy') return originalArt(moving ? 'move' : 'jump')
-  return formArt(form)
+  return formArt(form, moving)
 }
 
-// イラスト帳（#87）に並べる姿。説明は「どうするとこの姿になるか」
+// ずかん（#87・#139）に並べる姿。説明は「どうするとこの姿になるか」のヒント。
+// 育ちの姿は直近7日間の世話で決まる（今日の1回が一番重く、古い日ほど軽い）
 export const FORM_BOOK: { form: Form; name: string; how: string }[] = [
-  { form: 'normal', name: 'ふつう',         how: 'いつものスライム' },
-  { form: 'happy',  name: 'ごきげん',       how: 'おなかもごきげんも、たっぷりのとき' },
-  { form: 'chubby', name: 'ぽっちゃり',     how: 'おなかいっぱいなのに、ごはんをあげつづけると' },
-  { form: 'fit',    name: 'ひきしまった',   how: 'トレーニングをたくさんすると' },
-  { form: 'sulky',  name: 'しょんぼり',     how: 'しばらくあそんでもらえないと' },
-  { form: 'hungry', name: 'はらぺこ',       how: 'おなかがすいてくると' },
-  { form: 'melted', name: 'とけちゃった',   how: 'おなかがからっぽになると。世話をすれば戻る' },
+  { form: 'nonbiri',  name: 'のんびり',         how: 'さいしょの姿。集中が少ない週はここに戻る' },
+  { form: 'muscle',   name: 'ムキムキ',         how: 'この1週間、トレーニングを多めにすると' },
+  { form: 'chubby',   name: 'ぽっちゃり',       how: 'この1週間、ごはんを多めにすると' },
+  { form: 'bouncy',   name: 'ぴょんぴょん',     how: 'この1週間、あそぶを多めにすると' },
+  { form: 'round',    name: 'まんまる',         how: 'この1週間、3つの世話をバランスよくすると' },
+  { form: 'gorigori', name: 'ゴリゴリ',         how: 'ムキムキのまま、毎日たくさん集中すると' },
+  { form: 'dossiri',  name: 'どっしり',         how: 'ぽっちゃりのまま、毎日たくさん集中すると' },
+  { form: 'kirakira', name: 'きらきら',         how: 'ぴょんぴょんのまま、毎日たくさん集中すると' },
+  { form: 'king',     name: 'まんまるキング',   how: 'まんまるのまま、毎日たくさん集中すると' },
+  { form: 'sulky',    name: 'しょんぼり',       how: 'しばらくあそんでもらえないと' },
+  { form: 'hungry',   name: 'はらぺこ',         how: 'おなかがすいてくると' },
+  { form: 'melted',   name: 'とけちゃった',     how: 'おなかがからっぽになると。世話をすれば戻る' },
 ]

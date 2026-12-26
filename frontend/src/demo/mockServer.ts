@@ -2,6 +2,7 @@
 // バックエンドとSupabaseなしで全画面を表示するため、/api/* を手元の仮データで返す。
 // CIのスクリーンショット撮影（.github/workflows/pr-screenshots.yml）で使う。
 import { unlocksFor } from '../lib/unlocks'
+import { calcGrowth } from '../lib/care'
 
 type Json = Record<string, unknown> | unknown[]
 
@@ -13,13 +14,15 @@ const state = {
     id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
     // ?count=30 のように指定すると、その回数集中した状態で始まる（部屋の育ち方をスクショで見るため）
     pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
-    mood: 64, weight: 50, form: 'happy', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
+    mood: 64, weight: 50, form: 'round', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
+    // 育ち（#139）: 直近7日間の世話の点数（今日=7点…6日前=1点）と、そこから決まる姿
+    week: { food: 12, play: 10, train: 9 }, weekCount: { food: 2, play: 2, train: 2 }, growth: 'round',
     // ?pet=1 で休憩中（触れ合える）状態から始まる
     petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
     // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり、#106）
     lastDoneAt: minutesAgo(Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 40) as string | null,
     // ずかん（#118）: アカウントに残っている、これまでに見た姿
-    seenForms: ['normal', 'happy', 'hungry'] as string[],
+    seenForms: ['nonbiri', 'round', 'hungry'] as string[],
     result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
   // ?theme=forest のように指定すると、そのテーマで始まる（スクショCIでテーマごとに撮るため）
@@ -47,18 +50,31 @@ const state = {
   })),
 }
 
-// ?form=melted のように指定すると、その姿で始まる（状態ごとの絵をスクショで見るため）
-const FORM_STATE: Record<string, [number, number, number]> = {
-  melted: [8, 50, 50], hungry: [25, 50, 50], sulky: [60, 15, 50], chubby: [90, 70, 85], fit: [80, 70, 15], happy: [85, 80, 50], normal: [50, 50, 50],
+// ?form=melted のように指定すると、その姿で始まる（姿ごとの絵をスクショで見るため）
+// 様子（とけた・はらぺこ・しょんぼり）は、おなか・ごきげんで決まる
+const CONDITION_STATE: Record<string, [number, number]> = { melted: [8, 50], hungry: [25, 50], sulky: [60, 15] }
+// 育ちの姿（#139）は、直近7日間の世話の点数で決まる
+const GROWTH_WEEK: Record<string, [number, number, number]> = {
+  nonbiri: [5, 4, 3], muscle: [5, 4, 20], chubby: [20, 5, 4], bouncy: [5, 20, 4], round: [12, 10, 9],
+  gorigori: [10, 10, 60], dossiri: [60, 10, 10], kirakira: [10, 60, 10], king: [25, 25, 25],
 }
 const formParam = new URLSearchParams(location.search).get('form')
-if (formParam && FORM_STATE[formParam]) {
-  const [h, m, w] = FORM_STATE[formParam]
-  Object.assign(state.slime, { hunger: h, mood: m, weight: w, form: formParam })
+if (formParam && CONDITION_STATE[formParam]) {
+  const [h, m] = CONDITION_STATE[formParam]
+  Object.assign(state.slime, { hunger: h, mood: m, form: formParam })
+}
+if (formParam && GROWTH_WEEK[formParam]) {
+  const [food, play, train] = GROWTH_WEEK[formParam]
+  const n = (v: number) => Math.round(v / 5)
+  Object.assign(state.slime, { week: { food, play, train }, weekCount: { food: n(food), play: n(play), train: n(train) }, growth: formParam, form: formParam })
+}
+// ?decline=1 で、今日まだ集中しておらず、明日は手前の姿にもどりそうな状態にする（#137）
+if (new URLSearchParams(location.search).get('decline')) {
+  Object.assign(state.slime, { week: { food: 0, play: 0, train: 22 }, weekCount: { food: 0, play: 0, train: 4 }, growth: 'muscle', form: 'muscle', todayCount: 0, lastCare: 'train' })
 }
 // ?seen=all でずかんを全部見た状態にする
 if (new URLSearchParams(location.search).get('seen') === 'all') {
-  localStorage.setItem('pomo-slime:seen-forms', JSON.stringify(Object.keys(FORM_STATE)))
+  localStorage.setItem('pomo-slime:seen-forms', JSON.stringify([...Object.keys(CONDITION_STATE), ...Object.keys(GROWTH_WEEK)]))
 }
 
 // ?outfit=5 のように指定すると、その着せ替えを着た状態で始まる（帽子の見え方をスクショで見るため）
@@ -84,8 +100,8 @@ function applyCare(care: string, h: number, m: number, w: number, a = 25): [numb
   if (care === 'train') { w -= Math.floor(a / 2); h -= Math.floor(a / 3); m += Math.floor(a / 5) }
   return [clamp(h), clamp(m), clamp(w)]
 }
-function calcForm(h: number, m: number, w: number) {
-  return h < 15 ? 'melted' : h < 35 ? 'hungry' : m < 30 ? 'sulky' : w >= 75 ? 'chubby' : w <= 25 ? 'fit' : h >= 60 && m >= 60 ? 'happy' : 'normal'
+function calcForm(h: number, m: number, growth: string) {
+  return h < 15 ? 'melted' : h < 35 ? 'hungry' : m < 30 ? 'sulky' : growth
 }
 
 function ok(body: Json, status = 200): Response {
@@ -114,12 +130,15 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
-    Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, w), lastCare: pendingCare, petsLeft: 3, lastDoneAt: new Date().toISOString() })
+    s.week[pendingCare as 'food'] += 7
+    s.weekCount[pendingCare as 'food'] += 1
+    s.growth = calcGrowth(s.week.food, s.week.play, s.week.train)
+    Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, s.growth), lastCare: pendingCare, petsLeft: 3, lastDoneAt: new Date().toISOString() })
     s.care[pendingCare as 'food'] += 1
     s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
   if (method === 'POST' && path === '/api/pet') {
     if (s.petsLeft <= 0) return ok({ error: 'pet_not_now' }, 409)
-    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.weight); return ok(s)
+    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); return ok(s)
   }
   if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/equip$/))) {
     const id = Number(m[1])

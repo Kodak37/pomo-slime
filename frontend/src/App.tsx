@@ -15,7 +15,7 @@ import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
-import { CARES, careMessage, talkLine, type Care, type CareResult, type Form } from './lib/care'
+import { CARES, careMessage, growthHint, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
@@ -39,12 +39,21 @@ interface SlimeData {
   updatedAt: string; happinessBonus: number
   unlocks: Unlocks
   mood: number; weight: number; form: Form
+  /** 育ちの姿（#139）。直近7日間の世話で決まる */
+  growth?: Growth
+  /** 直近7日間の世話の点数（今日=7点…6日前=1点） */
+  week?: Record<Care, number>
+  /** 直近7日間の世話の回数（重みなし） */
+  weekCount?: Record<Care, number>
   care: Record<Care, number>; lastCare: Care; petsLeft: number
   seenForms?: string[]
   result?: CareResult
   /** 最後に集中を終えた時刻（まだなければ null） */
   lastDoneAt?: string | null
 }
+
+// 前に見た育ちの姿（#139）。変わっていたら知らせる
+const GROWTH_KEY = 'pomo-slime:last-growth'
 
 // これより長く間が空いてから開いたら「おかえり」と迎える（#106）。毎日使う人には出ない長さ
 const WELCOME_BACK_MS = 20 * 60 * 60 * 1000
@@ -135,11 +144,28 @@ export default function App() {
     showNotif(`${slime.name}はまってたよ。いっしょにやろう`, 6000)
   }, [slime])
 
+  // 育ちの姿が前に開いたときと変わっていたら、理由が分かるように知らせる（#139）。
+  // 日付が変わって古い日の世話が軽くなり、何もしていないのに姿が変わることがあるため
+  const growth = slime?.growth
+  const slimeName = slime?.name
+  useEffect(() => {
+    if (!growth) return
+    const prev = localStorage.getItem(GROWTH_KEY) as Growth | null
+    localStorage.setItem(GROWTH_KEY, growth)
+    if (!prev || prev === growth) return
+    const name = FORM_BOOK.find(f => f.form === growth)?.name
+    if (!name) return
+    const up = growthStage(growth) >= growthStage(prev)
+    setTimeout(() => showNotif(up
+      ? `この1週間の世話で、${slimeName}は「${name}」になった！`
+      : `最近は集中が少なめなので、${slimeName}は「${name}」にもどった。また世話をすると育つよ`, 5000), 1200)
+  }, [growth, slimeName])
+
   // イラスト帳: 今の姿を「見た」として記録する。初めて見た姿なら知らせる
   useEffect(() => {
     if (!slime?.form) return
-    markSeen('normal')
-    if (markSeen(slime.form) && slime.form !== 'normal') {
+    markSeen('nonbiri')
+    if (markSeen(slime.form) && slime.form !== 'nonbiri') {
       const name = FORM_BOOK.find(f => f.form === slime.form)?.name
       if (name) setTimeout(() => showNotif(`ずかんに「${name}」がのった`), 3200)
     }
@@ -170,13 +196,19 @@ export default function App() {
     const prev = slime
     try {
       const next = await apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' })
+      // 育ちの姿が変わったら、終わったときのお知らせで一緒に伝える（開いたときのお知らせとは重ねない）
+      const grew = next.growth && prev?.growth && next.growth !== prev.growth ? FORM_BOOK.find(f => f.form === next.growth)?.name : undefined
+      if (next.growth) localStorage.setItem(GROWTH_KEY, next.growth)
       setSlime(next)
       const added  = prev ? newlyUnlocked(prev.pomodoroCount, next.pomodoroCount) : []
       const msg = next.result ? careMessage(next.name, next.result) : `おつかれさま！${next.name}が元気になった`
-      showNotif(added.length > 0 ? `${msg}。${added.join('・')}がふえた` : msg)
+      const parts = [msg]
+      if (grew) parts.push(`${next.name}は「${grew}」に育った！`)
+      if (added.length > 0) parts.push(`${added.join('・')}がふえた`)
+      showNotif(parts.join('。'), grew ? 5000 : 3000)
       // 世話の音のあとに、増えたものがあればきらきら
       if (next.result) playSE(next.result.care)
-      if (added.length > 0) setTimeout(() => playSE('unlock'), 700)
+      if (added.length > 0 || grew) setTimeout(() => playSE('unlock'), 700)
       setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
     } catch (e) {
       // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
@@ -322,6 +354,9 @@ export default function App() {
             reaction={reaction}
             onOpenWardrobe={setWardrobe}
             onOpenBook={() => setShowBook(true)}
+            growthHint={slime.week && slime.weekCount
+              ? growthHint(slime.week, slime.weekCount, care ?? slime.lastCare ?? 'food', slime.todayCount ?? 0)
+              : undefined}
           />
           </Suspense>
         </div>

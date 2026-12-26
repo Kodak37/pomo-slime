@@ -30,21 +30,83 @@ func TestApplyCare(t *testing.T) {
 
 func TestCalcForm(t *testing.T) {
 	cases := []struct {
-		hunger, mood, weight int
-		want                 string
+		hunger, mood int
+		want         string
 	}{
-		{10, 90, 50, "melted"},
-		{30, 90, 50, "hungry"},
-		{80, 20, 50, "sulky"},
-		{80, 80, 80, "chubby"},
-		{80, 80, 20, "fit"},
-		{80, 80, 50, "happy"},
-		{50, 50, 50, "normal"},
+		{10, 90, "melted"},
+		{30, 90, "hungry"},
+		{80, 20, "sulky"},
+		{80, 80, GrowthMuscle},
 	}
 	for _, c := range cases {
-		if got := calcForm(c.hunger, c.mood, c.weight); got != c.want {
-			t.Errorf("calcForm(%d,%d,%d) = %s, want %s", c.hunger, c.mood, c.weight, got, c.want)
+		if got := calcForm(c.hunger, c.mood, GrowthMuscle); got != c.want {
+			t.Errorf("calcForm(%d,%d) = %s, want %s", c.hunger, c.mood, got, c.want)
 		}
+	}
+}
+
+// 育ち（#139）: 重みつきの点数の量で段階、内訳で枝分かれ
+func TestCalcGrowth(t *testing.T) {
+	cases := []struct {
+		name              string
+		food, play, train int
+		want              string
+	}{
+		{"何もしていない", 0, 0, 0, GrowthNonbiri},
+		{"少しだけ（今日2回）", 7, 7, 0, GrowthNonbiri},
+		{"今日3回トレーニング", 0, 0, 21, GrowthMuscle},
+		{"ごはんが半分", 14, 7, 7, GrowthChubby},
+		{"あそぶが多い", 7, 21, 0, GrowthBouncy},
+		{"ばらばら", 10, 10, 10, GrowthRound},
+		{"ごはんとトレーニングが同点", 14, 0, 14, GrowthRound},
+		{"たくさんトレーニング", 10, 10, 60, GrowthGorigori},
+		{"たくさんごはん", 50, 10, 10, GrowthDossiri},
+		{"たくさんあそぶ", 10, 50, 10, GrowthKirakira},
+		{"たくさん、ばらばら", 25, 25, 25, GrowthKing},
+	}
+	for _, c := range cases {
+		if got := calcGrowth(c.food, c.play, c.train); got != c.want {
+			t.Errorf("%s: calcGrowth(%d,%d,%d) = %s, want %s", c.name, c.food, c.play, c.train, got, c.want)
+		}
+	}
+}
+
+// 育ち（#139）: 記録から直近7日を、古い日ほど軽く数える。7日前の記録は数えない
+func TestGrowthFromLogs(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+	add := func(daysAgo int, care string, n int) {
+		for i := 0; i < n; i++ {
+			if _, err := db.DB.Exec(`INSERT INTO pomodoro_logs (user_id, duration_min, coins_earned, care, completed_at)
+				VALUES ($1, 25, 0, $2, (date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') + INTERVAL '12 hours'
+					- make_interval(days => $3)) AT TIME ZONE 'Asia/Tokyo')`, uid, care, daysAgo); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	add(0, CareTrain, 1) // 7点
+	add(1, CareTrain, 1) // 6点
+	add(6, CareFood, 1)  // 1点
+	add(7, CareFood, 5)  // 数えない
+	s, err := GetSlime(uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Week != (CareCount{Food: 1, Play: 0, Train: 13}) {
+		t.Fatalf("重みつきの点数がちがう: %+v", s.Week)
+	}
+	if s.WeekCount != (CareCount{Food: 1, Play: 0, Train: 2}) {
+		t.Fatalf("回数がちがう: %+v", s.WeekCount)
+	}
+	if s.Growth != GrowthNonbiri {
+		t.Fatalf("21点未満はのんびりのはず: %s", s.Growth)
+	}
+	add(0, CareTrain, 1) // 合わせて21点
+	if s, err = GetSlime(uid); err != nil {
+		t.Fatal(err)
+	}
+	if s.Growth != GrowthMuscle {
+		t.Fatalf("トレーニングが多いのでムキムキのはず: %s (%+v)", s.Growth, s.Week)
 	}
 }
 

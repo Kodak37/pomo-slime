@@ -36,6 +36,8 @@ interface Props {
   hatType?: string
   themeId?: string
   onNameUpdate: (name: string) => void
+  /** 次に起きること（あと何回で姿が変わるか・明日もどりそうか、#137） */
+  growthHint?: string
   /** 部屋の高さ（CSSの値）。ホームではタイマーの上に収まる高さにする */
   height?: string
   /** スライムの反応（世話・触れ合いのあと）。key が変わるたびに、ひとことを出して少し跳ねる */
@@ -52,13 +54,16 @@ const FLOOR_MAX_Y = 88  // 床エリアの下限（%）。ボトムバー分を�
 
 // 姿ごとの歩く速さ。とけているときはほとんど動かない
 const SPEED: Record<Form, number> = {
-  melted: 0.03, hungry: 0.12, sulky: 0.14, chubby: 0.18, normal: 0.28, fit: 0.6, happy: 0.82,
+  melted: 0.03, hungry: 0.12, sulky: 0.14,
+  dossiri: 0.14, chubby: 0.18, nonbiri: 0.24, round: 0.32, king: 0.36,
+  muscle: 0.6, gorigori: 0.7, bouncy: 0.82, kirakira: 0.9,
 }
 
 // ひとことの色（よい・わるい・ふつう）
 const FORM_COLOR: Record<Form, string> = {
-  melted: 'var(--c-bad)', hungry: 'var(--c-bad)', sulky: 'var(--c-text-sub)',
-  chubby: 'var(--c-text-sub)', normal: 'var(--c-text-sub)', fit: 'var(--c-good)', happy: 'var(--c-good)',
+  melted: 'var(--c-bad)', hungry: 'var(--c-bad)', sulky: 'var(--c-text-sub)', nonbiri: 'var(--c-text-sub)',
+  muscle: 'var(--c-good)', chubby: 'var(--c-good)', bouncy: 'var(--c-good)', round: 'var(--c-good)',
+  gorigori: 'var(--c-good)', dossiri: 'var(--c-good)', kirakira: 'var(--c-good)', king: 'var(--c-good)',
 }
 
 
@@ -192,7 +197,7 @@ export function RoomFurniture({ ids }: { ids: number[] }) {
 // ────────────── メインコンポーネント ──────────────
 export function SlimeRoom({
   slime, bodyColor = '#4ade80', starColor = '', hatType = 'none', themeId = 'warm',
-  onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe, onOpenBook,
+  onNameUpdate, height = 'calc(100vh - 155px)', reaction, onOpenWardrobe, onOpenBook, growthHint,
 }: Props) {
   const roomRef        = useRef<HTMLDivElement>(null)
   const [editing, setEditing]       = useState(false)
@@ -210,7 +215,7 @@ export function SlimeRoom({
   const idleScheduled         = useRef(false)
 
   // 姿は絵そのもので表す（#87）。色は着せ替えの色だけ
-  const form: Form = slime.form ?? 'normal'
+  const form: Form = slime.form ?? 'nonbiri'
   const imgFilter  = slimeColorFilter(bodyColor)
   const timeMsg    = calcTimeMsg(slime.hunger, slime.updatedAt)
   const isCritical = slime.status === 'hungry' || slime.status === 'dying'
@@ -378,6 +383,11 @@ export function SlimeRoom({
           {timeMsg && (
             <div style={{ marginTop: 8, fontFamily: 'var(--ui-font)', fontSize: 11, color: isCritical ? 'var(--c-bad)' : 'var(--c-text-faint)', maxWidth: 240 }}>
               {timeMsg}
+            </div>
+          )}
+          {growthHint && (
+            <div className="growth-hint">
+              <Icon name="slime" size="1em" className="icon-inline" />{growthHint}
             </div>
           )}
         </div>
