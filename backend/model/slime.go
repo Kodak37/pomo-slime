@@ -64,6 +64,8 @@ type Slime struct {
 	PetsLeft       int         `json:"petsLeft"`         // 今の休憩で、あと何回触れ合えるか（休憩中でなければ0）
 	Result         *CareResult `json:"result,omitempty"` // 集中を終えた直後だけ: した世話と変化
 	SeenForms      []string    `json:"seenForms"`        // ずかん（#118）: これまでに見た姿。今の姿も含む
+	Guest          string      `json:"guest"`            // 今日来ているおきゃくさん（#136）。今日の集中が GuestThreshold 回に届いていなければ空
+	SeenGuests     []string    `json:"seenGuests"`       // これまでに会ったおきゃくさん（ずかんに残る）
 	LastDoneAt     *time.Time  `json:"lastDoneAt"`       // 最後に集中を終えた時刻（まだなければ null）。久しぶりに開いたときの「おかえり」に使う（#106）
 }
 
@@ -105,15 +107,15 @@ func GetSlime(userID string) (*Slime, error) {
 					OR s.pomodoro_started_at IS NOT NULL
 				THEN pomodoro_streak ELSE 0 END,
 			(SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id),
-			array_to_string(seen_forms, ','),
+			array_to_string(seen_forms, ','), array_to_string(seen_guests, ','),
 			g.g_food, g.g_play, g.g_train, g.c_food, g.c_play, g.c_train
 		FROM slimes s `+growthSQL+` WHERE s.user_id = $1
 	`, userID)
 	s := &Slime{}
-	var seen string
+	var seen, seenGuests string
 	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
 		&s.Mood, &s.Weight, &s.Care.Food, &s.Care.Play, &s.Care.Train, &s.LastCare, &s.PetsLeft,
-		&s.TodayCount, &s.Streak, &s.LastDoneAt, &seen, &s.Week.Food, &s.Week.Play, &s.Week.Train,
+		&s.TodayCount, &s.Streak, &s.LastDoneAt, &seen, &seenGuests, &s.Week.Food, &s.Week.Play, &s.Week.Train,
 		&s.WeekCount.Food, &s.WeekCount.Play, &s.WeekCount.Train); err != nil {
 		return nil, err
 	}
@@ -129,6 +131,15 @@ func GetSlime(userID string) (*Slime, error) {
 			return nil, err
 		}
 		s.SeenForms = append(s.SeenForms, s.Form)
+	}
+	s.SeenGuests = splitSeen(seenGuests)
+	s.Guest = guestFor(userID, time.Now(), s.TodayCount)
+	if s.Guest != "" && !slices.Contains(s.SeenGuests, s.Guest) {
+		if _, err := db.DB.Exec(`UPDATE slimes SET seen_guests = array_append(seen_guests, $2)
+			WHERE user_id = $1 AND NOT ($2 = ANY(seen_guests))`, userID, s.Guest); err != nil {
+			return nil, err
+		}
+		s.SeenGuests = append(s.SeenGuests, s.Guest)
 	}
 	return s, nil
 }

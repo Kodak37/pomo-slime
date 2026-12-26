@@ -3,6 +3,8 @@ import { FORM_BOOK, formArt } from '../art/slimeArt'
 import { mergeSeen, seenForms } from '../lib/formBook'
 import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { SlimeFigure } from './SlimeFigure'
+import { PixelArt } from '../art/PixelArt'
+import { GUESTS, GUEST_THRESHOLD } from '../art/guests'
 
 // イラスト帳（#87）: これまでに見たスライムの姿を集める。まだ見ていない姿は影だけ見せ、どうするとなるかのヒントを出す。
 // 「次はこの姿を見てみたい」が、世話（＝集中）を選ぶ理由になる
@@ -10,7 +12,7 @@ import { SlimeFigure } from './SlimeFigure'
 // まだ見ていない姿は影だけ。星も同じ影にする（星だけ色つきで浮かないように）
 const SILHOUETTE = 'brightness(0) opacity(0.45)'
 
-export function SlimeBook({ bodyColor, starColor = '', serverSeen, onClose }: { bodyColor?: string; starColor?: string; serverSeen?: readonly string[]; onClose: () => void }) {
+export function SlimeBook({ bodyColor, starColor = '', serverSeen, serverGuests = [], onClose }: { bodyColor?: string; starColor?: string; serverSeen?: readonly string[]; serverGuests?: readonly string[]; onClose: () => void }) {
   const [seen] = useState(() => mergeSeen(serverSeen, seenForms()))
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
@@ -34,6 +36,18 @@ export function SlimeBook({ bodyColor, starColor = '', serverSeen, onClose }: { 
               <SlimeFigure art={art} size={72} filter={known ? filter : SILHOUETTE} starFilter={known ? starColorFilter(starColor) : SILHOUETTE} cheekFilter={known ? cheekColorFilter(starColor) : SILHOUETTE} />
               <div className="book-name">{known ? f.name : '？？？'}</div>
               <div className="book-how">{f.how}</div>
+            </div>
+          )
+        })}
+        {/* おきゃくさん（#136）: その日に3回集中すると来る。会ったものだけ姿と名前が見える */}
+        <div className="book-title book-section">おきゃくさん <span className="book-count">{GUESTS.filter(g => serverGuests.includes(g.id)).length} / {GUESTS.length}</span></div>
+        {GUESTS.map(g => {
+          const met = serverGuests.includes(g.id)
+          return (
+            <div key={g.id} className={`pixel-box book-card${met ? '' : ' is-unknown'}`} data-testid="book-guest">
+              <PixelArt art={g.art} className="book-guest-art" style={met ? undefined : { filter: SILHOUETTE }} />
+              <div className="book-name">{met ? g.name : '？？？'}</div>
+              <div className="book-how">{met ? `「${g.line}」` : `1日に${GUEST_THRESHOLD}回 集中した日に 来るかも`}</div>
             </div>
           )
         })}
