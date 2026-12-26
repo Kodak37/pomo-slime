@@ -23,6 +23,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   pomodoro_not_started: '開始が記録されていないため、今回は数えられませんでした',
   pomodoro_too_early:   'まだ時間が経っていないため、今回は数えられませんでした',
   invalid_input:        '入力が正しくありません',
+  too_many:             '送れる数を超えました。少し時間をおいてから送ってください',
+  forbidden:            'この画面は管理者だけが見られます',
   not_found:            '見つかりませんでした',
   unauthorized:         'ログインし直してください',
   internal:             'サーバーでエラーが起きました',
