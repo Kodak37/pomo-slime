@@ -101,7 +101,10 @@ MOUTH_BOX = ((OFF + 50, OFF + 59), (56, 63))
 DARK = (48, 49, 68, 255)
 MID = (110, 130, 160, 255)       # 線のふちをなじませる中間の色
 SHINE = (250, 252, 255, 255)
-FACES = {'melted': 'tired', 'hungry': 'half', 'chubby': 'happy', 'fit': 'shine', 'sulky': 'sad'}
+FACES = {'melted': 'tired', 'hungry': 'half', 'chubby': 'happy', 'fit': 'shine', 'sulky': 'sad',
+         # 育ちの姿（#139・#140）
+         'nonbiri': 'calm', 'muscle': 'shine', 'gorigori': 'shine', 'dossiri': 'happy',
+         'bouncy': 'happy', 'kirakira': 'shine', 'round': 'happy', 'king': 'shine'}
 
 
 def lum(c):
@@ -158,7 +161,9 @@ def draw_face(g, eyes, mouth, kind):
     for i, (x0, x1, y0, y1) in enumerate(eyes):
         cx = (x0 + x1) // 2
         mid = (y0 + y1) // 2
-        if kind == 'tired':      # とけた: 力の抜けた横線の目
+        if kind == 'calm':       # のんびり: 目をとじて、ほっとした横線の目
+            put(g, [(x, mid + 1) for x in range(x0 - 1, x1 + 2)], DARK)
+        elif kind == 'tired':      # とけた: 力の抜けた横線の目
             put(g, [(x, mid) for x in range(x0 - 1, x1 + 2)], DARK)
             put(g, [(x, mid + 1) for x in range(x0, x1 + 1)], MID)
         elif kind == 'half':     # はらぺこ: 半分とじた目
@@ -182,7 +187,7 @@ def draw_face(g, eyes, mouth, kind):
             put(g, [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1)], DARK)
             put(g, [(x0 + 1, y0 + 1), (x0 + 2, y0 + 1), (x0 + 1, y0 + 2), (x0 + 2, y0 + 2)], SHINE)
             put(g, [(x1 - 1, y1 - 2)], SHINE)
-    if kind in ('happy', 'shine'):       # 口: にっこり
+    if kind in ('happy', 'shine', 'calm'):       # 口: にっこり
         put(g, [(mx - 3, my - 1), (mx - 2, my), (mx - 1, my + 1), (mx, my + 1), (mx + 1, my + 1), (mx + 2, my), (mx + 3, my - 1)], DARK)
     elif kind == 'sad':                  # 口: への字
         put(g, [(mx - 3, my + 1), (mx - 2, my), (mx - 1, my - 1), (mx, my - 1), (mx + 1, my - 1), (mx + 2, my), (mx + 3, my + 1)], DARK)
@@ -302,6 +307,151 @@ def sulky(frames):
     return out
 
 
+# ── 育ちの姿（#139・#140）──────────────────────────────────
+# 直近7日間の世話で決まる姿。1段目より2段目が「進んだ」と一目で分かるよう、変形を強め、飾りを足す。
+# 飾りは白・灰色で描く（体の色替えは hue-rotate なので、白なら色が変わらない）
+WHITE = (255, 255, 255, 255)
+PALE = (214, 226, 236, 255)
+GRAY = (120, 132, 150, 255)
+
+
+def uniform(sy, sx):
+    """足元を基準に、縦を sy 倍、横を sx 倍"""
+    return body_scale(sy, sx, sx)
+
+
+def sparkle(img, x, y, r=3, color=WHITE):
+    put(img, [(x, y - k) for k in range(1, r + 1)] + [(x, y + k) for k in range(1, r + 1)]
+        + [(x - k, y) for k in range(1, r + 1)] + [(x + k, y) for k in range(1, r + 1)], color)
+    put(img, [(x, y)], WHITE)
+
+
+def arms(img, size, y_frac=0.45):
+    """左右に力こぶ（体の色の丸）。体のふちを探して、その外側にくっつける"""
+    p = img.load()
+    y = int(BASE - (BASE - TOP) * y_frac)
+    row = [x for x in range(W) if p[x, y][3] > 200]
+    if not row:
+        return
+    left, right = min(row), max(row)
+    body = p[(left + right) // 2 - 14, y]
+    edge = p[left, y]
+    for cx, sign in ((left + size // 3, -1), (right - size // 3, 1)):
+        cy = y - size // 2
+        fill, rim = [], []
+        for yy in range(cy - size, cy + size + 1):
+            for xx in range(cx - size, cx + size + 1):
+                d = math.hypot((xx - cx) / size, (yy - cy) / (size * 0.85))
+                if d <= 1:
+                    (rim if d > 0.78 else fill).append((xx, yy))
+        put(img, fill, body)
+        put(img, rim, edge)
+        put(img, [(cx - sign * (size // 3), cy - size // 2)], WHITE)
+
+
+def headband(img):
+    """おでこのはちまき（白）。頭のてっぺんから少し下の行に、体の幅いっぱいに引く"""
+    p = img.load()
+    top = next((y for y in range(H) if sum(1 for x in range(W) if p[x, y][3] > 200) >= 6), TOP)
+    for y in range(top + 17, top + 23):
+        xs = [x for x in range(W) if p[x, y][3] > 200]
+        if xs:
+            put(img, [(x, y) for x in range(min(xs), max(xs) + 1)], WHITE if y < top + 21 else PALE)
+    # 結び目のたれ
+    xs = [x for x in range(W) if p[x, top + 19][3] > 200]
+    if xs:
+        tx = max(xs)
+        put(img, [(tx + 1, top + 19), (tx + 2, top + 20), (tx + 3, top + 21), (tx + 2, top + 22), (tx + 4, top + 22), (tx + 3, top + 23), (tx + 5, top + 23)], WHITE)
+
+
+def nonbiri(frames):
+    return [warp(f, uniform(0.94, 1.06)) for f in frames]
+
+
+def muscle(frames):
+    out = []
+    for f in frames:
+        g = warp(f, body_scale(1.04, 1.1, 0.92))   # 肩が広く、足元が細い
+        arms(g, 8, 0.36)
+        out.append(g)
+    return out
+
+
+def gorigori(frames):
+    out = []
+    for i, f in enumerate(frames):
+        g = warp(f, body_scale(1.08, 1.2, 0.9))
+        arms(g, 11, 0.38)
+        headband(g)
+        if (i // 3) % 4 == 0:
+            sparkle(g, CX + 46, 26, 3)
+        out.append(g)
+    return out
+
+
+def dossiri(frames):
+    def fn(x, y):
+        if y > BASE:
+            return None
+        src_y = BASE - (BASE - y) / 0.9
+        v = max(0.0, min(1.0, (BASE - src_y) / (BASE - TOP)))
+        sx = 1.3 + 0.08 * math.sin(math.pi * v)
+        return (CX + (x - CX) / sx, src_y)
+    return [warp(f, fn) for f in frames]
+
+
+def bouncy(frames):
+    out = []
+    n = len(frames)
+    for i, f in enumerate(frames):
+        g = warp(f, body_scale(1.1, 0.9, 0.96))    # 背が高く、ばねのよう
+        # 足元の、はねた跡の線
+        put(g, [(CX - 34 + k, BASE + 3) for k in range(6)] + [(CX + 29 + k, BASE + 3) for k in range(6)], PALE)
+        # ゆっくり上がる音符
+        y = 34 - (i * 2) % 16
+        x = CX + 40
+        put(g, [(x, y - k) for k in range(7)] + [(x + 1, y - 6), (x + 2, y - 5)], WHITE)
+        put(g, [(x - 2, y), (x - 1, y), (x - 2, y + 1), (x - 1, y + 1), (x - 3, y)], WHITE)
+        out.append(g)
+    return out
+
+
+def kirakira(frames):
+    out = []
+    pos = [(-50, 26, 4), (46, 16, 5), (-44, 62, 3), (54, 58, 4), (8, 6, 3)]
+    for i, f in enumerate(frames):
+        g = warp(f, body_scale(1.12, 0.9, 0.96))
+        for k, (dx, y, r) in enumerate(pos):
+            if (i // 2 + k) % 3 != 0:       # 順番にまたたく
+                sparkle(g, CX + dx, y, r)
+                put(g, [(CX + dx - 1, y - 1), (CX + dx + 1, y - 1), (CX + dx - 1, y + 1), (CX + dx + 1, y + 1)], PALE)
+        out.append(g)
+    return out
+
+
+def round_(frames):
+    return [warp(f, uniform(0.9, 1.14)) for f in frames]
+
+
+def king(frames):
+    out = []
+    n = len(frames)
+    for i, f in enumerate(frames):
+        body = warp(f, uniform(0.98, 1.22))
+        g = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+        # 体のまわりの、ゆっくり回る光の粒（後光）
+        for k in range(12):
+            a = 2 * math.pi * (k / 12 + i / (n * 3))
+            x = int(round(CX + 70 * math.cos(a)))
+            y = int(round(72 + 46 * math.sin(a)))
+            if y < BASE - 2:
+                put(g, [(x + dx, y + dy) for dx in (-2, -1, 0, 1, 2) for dy in (-1, 0, 1) if abs(dx) + abs(dy) <= 2], PALE)
+                put(g, [(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)], WHITE)
+        g.alpha_composite(body)
+        out.append(g)
+    return out
+
+
 def normal(frames):
     return frames
 
@@ -327,7 +477,9 @@ def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     frames, duration = load_frames()
     meta = {}
-    for name, fn in [('normal', normal), ('melted', melted), ('hungry', hungry), ('chubby', chubby), ('fit', fit), ('sulky', sulky)]:
+    for name, fn in [('normal', normal), ('melted', melted), ('hungry', hungry), ('chubby', chubby), ('fit', fit), ('sulky', sulky),
+                     ('nonbiri', nonbiri), ('muscle', muscle), ('gorigori', gorigori), ('dossiri', dossiri),
+                     ('bouncy', bouncy), ('kirakira', kirakira), ('round', round_), ('king', king)]:
         out = with_face(fn, frames, FACES[name]) if name in FACES else fn(frames)
         save_gif(out, os.path.join(OUT_DIR, f'{name}.gif'), duration * (2 if name == 'melted' else 1))
         top, cx = head_of(out[0])
