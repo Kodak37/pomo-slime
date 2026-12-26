@@ -8,29 +8,26 @@
 2026-12-24 にアプリの価値から見直し、コイン・ごはん選び・ミニゲーム・家具ショップをやめた（docs/VISION.md）。
 タスクバーヒーローのようにながら作業で楽しめるコンセプト。
 
-## MVP機能
+## 実装済みの機能（2026-12-26 時点。詳しくは README.md・docs/VISION.md）
 
-- [x] ポモドーロタイマー（25分作業 + 5分休憩）
-- [x] 集中を終えると、集中した分だけスライムが元気になる
-- [x] スライムの表示（GIFアニメーション）
-- [x] 元気メーター（1日で50ずつ減る）
-- [x] 空腹度が0になるとスライムが弱る
-
-### MVP以外で実装済みの機能
-
-- [x] 着せ替え（7種、集中した回数で解放）
-- [x] 家具（7種、集中した回数で決まった場所に置かれる）
-- [x] 部屋テーマ切り替え（5種、集中した回数で解放）
-- [x] ポモドーロログ
-- [x] スライム名前変更
-- [x] 部屋ビュー（スライムが部屋を徘徊）
+- [x] ポモドーロタイマー（5〜60分。終了時刻で計算・通知・音・スペースキー）
+- [x] 世話を選んで集中する（ごはん・あそぶ・トレーニング）。最後まで集中するとその世話がされる
+- [x] おなか・ごきげん（時間で穏やかに減る。空っぽに近いと「はらぺこ」「とけちゃった」「しょんぼり」の姿）
+- [x] 育ちの姿（直近7日間の世話の量と内訳で決まる、#139）と、次に起きることの表示（#137）
+- [x] スライムずかん（見た姿・会ったおきゃくさん）
+- [x] おきゃくさん（その日に3回集中すると、その日だけ部屋に来る、#136）
+- [x] 休憩中の触れ合い（なでる・話しかける）
+- [x] 着せ替え（からだの色・頭の星の色・帽子を別々に）・家具・部屋テーマ（集中した回数で解放）
+- [x] きろく（12週間の記録マス・世話の内訳・時間帯/曜日）
+- [x] ひとこと送る（感想・不具合。管理者は「とどいた声」で見られる、#154）
+- [x] 初めての案内・効果音・スライム名前変更
 
 ## 技術スタック
 
 | 役割 | 技術 |
 |---|---|
 | フロントエンド | React + TypeScript + Vite |
-| スタイル | Tailwind CSS |
+| スタイル | CSS変数のデザイントークン（`src/index.css`）。Tailwind も入っているが、主に素のCSS |
 | バックエンド | Go（REST API） |
 | DB | Supabase の PostgreSQL（`lib/pq` ドライバ） |
 | 認証 | Supabase Auth（フロント: supabase-js / バック: JWT検証） |
@@ -41,28 +38,25 @@
 ## ディレクトリ構成
 
 ```
-hoge/
+pomo-slime/
 ├── backend/
-│   ├── main.go           # ルーティング・静的ファイル配信・PORT対応
-│   ├── handler/          # auth・slime・furniture 等のAPIハンドラー
-│   ├── model/
-│   └── db/
+│   ├── main.go           # ルーティング・PORT対応
+│   ├── static.go         # フロントの配信（/assets/ の欠けは404、index.html はキャッシュしない、#150）
+│   ├── handler/          # APIハンドラー（auth・slime・feedback など）
+│   ├── model/            # care.go（世話・育ち・姿）、guest.go（おきゃくさん）、feedback.go など
+│   └── db/db.go          # スキーマ（何度流しても安全な CREATE/ALTER ... IF NOT EXISTS）
 ├── frontend/
-│   ├── public/
-│   │   └── slime/        # GIFアセット（CC0）
-│   │       ├── idle.gif  # 待機アニメーション（状態: normal/hungry/dying）
-│   │       ├── jump.gif  # ジャンプ（状態: slightly_happy）
-│   │       └── move.gif  # 歩き（状態: happy）
+│   ├── public/slime/     # スライムの GIF（CC0）、forms/（姿ごとの絵）、sprites/（全コマを並べた1枚絵）
 │   ├── src/
-│   │   ├── components/
-│   │   │   ├── SlimeRoom.tsx    # 部屋ビュー（スライム徘徊・HUD）★メイン
-│   │   │   ├── PomodoroTimer.tsx
-│   │   │   ├── Customization.tsx
-│   │   │   ├── RoomSettings.tsx
-│   │   │   ├── PomodoroLog.tsx
-│   │   │   └── Settings.tsx
+│   │   ├── components/   # SlimeRoom（部屋・HUD・おきゃくさん）、PomodoroTimer、SlimeBook（ずかん）、Wardrobe、PomodoroLog、Settings、Feedback など
+│   │   ├── art/          # 自作の文字列ドット絵（家具・アイコン・景色・おきゃくさん）とスライムの絵の対応
+│   │   ├── lib/          # 計算（care.ts の育ち・ヒント、hunger、timerMath など）
+│   │   ├── demo/         # デモモードの仮サーバー（mockServer.ts。?form= ?today= などで状態を変えられる）
 │   │   └── App.tsx
 │   └── package.json
+├── scripts/              # gen_slime_forms.py（姿の絵）、gen_slime_sprites.py（1枚絵）
+├── .github/              # CI・スクショCI（scripts/screenshots.mjs）・本番確認・keep-alive
+├── docs/VISION.md        # 方針
 ├── Dockerfile            # マルチステージビルド（Node→Go→Alpine）
 ├── render.yaml           # Render設定
 └── CLAUDE.md
@@ -105,10 +99,11 @@ main / dev への push と PR で CI（GitHub Actions）が自動実行される
 ## APIエンドポイント（実装済み）
 
 ```
-GET  /api/slime              スライムの状態取得
+GET  /api/slime              スライムの状態取得（姿 form・育ち growth・おきゃくさん guest・ずかん seenForms/seenGuests など）
 PUT  /api/slime/name         名前変更
 POST /api/pomodoro/start     ポモドーロ開始（サーバーが開始時刻を記録）
-POST /api/pomodoro/done      ポモドーロ完了→スライムが元気に・回数+1（解放は GET /api/slime の unlocks）
+POST /api/pomodoro/done      ポモドーロ完了→選んだ世話がされる・回数+1（解放は GET /api/slime の unlocks）
+POST /api/pet                休憩中の触れ合い（休憩中だけ・数回まで）
 GET  /api/logs               ポモドーロ履歴
 GET  /api/outfits            着せ替え一覧
 POST /api/outfits/{id}/equip 着せ替え装備（以前買ったものか、回数で解放されたもの）
@@ -131,7 +126,7 @@ POST /api/admin/feedback/{id}/done  届いた声に「対応した」の印
   - 元の GIF: idle（待機）、jump（ごきげん・反応したとき）、move（ごきげんで歩く）
   - 状態ごとの絵（とけた・はらぺこ・ぽっちゃり・ひきしまった・しょんぼり）は `scripts/gen_slime_forms.py` が元の GIF を変形して作る。表情（目と口）も姿ごとに描きかえる（#103）
   - 画面では GIF ではなく、全コマを並べた1枚絵（`public/slime/sprites/`、`scripts/gen_slime_sprites.py` が作る）を `SlimeFigure` が1コマずつ出す。帽子をコマごとの頭の高さに合わせて動かすため（#97）
-- **スライムの姿**: おなか・ごきげん・体重から決まる（`backend/model/care.go` の calcForm）。詳しくは docs/VISION.md
+- **スライムの姿**: 直近7日間の世話で育ちの姿が決まり（`calcGrowth`）、おなか・ごきげんが空っぽに近いときはその様子が優先される（`calcForm`）。どちらも `backend/model/care.go`。詳しくは docs/VISION.md
 
 ## デプロイ（Render）
 
@@ -150,13 +145,10 @@ POST /api/admin/feedback/{id}/done  届いた声に「対応した」の印
 - [x] DB揮発問題（Supabase の PostgreSQL へ移行して解消）
 - [x] CI導入（GitHub Actions、2026-07-02）
 
-## 将来の拡張（MVPには含めない）
+## 将来の拡張（今は入れない）
 
-- ログイン・ユーザー管理（デプロイ後に必要）
-- スライムの着せ替え追加
-- 食べ物の種類追加（高級エサ）
-- サブスクリプションプラン
-- WebSocketによるリアルタイム更新
+- 見送ったもの・やめたものは docs/VISION.md の「見送ったもの」「やめたまま」にある（コイン・ミニゲーム・家具の自由配置など）
+- サブスクリプションプラン、WebSocketによるリアルタイム更新
 
 ## 作業ルール（Kodakからの指摘・決めたこと）
 
