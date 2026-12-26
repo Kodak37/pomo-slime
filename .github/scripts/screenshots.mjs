@@ -54,6 +54,11 @@ const SCREENS = [
   { id: 'book',        label: 'スライムずかん（全部見た）', query: '?seen=all', tab: 'ホーム', click: 'ずかん' },
   // 同じブラウザで先に ?seen=all を撮るので、この端末の記録を消してから撮る（アカウントの記録だけが出る、#118）
   { id: 'book-first',  label: 'スライムずかん（この端末では初めて）', tab: 'ホーム', click: 'ずかん', clearSeen: true },
+  // おきゃくさん（#136）: 今日3回集中した日だけ部屋に来る。触るとひとこと。会ったものはずかんに残る
+  { id: 'guest',       label: 'おきゃくさん（今日3回集中した日）', query: '?today=3', tab: 'ホーム' },
+  { id: 'guest-talk',  label: 'おきゃくさんに触ったとき', query: '?today=3', tab: 'ホーム', clickSelector: '[data-testid=guest]' },
+  { id: 'guest-hint',  label: 'おきゃくさんまであと1回', query: '?today=2', tab: 'ホーム' },
+  { id: 'book-guest',  label: 'ずかん: おきゃくさん', query: '?today=3', tab: 'ホーム', click: 'ずかん', scrollTo: '[data-testid=book-guest] >> nth=5' },
   // 帽子のある着せ替え（頭にのる位置を確かめる）
   { id: 'hat-crown',  label: '着せ替え: おうじさま',   query: '?outfit=5', tab: 'ホーム' },
   { id: 'hat-santa',  label: '着せ替え: サンタ',       query: '?outfit=6', tab: 'ホーム' },
@@ -170,6 +175,11 @@ for (const vp of VIEWPORTS) {
           .map(fam => document.fonts.load(`16px "${fam.replace(/"/g, "")}"`, text).catch(() => null)))
         await document.fonts.ready
       })
+      // scrollTo は、中でスクロールする一覧（ずかんなど）の下の方を撮るときに、その要素まで動かす
+      if (s.scrollTo) {
+        await page.locator(s.scrollTo).first().scrollIntoViewIfNeeded()
+        await page.waitForTimeout(300)
+      }
       await page.waitForTimeout(300)
       if (s.motion) {
         await shootMotion(page, s, vp)

@@ -770,3 +770,14 @@ body {
 .fb-date { margin-left: auto; color: var(--c-text-faint); }
 .fb-msg { margin: var(--sp-2) 0; font-family: var(--text-font); font-size: var(--fs-s); line-height: 1.7; color: var(--c-text); white-space: pre-wrap; word-break: break-word; }
 .fb-done { padding: 6px 12px; font-size: var(--fs-xs); }
+
+/* おきゃくさん（#136）。部屋の左の床に立って、ゆっくり上下する。触るとひとこと */
+.guest { position: absolute; left: 18%; top: 84%; transform: translate(-50%, -100%); z-index: 9; padding: 0; border: 0; background: none; cursor: pointer; animation: guest-bob 1.6s steps(2, end) infinite; }
+.guest-art { display: block; width: 100%; height: 100%; }
+.guest-bubble { position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; color: var(--c-text); }
+.guest-hint { color: var(--c-text-sub); }
+@keyframes guest-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
+@media (prefers-reduced-motion: reduce) { .guest { animation: none; } }
+/* ずかんのおきゃくさん */
+.book-section { grid-column: 1 / -1; margin-top: var(--sp-3); }
+.book-guest-art { height: 48px; }

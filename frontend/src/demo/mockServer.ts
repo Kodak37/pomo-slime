@@ -13,7 +13,7 @@ const state = {
   slime: {
     id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
     // ?count=30 のように指定すると、その回数集中した状態で始まる（部屋の育ち方をスクショで見るため）
-    pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: 3, streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
+    pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: Number(new URLSearchParams(location.search).get('today') ?? 2), streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
     mood: 64, weight: 50, form: 'round', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
     // 育ち（#139）: 直近7日間の世話の点数（今日=7点…6日前=1点）と、そこから決まる姿
     week: { food: 12, play: 10, train: 9 }, weekCount: { food: 2, play: 2, train: 2 }, growth: 'round',
@@ -23,6 +23,9 @@ const state = {
     lastDoneAt: minutesAgo(Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 40) as string | null,
     // ずかん（#118）: アカウントに残っている、これまでに見た姿
     seenForms: ['nonbiri', 'round', 'hungry'] as string[],
+    // おきゃくさん（#136）: 今日3回集中すると来る。?today=3 で来ている状態から始まる
+    guest: '' as string,
+    seenGuests: ['turtle', 'ghost'] as string[],
     result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
   // 届いた声（#154）。デモの仮データ
@@ -106,6 +109,12 @@ function applyCare(care: string, h: number, m: number, w: number, a = 25): [numb
   if (care === 'train') { w -= Math.floor(a / 2); h -= Math.floor(a / 3); m += Math.floor(a / 5) }
   return [clamp(h), clamp(m), clamp(w)]
 }
+// 今日3回集中したら、おきゃくさん（デモではいつも「ねこ」）が来る
+function visitGuest() {
+  const s = state.slime
+  if (s.todayCount >= 3) { s.guest = 'cat'; if (!s.seenGuests.includes('cat')) s.seenGuests.push('cat') }
+}
+
 function calcForm(h: number, m: number, growth: string) {
   return h < 15 ? 'melted' : h < 35 ? 'hungry' : m < 30 ? 'sulky' : growth
 }
@@ -118,7 +127,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   const s = Object.assign(state.slime, { unlocks: unlocksFor(state.slime.pomodoroCount) })
   let m: RegExpMatchArray | null
   if (method === 'GET'  && path === '/api/config')  return ok({ supabaseUrl: 'https://demo.invalid', supabaseKey: 'demo' })
-  if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); return ok(s) }
+  if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); visitGuest(); return ok(s) }
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
   if (method === 'GET'  && path === '/api/outfits') return ok(state.outfits)
   if (method === 'GET'  && path === '/api/look')    return ok(lookOut())
@@ -157,7 +166,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     s.growth = calcGrowth(s.week.food, s.week.play, s.week.train)
     Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, s.growth), lastCare: pendingCare, petsLeft: 3, lastDoneAt: new Date().toISOString() })
     s.care[pendingCare as 'food'] += 1
-    s.unlocks = unlocksFor(s.pomodoroCount); return ok(s) }
+    s.unlocks = unlocksFor(s.pomodoroCount); visitGuest(); return ok(s) }
   if (method === 'POST' && path === '/api/pet') {
     if (s.petsLeft <= 0) return ok({ error: 'pet_not_now' }, 409)
     s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); return ok(s)
