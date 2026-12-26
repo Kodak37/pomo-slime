@@ -54,6 +54,8 @@ const SCREENS = [
   { id: 'book',        label: 'スライムずかん（全部見た）', query: '?seen=all', tab: 'ホーム', click: 'ずかん' },
   // 同じブラウザで先に ?seen=all を撮るので、この端末の記録を消してから撮る（アカウントの記録だけが出る、#118）
   { id: 'book-first',  label: 'スライムずかん（この端末では初めて）', tab: 'ホーム', click: 'ずかん', clearSeen: true },
+  // 名前の変更（キーボードでも開けるボタン）。入力欄は16px（iPhoneで拡大されない）
+  { id: 'name-edit',   label: '名前を変える', tab: 'ホーム', clickSelector: '.name-btn' },
   // おきゃくさん（#136）: 今日3回集中した日だけ部屋に来る。触るとひとこと。会ったものはずかんに残る
   { id: 'guest',       label: 'おきゃくさん（今日3回集中した日）', query: '?today=3', tab: 'ホーム' },
   { id: 'guest-talk',  label: 'おきゃくさんに触ったとき', query: '?today=3', tab: 'ホーム', clickSelector: '[data-testid=guest]' },
