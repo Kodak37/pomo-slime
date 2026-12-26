@@ -130,3 +130,13 @@ export function growthHint(week: CareNums, count: CareNums, care: Care, doneToda
   }
   return `「${GROWTH_NAME[cur]}」をキープ中`
 }
+
+/** 休憩中に触れ合える時間（分）。サーバーの petWindowMin と同じ */
+export const PET_WINDOW_MIN = 10
+
+/** 触れ合える時間が終わる時刻（ミリ秒）。まだ集中していなければ 0（#176） */
+export function petOpenUntil(lastDoneAt: string | null | undefined): number {
+  if (!lastDoneAt) return 0
+  const t = new Date(lastDoneAt).getTime()
+  return Number.isNaN(t) ? 0 : t + PET_WINDOW_MIN * 60_000
+}

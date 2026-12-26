@@ -17,7 +17,7 @@ import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
 import { guestById } from './art/guests'
 import { startVisiblePolling } from './lib/visiblePoll'
-import { CARES, careMessage, carePromise, growthHint, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
+import { CARES, careMessage, carePromise, growthHint, growthStage, petOpenUntil, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
 import { reloadOnFail } from './lib/reloadOnFail'
 
@@ -139,6 +139,19 @@ export default function App() {
     // 見えている間だけ1分ごとに取り直す。裏から戻ったらすぐ取り直す（#173）
     return startVisiblePolling(fetchSlime, 60_000)
   }, [session, fetchSlime, fetchLook])
+
+  // 触れ合える時間（集中を終えて10分）が過ぎたら、次の取り直しを待たずにボタンを消す（#176）。
+  // 取り直しを1分ごとにしたので、サーバーの値だけだと終わったあとも最大1分ボタンが残り、押すと断られるため
+  const openUntil = petOpenUntil(slime?.lastDoneAt)
+  const [petClosedAt, setPetClosedAt] = useState(0)
+  useEffect(() => {
+    const left = openUntil - Date.now()
+    if (left <= 0) return
+    const t = setTimeout(() => setPetClosedAt(openUntil), left)
+    return () => clearTimeout(t)
+  }, [openUntil])
+  // petsLeft はサーバーが「取り直した時点で時間内か」を見て返す。ここでは、そのあと時間が切れたかだけを見る
+  const petOpen = petClosedAt !== openUntil
 
   // 久しぶりに開いたら、スライムが跳ねて迎える（#106）。弱っていても責めず、また一緒にやろうと誘うだけ
   useEffect(() => {
@@ -375,7 +388,7 @@ export default function App() {
 
         <div style={{ display: tab === 'home' ? 'flex' : 'none', flexDirection:'column', gap:14 }}>
           {/* 休憩中だけ、スライムと触れ合える */}
-          {!timerRunning && slime.petsLeft > 0 && (
+          {!timerRunning && slime.petsLeft > 0 && petOpen && (
             <div className="pet-row">
               <button onClick={() => handlePet('pet')} className="pixel-btn pet-btn">
                 <Icon name="heart" size="1.1em" />なでる
