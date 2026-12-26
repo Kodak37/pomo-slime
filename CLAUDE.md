@@ -116,6 +116,9 @@ GET  /api/look               見た目（からだの色・頭の星の色・あ
 PUT  /api/look               見た目を決める {body, star, hat}（outfits の id。star/hat は 0 で「もとのまま／なし」）
 GET  /api/room               部屋テーマ取得
 PUT  /api/room               部屋テーマ変更
+POST /api/feedback           ひとこと送る（感想・不具合。1時間5件・1日20件まで）
+GET  /api/admin/feedback     届いた声の一覧（環境変数 ADMIN_EMAILS の人だけ）
+POST /api/admin/feedback/{id}/done  届いた声に「対応した」の印
 ```
 
 ## デザイン方針（v3、2026-12-24。詳しくは docs/VISION.md）

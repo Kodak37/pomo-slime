@@ -147,6 +147,19 @@ func createTables() error {
 			user_id TEXT PRIMARY KEY,
 			theme TEXT NOT NULL DEFAULT 'warm'
 		);
+
+		-- ひとこと送る（#154）: アプリの中から届いた感想・不具合
+		CREATE TABLE IF NOT EXISTS feedback (
+			id BIGSERIAL PRIMARY KEY,
+			user_id TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			message TEXT NOT NULL,
+			page TEXT NOT NULL DEFAULT '',
+			user_agent TEXT NOT NULL DEFAULT '',
+			done BOOLEAN NOT NULL DEFAULT FALSE,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+		);
+		CREATE INDEX IF NOT EXISTS feedback_user_time ON feedback (user_id, created_at);
 	`)
 	if err != nil {
 		return err

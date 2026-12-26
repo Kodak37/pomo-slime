@@ -25,6 +25,12 @@ const state = {
     seenForms: ['nonbiri', 'round', 'hungry'] as string[],
     result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
+  // 届いた声（#154）。デモの仮データ
+  feedback: [
+    { id: 3, name: 'もちもち', kind: 'bug', message: 'ずかんを開いたら画面が茶色になって動かなくなった', userAgent: 'demo', done: false, createdAt: minutesAgo(30) },
+    { id: 2, name: 'ぷにお', kind: 'idea', message: '帽子をもっと増やしてほしい！ねこみみかわいい', userAgent: 'demo', done: false, createdAt: minutesAgo(180) },
+    { id: 1, name: 'ぷるる', kind: 'other', message: '毎日つかってます', userAgent: 'demo', done: true, createdAt: minutesAgo(1500) },
+  ] as { id: number; name: string; kind: string; message: string; userAgent: string; done: boolean; createdAt: string }[],
   // ?theme=forest のように指定すると、そのテーマで始まる（スクショCIでテーマごとに撮るため）
   theme: new URLSearchParams(location.search).get('theme') ?? 'warm',
   outfits: [
@@ -122,6 +128,22 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     if (!usable(b.body) || !usable(b.star) || !usable(b.hat)) return ok({ error: 'not_owned' }, 409)
     Object.assign(lookState, { body: b.body, star: b.star, hat: b.hat })
     return ok(lookOut())
+  }
+  // ひとこと送る（#154）。?admin=1 で管理者として、届いた声の一覧も見られる
+  if (method === 'POST' && path === '/api/feedback') {
+    const msg = String(body.message ?? '').trim()
+    if (!msg || [...msg].length > 1000) return ok({ error: 'invalid_input' }, 400)
+    state.feedback.unshift({ id: state.feedback.length + 1, name: s.name, kind: String(body.kind ?? 'other'), message: msg, userAgent: 'demo', done: false, createdAt: new Date().toISOString() })
+    return ok({ ok: true })
+  }
+  if (method === 'GET' && path === '/api/admin/feedback') {
+    if (!new URLSearchParams(location.search).get('admin')) return ok({ error: 'forbidden' }, 403)
+    return ok(state.feedback)
+  }
+  if (method === 'POST' && (m = path.match(/^\/api\/admin\/feedback\/(\d+)\/done$/))) {
+    const f = state.feedback.find(x => x.id === Number(m![1]))
+    if (f) f.done = Boolean(body.done)
+    return ok({ ok: true })
   }
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
