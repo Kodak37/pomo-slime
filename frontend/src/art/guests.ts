@@ -121,5 +121,5 @@ export function guestById(id: string | undefined): Guest | undefined {
 /** 今日あと何回でおきゃくさんが来るか。もう来ている・まだ1回もしていないときは出さない（undefined） */
 export function guestHint(todayCount: number, guest: string | undefined): string | undefined {
   if (guest || todayCount <= 0 || todayCount >= GUEST_THRESHOLD) return undefined
-  return `きょう あと${GUEST_THRESHOLD - todayCount}回で おきゃくさんが来るかも`
+  return `おきゃくさんまで きょう あと${GUEST_THRESHOLD - todayCount}回`
 }

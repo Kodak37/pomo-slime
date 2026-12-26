@@ -14,8 +14,8 @@ describe('おきゃくさん（#136）', () => {
   it('今日あと何回で来るかを、1回以上集中した日だけ出す', () => {
     expect(GUEST_THRESHOLD).toBe(3)
     expect(guestHint(0, undefined)).toBeUndefined()
-    expect(guestHint(1, undefined)).toBe('きょう あと2回で おきゃくさんが来るかも')
-    expect(guestHint(2, undefined)).toBe('きょう あと1回で おきゃくさんが来るかも')
+    expect(guestHint(1, undefined)).toBe('おきゃくさんまで きょう あと2回')
+    expect(guestHint(2, undefined)).toBe('おきゃくさんまで きょう あと1回')
     expect(guestHint(3, 'cat')).toBeUndefined()
     expect(guestById('cat')?.name).toBe('ねこ')
     expect(guestById('dragon')).toBeUndefined()
