@@ -15,7 +15,7 @@ import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
-import { CARES, careMessage, growthHint, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
+import { CARES, careMessage, carePromise, growthHint, growthStage, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
@@ -404,6 +404,7 @@ export default function App() {
             streak={slime.streak ?? 0}
             onRunningChange={setTimerRunning}
             startLabel={CARES.find(c => c.id === (care ?? slime.lastCare ?? 'food'))?.label}
+            promise={carePromise(slime.name, care ?? slime.lastCare ?? 'food')}
           />
           {/* 次に増えるもの。続ける理由が1つ先に見えるようにする */}
           {!timerRunning && slime.unlocks?.next && (

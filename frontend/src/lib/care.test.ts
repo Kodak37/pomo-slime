@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calcGrowth, careMessage, growthHint, growthStage, TALK_LINES, talkLine } from './care'
+import { calcGrowth, careMessage, carePromise, growthHint, growthStage, TALK_LINES, talkLine } from './care'
 
 describe('careMessage', () => {
   it('ごはん: 増えた量を伝える。太ったら食べすぎと伝える', () => {
@@ -64,5 +64,13 @@ describe('growthHint（#137）', () => {
   it('今日集中していれば、もどる話はしない', () => {
     const week = { food: 0, play: 0, train: 22 }
     expect(growthHint(week, { food: 0, play: 0, train: 4 }, 'train', 1)).toMatch(/^トレーニングであと/)
+  })
+})
+
+describe('carePromise（#147）', () => {
+  it('世話ごとに、終わったらすることを伝える', () => {
+    expect(carePromise('ぷるる', 'food')).toBe('おわったら ぷるるに ごはんをあげる')
+    expect(carePromise('ぷるる', 'play')).toBe('おわったら ぷるると いっしょにあそぶ')
+    expect(carePromise('ぷるる', 'train')).toBe('おわったら ぷるると トレーニング')
   })
 })
