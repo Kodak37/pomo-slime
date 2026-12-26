@@ -13,7 +13,10 @@ import (
 
 type contextKey string
 
-const userIDKey contextKey = "userID"
+const (
+	userIDKey contextKey = "userID"
+	emailKey  contextKey = "email"
+)
 
 var jwks keyfunc.Keyfunc
 
@@ -46,6 +49,10 @@ func AuthMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		ctx := context.WithValue(r.Context(), userIDKey, sub)
+		// 管理者かどうか（ADMIN_EMAILS）を決めるために、ログインのメールアドレスも持っておく（#154）
+		if email, ok := claims["email"].(string); ok {
+			ctx = context.WithValue(ctx, emailKey, email)
+		}
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -53,4 +60,10 @@ func AuthMiddleware(next http.Handler) http.Handler {
 func GetUserID(r *http.Request) string {
 	id, _ := r.Context().Value(userIDKey).(string)
 	return id
+}
+
+// GetEmail はログインのメールアドレス（トークンになければ空）
+func GetEmail(r *http.Request) string {
+	e, _ := r.Context().Value(emailKey).(string)
+	return e
 }

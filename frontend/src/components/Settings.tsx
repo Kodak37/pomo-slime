@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { isSoundOn, setSoundOn, playBeep } from '../lib/sound'
 import { GOAL_MAX, GOAL_MIN, getDailyGoal, setDailyGoal } from '../lib/prefs'
+import { FeedbackForm, FeedbackInbox } from './Feedback'
 
 type Props = {
   onGoSlime: () => void
@@ -103,6 +104,9 @@ export function Settings({ onGoSlime, onLogout, onShowGuide }: Props) {
           <button onClick={onShowGuide} className="pixel-btn settings-switch">見る</button>
         </div>
       </section>
+
+      <FeedbackForm />
+      <FeedbackInbox />
 
       <section className="pixel-box settings-card">
         <h2 className="settings-title">アカウント</h2>

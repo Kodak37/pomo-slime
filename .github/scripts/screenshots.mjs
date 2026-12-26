@@ -20,6 +20,9 @@ const SCREENS = [
   { id: 'home-first', label: 'ホーム（開いた直後の1画面）', tab: 'ホーム' },
   { id: 'log',      label: 'きろく',       tab: 'きろく' },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
+  // ひとこと送る（#154）: 送ったあと・管理者に出る「とどいた声」
+  { id: 'feedback-sent',  label: 'ひとこと送る（送ったあと）', tab: 'せってい', fill: [['.fb-text', 'ずかんの絵がかわいい！']], click: '送る' },
+  { id: 'feedback-admin', label: 'とどいた声（管理者だけ）', query: '?admin=1', tab: 'せってい', fullPage: true },
   { id: 'outfit',   label: '着せ替え（からだの色）', tab: 'ホーム', click: 'きせかえ' },
   { id: 'outfit-star', label: '着せ替え（頭の星とほっぺの色）', query: '?count=45', tab: 'ホーム', click: ['きせかえ', 'ほし・ほっぺ'] },
   { id: 'outfit-hat',  label: '着せ替え（あたま）',     query: '?count=60', tab: 'ホーム', click: ['きせかえ', 'あたま'] },
@@ -147,6 +150,10 @@ for (const vp of VIEWPORTS) {
       if (s.clickSelector) {
         await page.locator(s.clickSelector).first().click()
         await page.waitForTimeout(400)
+      }
+      // fill は [セレクタ, 入れる文字] の配列（入力欄に書いてから押す画面のため）
+      for (const [selector, value] of s.fill ?? []) {
+        await page.locator(selector).first().fill(value)
       }
       // click は1つのボタン名か、順に押すボタン名の配列
       for (const name of [s.click ?? []].flat()) {

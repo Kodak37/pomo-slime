@@ -1,0 +1,122 @@
+package model
+
+import (
+	"errors"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"pomodoro-slime/db"
+)
+
+// ひとこと送る（#154）: アプリの中から感想・不具合を送る。GitHub を知らない人でも送れるように、アプリのDBに保存する。
+// 読めるのは管理者（環境変数 ADMIN_EMAILS に書いたメールアドレスの人）だけ
+
+// ErrTooMany は短い間に送りすぎたことを表す（連投の防止）。
+var ErrTooMany = errors.New("too many")
+
+// ErrInvalidFeedback は種類や本文が受け付けられないことを表す。
+var ErrInvalidFeedback = errors.New("invalid feedback")
+
+const (
+	FeedbackMaxRunes = 1000 // 本文の長さの上限（文字数）
+	feedbackPerHour  = 5    // 1時間に送れる件数
+	feedbackPerDay   = 20   // 1日（24時間）に送れる件数
+)
+
+var feedbackKinds = map[string]bool{"bug": true, "idea": true, "other": true}
+
+type Feedback struct {
+	ID        int64     `json:"id"`
+	UserID    string    `json:"userId"`
+	Name      string    `json:"name"` // 送った人のスライムの名前（だれからか分かるように）
+	Kind      string    `json:"kind"`
+	Message   string    `json:"message"`
+	Page      string    `json:"page"`
+	UserAgent string    `json:"userAgent"`
+	Done      bool      `json:"done"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// cut は文字列を n 文字までにする（端末の情報など、本文以外は長くても切って受け付ける）
+func cut(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
+}
+
+// validFeedback は種類と本文を確かめ、前後の空白を除いた本文を返す
+func validFeedback(kind, message string) (string, error) {
+	msg := strings.TrimSpace(message)
+	if !feedbackKinds[kind] || msg == "" || utf8.RuneCountInString(msg) > FeedbackMaxRunes {
+		return "", ErrInvalidFeedback
+	}
+	return msg, nil
+}
+
+// SendFeedback は感想・不具合を保存する。連投の判定と保存は1つのトランザクションで行い、
+// 同じ人の同時の送信は slimes の行のロックで順番にする（同時に送って上限をすり抜けないように）
+func SendFeedback(userID, kind, message, page, userAgent string) error {
+	msg, err := validFeedback(kind, message)
+	if err != nil {
+		return err
+	}
+	tx, err := db.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`SELECT 1 FROM slimes WHERE user_id = $1 FOR UPDATE`, userID); err != nil {
+		return err
+	}
+	var hour, day int
+	if err := tx.QueryRow(`
+		SELECT COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '1 hour'), COUNT(*)
+		FROM feedback WHERE user_id = $1 AND created_at >= NOW() - INTERVAL '24 hours'
+	`, userID).Scan(&hour, &day); err != nil {
+		return err
+	}
+	if hour >= feedbackPerHour || day >= feedbackPerDay {
+		return ErrTooMany
+	}
+	if _, err := tx.Exec(`INSERT INTO feedback (user_id, kind, message, page, user_agent) VALUES ($1, $2, $3, $4, $5)`,
+		userID, kind, msg, cut(page, 60), cut(userAgent, 300)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// ListFeedback は届いた声を新しい順に返す（管理者用）。まだ対応していないものを先に
+func ListFeedback(limit int) ([]Feedback, error) {
+	rows, err := db.DB.Query(`
+		SELECT f.id, f.user_id, COALESCE(s.name, ''), f.kind, f.message, f.page, f.user_agent, f.done, f.created_at
+		FROM feedback f LEFT JOIN slimes s ON s.user_id = f.user_id
+		ORDER BY f.done, f.created_at DESC LIMIT $1
+	`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	list := []Feedback{}
+	for rows.Next() {
+		var f Feedback
+		if err := rows.Scan(&f.ID, &f.UserID, &f.Name, &f.Kind, &f.Message, &f.Page, &f.UserAgent, &f.Done, &f.CreatedAt); err != nil {
+			return nil, err
+		}
+		list = append(list, f)
+	}
+	return list, rows.Err()
+}
+
+// SetFeedbackDone は対応したかどうかの印を付ける（管理者用）
+func SetFeedbackDone(id int64, done bool) error {
+	res, err := db.DB.Exec(`UPDATE feedback SET done = $2 WHERE id = $1`, id, done)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrInvalidFeedback
+	}
+	return nil
+}

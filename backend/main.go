@@ -84,6 +84,9 @@ func main() {
 
 		r.Get("/api/room", handler.GetRoom)
 		r.Put("/api/room", handler.UpdateRoom)
+		r.Post("/api/feedback", handler.SendFeedback)
+		r.Get("/api/admin/feedback", handler.ListFeedback)
+		r.Post("/api/admin/feedback/{id}/done", handler.SetFeedbackDone)
 	})
 
 	// フロントエンド静的ファイル配信
