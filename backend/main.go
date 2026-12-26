@@ -7,7 +7,6 @@ import (
 	"mime"
 	"net/http"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -95,15 +94,7 @@ func main() {
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
 	frontendDist := "./frontend/dist"
 	if _, err := os.Stat(frontendDist); err == nil {
-		fileServer := http.FileServer(http.Dir(frontendDist))
-		r.Handle("/*", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			path := filepath.Join(frontendDist, filepath.Clean("/"+r.URL.Path))
-			if _, err := os.Stat(path); os.IsNotExist(err) {
-				http.ServeFile(w, r, filepath.Join(frontendDist, "index.html"))
-				return
-			}
-			fileServer.ServeHTTP(w, r)
-		}))
+		r.Handle("/*", spaHandler(frontendDist))
 	}
 
 	port := os.Getenv("PORT")

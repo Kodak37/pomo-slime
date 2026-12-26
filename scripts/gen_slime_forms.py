@@ -55,6 +55,31 @@ def warp(src, fn):
     return out
 
 
+def warp_smooth(src, fn, ss=3):
+    """warp と同じ変形を、1ドットを ss×ss に分けて拾い、平均して作る（#152）。
+    縦や横に大きく縮める姿（とけた など）は、最近傍で拾うだけだと拾われなかった行の線やハイライトが抜け、
+    まだら（ガビガビ）になっていた"""
+    out = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    sp, op = src.load(), out.load()
+    offs = [(i + 0.5) / ss - 0.5 for i in range(ss)]
+    n = ss * ss
+    for y in range(H):
+        for x in range(W):
+            r = g = b = a = 0
+            for oy in offs:
+                for ox in offs:
+                    s = fn(x + ox, y + oy)
+                    if s is None:
+                        continue
+                    sx, sy = int(round(s[0])), int(round(s[1]))
+                    if 0 <= sx < W and 0 <= sy < H:
+                        c = sp[sx, sy]
+                        r += c[0] * c[3]; g += c[1] * c[3]; b += c[2] * c[3]; a += c[3]
+            if a:
+                op[x, y] = (round(r / a), round(g / a), round(b / a), round(a / n))
+    return out
+
+
 def body_scale(sy, sx_top, sx_bottom, wobble=0.0, t=0.0):
     """足元を基準に、縦を sy 倍、横を上で sx_top 倍・下で sx_bottom 倍にする変形"""
     def fn(x, y):
@@ -222,7 +247,7 @@ def melted(frames):
     n = len(frames)
     for i, f in enumerate(frames):
         t = 2 * math.pi * i / n
-        body = warp(f, body_scale(0.46, 1.05, 1.32, wobble=1.2, t=t))
+        body = warp_smooth(f, body_scale(0.46, 1.05, 1.32, wobble=1.2, t=t))
         g = Image.new('RGBA', (W, H), (0, 0, 0, 0))
         # 体の下に広がる水たまり（ふちがゆっくり波打つ）
         rx = 74 + 2 * math.sin(t)

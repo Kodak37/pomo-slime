@@ -11,6 +11,8 @@ fs.mkdirSync(outDir, { recursive: true })
 // 画面ごとの開き方。tab はヘッダーのタブボタンの文字の一部。
 const SCREENS = [
   { id: 'login',    label: 'ログイン',     query: '?demo=logged-out' },
+  // 描画で失敗したとき（#150）。画面全体が消えずに知らせが出る
+  { id: 'crash',    label: '表示に失敗したとき', query: '?crash=1' },
   { id: 'onboarding', label: '初めての案内', fresh: true },
   { id: 'onboarding-3', label: '初めての案内（3枚目）', fresh: true, click: ['つぎへ', 'つぎへ'] },
   { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },

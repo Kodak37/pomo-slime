@@ -59,6 +59,17 @@ const SPEED: Record<Form, number> = {
   muscle: 0.6, gorigori: 0.7, bouncy: 0.82, kirakira: 0.9,
 }
 
+// 部屋のスライムの大きさ。元の絵（1コマ128ドット）と同じにする。
+// 以前は120で、元より少し縮めていたため、ドットの行と列が間引かれてガビガビに見えていた（#152）
+const SLIME_SIZE = 128
+// 絵の中の足元の高さ（上からの割合）。元の絵もそれぞれの姿の絵も、足元は128ドット中の109ドット目
+const FEET = 109 / 128
+// 影の横幅（絵の横幅に対する割合）。横に広がる姿ほど大きく
+const SHADOW_WIDTH: Partial<Record<Form, number>> = {
+  melted: 0.9, dossiri: 0.78, chubby: 0.7, round: 0.66, king: 0.7, nonbiri: 0.62, hungry: 0.62,
+  muscle: 0.55, gorigori: 0.6, bouncy: 0.5, kirakira: 0.5, sulky: 0.55,
+}
+
 // ひとことの色（よい・わるい・ふつう）
 const FORM_COLOR: Record<Form, string> = {
   melted: 'var(--c-bad)', hungry: 'var(--c-bad)', sulky: 'var(--c-text-sub)', nonbiri: 'var(--c-text-sub)',
@@ -419,7 +430,7 @@ export function SlimeRoom({
 
         <SlimeFigure
           art={art}
-          size={120}
+          size={SLIME_SIZE}
           filter={imgFilter}
           starFilter={starColorFilter(starColor)}
           cheekFilter={cheekColorFilter(starColor)}
@@ -427,12 +438,15 @@ export function SlimeRoom({
           hatType={hatType}
         />
 
+        {/* 足元の影（#152）。絵の枠の下には透明なすき間があるので、足元の高さまで上げ、姿の横幅に合わせる */}
         <div style={{
-          width: 60, height: 8, marginTop: -4,
-          background: 'rgba(0,0,0,0.25)',
+          width: SLIME_SIZE * art.aspect * (SHADOW_WIDTH[form] ?? 0.55), height: 8,
+          marginTop: -Math.round(SLIME_SIZE * (1 - FEET)) - 5,
+          background: 'rgba(0,0,0,0.28)',
           borderRadius: '50%',
-          filter: 'blur(3px)',
+          filter: 'blur(2px)',
           marginLeft: 'auto', marginRight: 'auto',
+          position: 'relative', zIndex: -1,
         }} />
       </div>
 
