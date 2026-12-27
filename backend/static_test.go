@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -41,6 +42,36 @@ func TestSPAHandler(t *testing.T) {
 		rec := get(p)
 		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "top") || rec.Header().Get("Cache-Control") != "no-cache" {
 			t.Fatalf("%s は index.html をキャッシュなしで返すはず: %d %q %q", p, rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
+		}
+	}
+}
+
+func TestMountStaticTry(t *testing.T) {
+	write := func(dir, name, body string) {
+		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dist, try := t.TempDir(), t.TempDir()
+	write(dist, "index.html", "main")
+	write(try, "index.html", "try")
+	write(try, "assets/a.js", "tryjs")
+	r := chi.NewRouter()
+	mountStatic(r, dist, try)
+	get := func(p string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		return rec
+	}
+	if rec := get("/try"); rec.Code != http.StatusMovedPermanently || rec.Header().Get("Location") != "/try/" {
+		t.Fatalf("/try は /try/ へ: %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	for p, want := range map[string]string{"/try/": "try", "/try/assets/a.js": "tryjs", "/": "main", "/settings": "main"} {
+		if rec := get(p); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("%s は %q を返すはず: %d %q", p, want, rec.Code, rec.Body.String())
 		}
 	}
 }

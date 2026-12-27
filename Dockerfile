@@ -4,7 +4,8 @@ WORKDIR /app
 COPY frontend/package*.json frontend/
 RUN cd frontend && npm install
 COPY frontend/ frontend/
-RUN cd frontend && npm run build
+# ためし用ページ（/try、#184）も一緒に作る。仮のデータだけで動き、サーバーのAPIは使わない
+RUN cd frontend && npm run build && npm run build:try
 
 # Stage 2: バックエンドビルド
 FROM golang:alpine AS backend-build
@@ -20,5 +21,6 @@ RUN apk add --no-cache ca-certificates tzdata
 WORKDIR /app
 COPY --from=backend-build /app/server ./
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
+COPY --from=frontend-build /app/frontend/dist-try ./frontend/try
 EXPOSE 8080
 CMD ["./server"]

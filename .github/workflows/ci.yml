@@ -35,6 +35,8 @@ jobs:
         run: npm test
       - name: 型チェック＋ビルド（tsc -b && vite build）
         run: npm run build
+      - name: ためし用ページのビルド（#184）
+        run: npm run build:try
 
   backend:
     name: バックエンド（build・vet・gofmt・test）
