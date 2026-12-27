@@ -322,7 +322,7 @@ export function SlimeRoom({
   }, [target, speed, pickTarget, floorY])
 
   // idle 中・dying・hungry は待機。happy は歩き、slightly_happy はジャンプ。
-  const art = slimeArtFor(form, !isIdle, !!reacting)
+  const art = slimeArtFor(form, !isIdle)
 
   function handleSlimePointerDown(e: React.PointerEvent) {
     playSE('squish')
@@ -468,6 +468,7 @@ export function SlimeRoom({
         <SlimeFigure
           art={art}
           size={SLIME_SIZE}
+          className={reacting ? 'slime-react' : undefined}
           filter={imgFilter}
           starFilter={starColorFilter(starColor)}
           cheekFilter={cheekColorFilter(starColor)}
