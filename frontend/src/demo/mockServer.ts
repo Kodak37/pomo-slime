@@ -130,7 +130,24 @@ function ok(body: Json, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 }
 
+// おなか・ごきげんは、サーバーと同じく 28.8分で1ずつ減る（backend/model/slime.go・care.go、lib/hunger.ts）。
+// 以前の仮データは減らなかったので、ためし用ページ（/try）で「+1日」しても、はらぺこにならなかった（#196）
+const DECAY_MS = 28.8 * 60_000
+function decay() {
+  const s = state.slime
+  const since = new Date(s.updatedAt).getTime()
+  const steps = Math.floor((Date.now() - since) / DECAY_MS)
+  if (steps <= 0) return
+  s.hunger = clamp(s.hunger - steps)
+  s.mood = clamp(s.mood - steps)
+  s.updatedAt = new Date(since + steps * DECAY_MS).toISOString()
+  s.form = calcForm(s.hunger, s.mood, s.growth)
+}
+/** 世話やパネルで値を変えたら、減り始めをそこからにする */
+const touch = () => { state.slime.updatedAt = new Date().toISOString() }
+
 function route(method: string, path: string, body: Record<string, unknown>): Response {
+  decay()
   const s = Object.assign(state.slime, { unlocks: unlocksFor(state.slime.pomodoroCount) })
   let m: RegExpMatchArray | null
   if (method === 'GET'  && path === '/api/config')  return ok({ supabaseUrl: 'https://demo.invalid', supabaseKey: 'demo' })
@@ -172,11 +189,12 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     s.weekCount[pendingCare as 'food'] += 1
     s.growth = calcGrowth(s.week.food, s.week.play, s.week.train)
     Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, s.growth), lastCare: pendingCare, petsLeft: 3, lastDoneAt: new Date().toISOString() })
+    touch()
     s.care[pendingCare as 'food'] += 1
     s.unlocks = unlocksFor(s.pomodoroCount); visitGuest(); return ok(s) }
   if (method === 'POST' && path === '/api/pet') {
     if (s.petsLeft <= 0) return ok({ error: 'pet_not_now' }, 409)
-    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); return ok(s)
+    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); touch(); return ok(s)
   }
   if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/equip$/))) {
     const id = Number(m[1])
@@ -191,10 +209,10 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
 // ためし用ページ（/try、#184）のパネルから、仮データを好きな状態に変える
 export const tryControls = {
   forms: [...Object.keys(GROWTH_WEEK), ...Object.keys(CONDITION_STATE)],
-  get: () => state.slime,
-  setForm,
-  setHunger(v: number) { const s = state.slime; s.hunger = clamp(v); s.form = calcForm(s.hunger, s.mood, s.growth) },
-  setMood(v: number) { const s = state.slime; s.mood = clamp(v); s.form = calcForm(s.hunger, s.mood, s.growth) },
+  get: () => { decay(); return state.slime },
+  setForm(form: string) { decay(); setForm(form); touch() },
+  setHunger(v: number) { decay(); const s = state.slime; s.hunger = clamp(v); s.form = calcForm(s.hunger, s.mood, s.growth); touch() },
+  setMood(v: number) { decay(); const s = state.slime; s.mood = clamp(v); s.form = calcForm(s.hunger, s.mood, s.growth); touch() },
   setToday(n: number) {
     const s = state.slime
     s.todayCount = Math.max(0, n)
