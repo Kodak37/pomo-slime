@@ -3,6 +3,7 @@
 ## プロジェクト概要
 
 方針・優先順位は [`docs/VISION.md`](docs/VISION.md)。改善の判断はこれに照らす。
+作業の進め方・マージ前の確認は [`AGENTS.md`](AGENTS.md)（エージェントはまずこれを読む）。
 
 集中（ポモドーロ）1回がスライムの世話1回になるWebアプリ。始める前に世話（ごはん・あそぶ・トレーニング）を選び、最後まで集中するとその世話がされる。たまごっちのように世話を楽しみ、その手段が集中になっている（docs/VISION.md、2026-12-24 23時の見直し）。
 2026-12-24 にアプリの価値から見直し、コイン・ごはん選び・ミニゲーム・家具ショップをやめた（docs/VISION.md）。
@@ -68,8 +69,8 @@ pomo-slime/
 
 ```
 main        → 動く状態のみ
-dev         → 開発作業場（現在ここが最新）
-feature/xxx → 機能単位で切る
+dev         → 開発作業場（PRはまずここへ）
+fix/xxx・feat/xxx・docs/xxx → 1つの Issue ごとに切る
 ```
 
 ### 現在のブランチ状態
@@ -88,9 +89,9 @@ style: UIの見た目調整
 
 ## 開発の進め方
 
-1. `dev` から `feature/xxx` を切る
-2. 機能完成したら `dev` にマージ
-3. 全機能揃ったら `main` にマージ → Render が自動デプロイ
+1. `dev` から `fix/…`・`feat/…` を切り、`dev` へ PR（スクショを見てから squash マージ）
+2. `dev` → `main` のリリース PR をマージ → Render が自動デプロイ
+3. くわしくは [`AGENTS.md`](AGENTS.md)
 
 main / dev への push と PR で CI（GitHub Actions）が自動実行される:
 - frontend: `npm ci` → oxlint → vitest → `tsc + vite build`
