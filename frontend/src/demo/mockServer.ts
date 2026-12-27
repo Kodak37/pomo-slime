@@ -3,6 +3,7 @@
 // CIのスクリーンショット撮影（.github/workflows/pr-screenshots.yml）で使う。
 import { unlocksFor } from '../lib/unlocks'
 import { calcGrowth } from '../lib/care'
+import { GUESTS } from '../art/guests'
 
 type Json = Record<string, unknown> | unknown[]
 
@@ -68,16 +69,21 @@ const GROWTH_WEEK: Record<string, [number, number, number]> = {
   nonbiri: [5, 4, 3], muscle: [5, 4, 20], chubby: [20, 5, 4], bouncy: [5, 20, 4], round: [12, 10, 9],
   gorigori: [10, 10, 60], dossiri: [60, 10, 10], kirakira: [10, 60, 10], king: [25, 25, 25],
 }
+function setForm(form: string) {
+  if (CONDITION_STATE[form]) {
+    const [h, m] = CONDITION_STATE[form]
+    Object.assign(state.slime, { hunger: h, mood: m, form })
+  }
+  if (GROWTH_WEEK[form]) {
+    const [food, play, train] = GROWTH_WEEK[form]
+    const n = (v: number) => Math.round(v / 5)
+    // 育ちの姿にするときは、おなか・ごきげんも元気な値にもどす（でないと、はらぺこのまま見えない）
+    if (state.slime.hunger < 35 || state.slime.mood < 30) Object.assign(state.slime, { hunger: 72, mood: 64 })
+    Object.assign(state.slime, { week: { food, play, train }, weekCount: { food: n(food), play: n(play), train: n(train) }, growth: form, form })
+  }
+}
 const formParam = new URLSearchParams(location.search).get('form')
-if (formParam && CONDITION_STATE[formParam]) {
-  const [h, m] = CONDITION_STATE[formParam]
-  Object.assign(state.slime, { hunger: h, mood: m, form: formParam })
-}
-if (formParam && GROWTH_WEEK[formParam]) {
-  const [food, play, train] = GROWTH_WEEK[formParam]
-  const n = (v: number) => Math.round(v / 5)
-  Object.assign(state.slime, { week: { food, play, train }, weekCount: { food: n(food), play: n(play), train: n(train) }, growth: formParam, form: formParam })
-}
+if (formParam) setForm(formParam)
 // ?decline=1 で、今日まだ集中しておらず、明日は手前の姿にもどりそうな状態にする（#137）
 if (new URLSearchParams(location.search).get('decline')) {
   Object.assign(state.slime, { week: { food: 0, play: 0, train: 22 }, weekCount: { food: 0, play: 0, train: 4 }, growth: 'muscle', form: 'muscle', todayCount: 0, lastCare: 'train' })
@@ -180,6 +186,29 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     return ok(state.outfits)
   }
   return ok({ error: 'not found in demo' }, 404)
+}
+
+// ためし用ページ（/try、#184）のパネルから、仮データを好きな状態に変える
+export const tryControls = {
+  forms: [...Object.keys(GROWTH_WEEK), ...Object.keys(CONDITION_STATE)],
+  get: () => state.slime,
+  setForm,
+  setHunger(v: number) { const s = state.slime; s.hunger = clamp(v); s.form = calcForm(s.hunger, s.mood, s.growth) },
+  setMood(v: number) { const s = state.slime; s.mood = clamp(v); s.form = calcForm(s.hunger, s.mood, s.growth) },
+  setToday(n: number) {
+    const s = state.slime
+    s.todayCount = Math.max(0, n)
+    if (s.todayCount < 3) s.guest = ''
+    visitGuest()
+  },
+  /** 集中を終えたばかり（休憩中に触れ合える）状態にする */
+  openPet() { Object.assign(state.slime, { petsLeft: 3, lastDoneAt: new Date().toISOString() }) },
+  /** 次の日になったことにする（今日の回数とおきゃくさんを0から） */
+  nextDay() { Object.assign(state.slime, { todayCount: 0, guest: '' }) },
+  seeAllForms() {
+    state.slime.seenForms = [...Object.keys(CONDITION_STATE), ...Object.keys(GROWTH_WEEK)]
+    state.slime.seenGuests = GUESTS.map(g => g.id)
+  },
 }
 
 export function installMockServer() {

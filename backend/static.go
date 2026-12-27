@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/go-chi/chi/v5"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -36,4 +37,18 @@ func spaHandler(dist string) http.Handler {
 		}
 		fileServer.ServeHTTP(w, r)
 	})
+}
+
+// mountStatic は画面のファイルを配る。tryDist があれば /try/ に「ためし用ページ」（#184）を置く。
+// ためし用ページは仮のデータだけで動く別のビルドで、サーバーのAPIもDBも使わない
+func mountStatic(r chi.Router, dist, tryDist string) {
+	if _, err := os.Stat(tryDist); err == nil {
+		r.Get("/try", func(w http.ResponseWriter, req *http.Request) {
+			http.Redirect(w, req, "/try/", http.StatusMovedPermanently)
+		})
+		r.Handle("/try/*", http.StripPrefix("/try", spaHandler(tryDist)))
+	}
+	if _, err := os.Stat(dist); err == nil {
+		r.Handle("/*", spaHandler(dist))
+	}
 }

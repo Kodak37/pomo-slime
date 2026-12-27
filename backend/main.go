@@ -92,10 +92,7 @@ func main() {
 	// フロントエンド静的ファイル配信
 	// .webmanifest は Go の標準の MIME 表にないことがあるので登録しておく（ホーム画面に追加するための設定ファイル）
 	_ = mime.AddExtensionType(".webmanifest", "application/manifest+json")
-	frontendDist := "./frontend/dist"
-	if _, err := os.Stat(frontendDist); err == nil {
-		r.Handle("/*", spaHandler(frontendDist))
-	}
+	mountStatic(r, "./frontend/dist", "./frontend/try")
 
 	port := os.Getenv("PORT")
 	if port == "" {
