@@ -8,7 +8,7 @@ describe('スライムの1枚絵（#97）', () => {
   it('画面で使う絵はすべて1枚絵とコマのデータがある', () => {
     const used = new Set<string>()
     for (const { form } of FORM_BOOK) {
-      for (const moving of [false, true]) for (const reacting of [false, true]) used.add(slimeArtFor(form, moving, reacting).sprite)
+      for (const moving of [false, true]) used.add(slimeArtFor(form, moving).sprite)
     }
     used.add('idle')
     for (const name of used) {
@@ -24,5 +24,10 @@ describe('スライムの1枚絵（#97）', () => {
     expect(Math.min(...dy)).toBeLessThanOrEqual(-3)
     expect(dy[0]).toBe(0)
     expect(dy[dy.length - 1]).toBe(0)
+  })
+
+  it('話しかけても今の姿の絵のまま（元の見た目に戻らない）', () => {
+    expect(slimeArtFor('muscle', false).sprite).toBe('form-muscle')
+    expect(slimeArtFor('hungry', true).sprite).toBe('form-hungry')
   })
 })

@@ -34,6 +34,7 @@ const SCREENS = [
   { id: 'welcome-back', label: '3日ぶりに開いたとき（おかえり）', query: '?away=3&form=hungry', tab: 'ホーム' },
   { id: 'break-pet',  label: '休憩中（なでられる）',       query: '?pet=1', tab: 'ホーム', click: 'なでる' },
   { id: 'break-talk', label: '休憩中に話しかけた（はらぺこ）', query: '?pet=1&form=hungry', tab: 'ホーム', click: '話しかける' },
+  { id: 'break-talk-muscle', label: '休憩中に話しかけた（ムキムキ）', query: '?pet=1&form=muscle', tab: 'ホーム', click: '話しかける' },
   // スライムの姿（#87）と、ずかん
   { id: 'form-melted', label: '様子: とけちゃった', query: '?form=melted', tab: 'ホーム' },
   { id: 'form-hungry', label: '様子: はらぺこ',     query: '?form=hungry', tab: 'ホーム' },

@@ -45,9 +45,12 @@ export function formArt(form: Form, moving = false): SlimeArt {
   return drawnArt(a)
 }
 
-/** 今の姿と、動いているか・反応しているかから、使う絵を決める */
-export function slimeArtFor(form: Form, moving: boolean, reacting: boolean): SlimeArt {
-  if (reacting) return originalArt('jump')
+/**
+ * 今の姿と、動いているかから、使う絵を決める。
+ * 世話・話しかけたときの反応でも絵は今の姿のまま（跳ねる動きは SlimeRoom の .slime-react で足す）。
+ * 以前は反応中だけ元のスライムのジャンプの絵にしていて、ムキムキなど育ちの姿でも3.5秒だけ元の見た目に戻っていた（Kodak の指摘）
+ */
+export function slimeArtFor(form: Form, moving: boolean): SlimeArt {
   return formArt(form, moving)
 }
 
