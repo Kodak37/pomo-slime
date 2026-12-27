@@ -144,11 +144,14 @@ export default function App() {
   // 取り直しを1分ごとにしたので、サーバーの値だけだと終わったあとも最大1分ボタンが残り、押すと断られるため
   const openUntil = petOpenUntil(slime?.lastDoneAt)
   const [petClosedAt, setPetClosedAt] = useState(0)
+  // 1回だけ setTimeout で待つと、ためし用ページ（/try）で時計を早送りしたときや、端末が眠って起きたときにずれる。
+  // 1秒ごとに今の時刻と比べる（#193）
   useEffect(() => {
-    const left = openUntil - Date.now()
-    if (left <= 0) return
-    const t = setTimeout(() => setPetClosedAt(openUntil), left)
-    return () => clearTimeout(t)
+    if (openUntil - Date.now() <= 0) return
+    const t = setInterval(() => {
+      if (Date.now() >= openUntil) { setPetClosedAt(openUntil); clearInterval(t) }
+    }, 1000)
+    return () => clearInterval(t)
   }, [openUntil])
   // petsLeft はサーバーが「取り直した時点で時間内か」を見て返す。ここでは、そのあと時間が切れたかだけを見る
   const petOpen = petClosedAt !== openUntil
