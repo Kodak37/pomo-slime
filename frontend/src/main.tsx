@@ -12,7 +12,8 @@ async function start() {
   let tryPanel: ReactNode = null
   if (import.meta.env.VITE_TRY === '1' || (import.meta.env.VITE_DEMO === '1' && new URLSearchParams(location.search).has('try'))) {
     const { installTryClock, isolateStorage } = await import('./demo/tryClock')
-    isolateStorage()
+    // 本番と同じドメインに置く /try だけ、保存する値を分ける（スクショCIのデモは別の場所で動くので分けない）
+    if (import.meta.env.VITE_TRY === '1') isolateStorage()
     const clock = installTryClock()
     const { TryPanel } = await import('./demo/TryPanel')
     tryPanel = <TryPanel clock={clock} />

@@ -789,6 +789,7 @@ body {
 .name-input { font-family: var(--ui-font); font-size: 16px; color: var(--c-text); background: rgba(0,0,0,0.6); border: 1px solid var(--c-line-strong); padding: 3px 8px; outline: none; width: 130px; }
 .name-input:focus { border-color: var(--c-accent); }
 
+<<<<<<< HEAD
 /* ためし用ページ（/try、#184）のパネル。本番のビルドには入らない */
 .try-fab { position: fixed; left: 8px; bottom: 76px; z-index: 60; padding: 6px 10px; font-size: 11px; background: var(--c-accent); color: var(--c-on-accent); border-color: #000; }
 .try-panel { position: fixed; left: 8px; right: 8px; bottom: 76px; z-index: 60; max-width: 360px; max-height: 70vh; overflow-y: auto; padding: 12px; background: var(--c-surface); color: var(--c-text); border: 3px solid var(--c-line-strong); box-shadow: 4px 4px 0 #000; font-size: 12px; }
@@ -802,3 +803,13 @@ body {
 .try-wide { flex-direction: column; margin-top: 4px; }
 .try-btn { font-family: var(--ui-font); font-size: 12px; padding: 6px 10px; min-height: 32px; background: var(--c-surface-2); color: var(--c-text); border: 2px solid var(--c-line); cursor: pointer; }
 .try-btn.is-on { background: var(--c-accent); color: var(--c-on-accent); border-color: var(--c-accent); }
+=======
+/* 世話・話しかけたときの反応。絵は今の姿のまま、からだごと跳ねる（帽子も一緒に動く） */
+.slime-react { animation: slime-react 0.55s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes slime-react {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  30%      { transform: translateY(-12px) scale(0.92, 1.08); }
+  60%      { transform: translateY(0) scale(1.08, 0.92); }
+}
+@media (prefers-reduced-motion: reduce) { .slime-react { animation: none; } }
+>>>>>>> origin/dev
