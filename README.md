@@ -5,6 +5,8 @@
 
 **→ [pomo-slime.onrender.com](https://pomo-slime.onrender.com)**（無料プランのため、最初の表示に50秒ほどかかることがあります）
 
+**→ ログインなしで触る: [pomo-slime.onrender.com/try/](https://pomo-slime.onrender.com/try/)**（ためし用ページ。データはブラウザの中だけで、時間の早送りや、姿・おなか・おきゃくさんの切り替えができます）
+
 | ホーム | 集中中 | ずかん | きろく |
 |---|---|---|---|
 | ![ホーム](docs/images/home.png) | ![集中中](docs/images/focus.png) | ![ずかん](docs/images/book.png) | ![きろく](docs/images/log.png) |

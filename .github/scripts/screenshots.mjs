@@ -33,6 +33,8 @@ const SCREENS = [
   { id: 'care-play',  label: '世話: あそぶを選んだところ', tab: 'ホーム', clickSelector: '[role=radio]:has-text("あそぶ")', fullPage: true },
   { id: 'welcome-back', label: '3日ぶりに開いたとき（おかえり）', query: '?away=3&form=hungry', tab: 'ホーム' },
   { id: 'break-pet',  label: '休憩中（なでられる）',       query: '?pet=1', tab: 'ホーム', click: 'なでる' },
+  { id: 'try-fab',   label: 'ためし用ページ（/try）のボタン',  query: '?try=1', tab: 'ホーム' },
+  { id: 'try-panel', label: 'ためすパネル', query: '?try=1', tab: 'ホーム', clickSelector: '.try-fab' },
   { id: 'break-talk', label: '休憩中に話しかけた（はらぺこ）', query: '?pet=1&form=hungry', tab: 'ホーム', click: '話しかける' },
   // スライムの姿（#87）と、ずかん
   { id: 'form-melted', label: '様子: とけちゃった', query: '?form=melted', tab: 'ホーム' },
