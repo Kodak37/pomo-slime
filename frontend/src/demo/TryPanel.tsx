@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FORM_LABEL, type Form } from '../lib/care'
+import { FORM_BOOK } from '../art/slimeArt'
 import { tryControls } from './mockServer'
 import type { Clock } from './tryClock'
 
@@ -62,7 +62,7 @@ export function TryPanel({ clock }: { clock: Clock }) {
       <label className="try-row">
         <span>姿</span>
         <select value={s.form} onChange={e => act(() => tryControls.setForm(e.target.value))()}>
-          {tryControls.forms.map(f => <option key={f} value={f}>{FORM_LABEL[f as Form] ?? f}</option>)}
+          {tryControls.forms.map(f => <option key={f} value={f}>{FORM_BOOK.find(b => b.form === f)?.name ?? f}</option>)}
         </select>
       </label>
 
