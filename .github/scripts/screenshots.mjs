@@ -35,6 +35,7 @@ const SCREENS = [
   { id: 'break-pet',  label: '休憩中（なでられる）',       query: '?pet=1', tab: 'ホーム', click: 'なでる' },
   { id: 'try-fab',   label: 'ためし用ページ（/try）のボタン',  query: '?try=1', tab: 'ホーム' },
   { id: 'try-panel', label: 'ためすパネル', query: '?try=1', tab: 'ホーム', clickSelector: '.try-fab' },
+  { id: 'try-next-day', label: 'ためすパネルで1日すすめた（おなかが減る）', query: '?try=1', tab: 'ホーム', clickSelector: '.try-fab', click: '+1日' },
   { id: 'break-talk', label: '休憩中に話しかけた（はらぺこ）', query: '?pet=1&form=hungry', tab: 'ホーム', click: '話しかける' },
   { id: 'break-talk-muscle', label: '休憩中に話しかけた（ムキムキ）', query: '?pet=1&form=muscle', tab: 'ホーム', click: '話しかける' },
   // スライムの姿（#87）と、ずかん
