@@ -121,3 +121,10 @@ export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions): Pr
 export const START_RETRY: RetryOptions = { delays: [2_000, 5_000, 10_000], withinMs: 20_000 }
 /** 終わりの送信の送り直し。こちらは遅れても判定は変わらない */
 export const DONE_RETRY: RetryOptions = { delays: [2_000, 5_000, 15_000] }
+
+/**
+ * 開いたときの最初の読み込み（設定・スライム）の送り直し（#213）。
+ * Render の無料プランは眠っていると起きるまで時間がかかるので、合わせて30秒ほど待つ。
+ * それでもだめなら「もう一度」ボタンを出す
+ */
+export const LOAD_RETRY: RetryOptions = { delays: [2_000, 5_000, 10_000, 15_000] }

@@ -1,16 +1,37 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
+import { ApiError } from './api'
 
 let _client: SupabaseClient | null = null
 
+/**
+ * ログインに使う設定をサーバーから取る。失敗したら ApiError を投げる（#213）。
+ * 以前は失敗を受け止めておらず、起動待ちなどで1回落ちると「よみこみ中…」のまま止まっていた
+ */
+async function loadConfig(): Promise<{ supabaseUrl: string; supabaseKey: string }> {
+  let res: Response
+  try {
+    res = await fetch('/api/config')
+  } catch {
+    throw new ApiError(0, 'network')
+  }
+  if (!res.ok) throw new ApiError(res.status, 'internal')
+  const config = await res.json().catch(() => null) as { supabaseUrl?: string; supabaseKey?: string } | null
+  // 起動中の中継が HTML を返したときなど。送り直せば直ることがあるので 5xx として扱う
+  if (!config?.supabaseUrl || !config.supabaseKey) throw new ApiError(502, 'internal')
+  return { supabaseUrl: config.supabaseUrl, supabaseKey: config.supabaseKey }
+}
+
+/** 失敗したら投げる。成功するまで結果は覚えないので、もう一度呼べばやりなおす */
 export async function initSupabase(): Promise<SupabaseClient> {
   if (_client) return _client
-  // デモモード（VITE_DEMO=1）は偽のログインを使う。本番ビルドではこの分岐ごと消える。
+  const config = await loadConfig()
+  // デモモード（VITE_DEMO=1）は偽のログインを使う。設定は仮サーバーから取る（?fail=config で失敗を試せる）。
+  // 本番ビルドではこの分岐ごと消える。
   if (import.meta.env.VITE_DEMO === '1') {
     const { createFakeSupabase } = await import('../demo/fakeSupabase')
     _client = createFakeSupabase()
     return _client
   }
-  const config = await fetch('/api/config').then(r => r.json())
   _client = createClient(config.supabaseUrl, config.supabaseKey)
   return _client
 }

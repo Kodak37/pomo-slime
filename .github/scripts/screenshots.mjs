@@ -87,6 +87,9 @@ const SCREENS = [
   { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean&count=30',   tab: 'ホーム' },
   { id: 'theme-sakura', label: 'テーマ: 桜の部屋', query: '?theme=sakura&count=60',  tab: 'ホーム' },
   { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night&count=100',  tab: 'ホーム' },
+  // 開いたときの読み込みが失敗したとき（#213）。1回目が落ちて送り直している間と、送り直し（2・5・10・15秒）が全部だめだったとき
+  { id: 'load-slow',   label: '開いたときの読み込みを送り直している間', query: '?fail=slime', wait: 3_000 },
+  { id: 'load-failed', label: '開いたときに読み込めなかったとき（もう一度）', query: '?fail=slime', wait: 36_000 },
   // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
   { id: 'running',  label: '集中中',       tab: 'ホーム', click: 'はじめる' },
   // 集中の開始を送り直しても記録できなかったとき（#205）。送り直し（2秒・5秒・10秒）を待ってから撮る。

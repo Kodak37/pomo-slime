@@ -147,6 +147,25 @@ try {
     await startButton().waitFor({ timeout: 5_000 })
   })
 
+  // 開いたときの読み込みが失敗したとき（#213）。仮サーバーは自動の送り直し（約30秒）が全部失敗するまで落とし、
+  // そのあとは通す。設定（/api/config）とスライム（/api/slime）の両方を、別のページで同時に確かめる
+  await step('最初の読み込みが失敗しても、「もう一度」でホームが開く（#213）', async () => {
+    await Promise.all(['config', 'slime'].map(async what => {
+      const p = await ctx.newPage()
+      p.on('pageerror', e => pageErrors.push(`${what}: ${e.message}`))
+      await p.goto(`${base}/?fail=${what}`)
+      const retry = p.getByRole('button', { name: 'もう一度' })
+      try {
+        await retry.waitFor({ timeout: 60_000 })
+      } catch {
+        throw new Error(`?fail=${what}: 「もう一度」が出ない`)
+      }
+      await retry.click()
+      await p.getByRole('button', { name: /はじめる/ }).first().waitFor({ timeout: 10_000 })
+      await p.close()
+    }))
+  })
+
   await step('画面のエラーが出ていない', async () => {
     if (pageErrors.length) throw new Error(pageErrors.join('\n'))
   })
