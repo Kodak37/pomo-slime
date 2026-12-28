@@ -110,6 +110,7 @@ const lookOut = () => {
 // サーバー（backend/model/care.go）と同じ世話の効き方と、姿の決まり方
 const clamp = (v: number) => Math.max(0, Math.min(100, v))
 let pendingCare = 'food'
+let pendingDuration = 25
 function applyCare(care: string, h: number, m: number, w: number, a = 25): [number, number, number] {
   if (care === 'food') { const n = h + a; if (n > 100) w += Math.floor((n - 100) / 2); h = n }
   if (care === 'play') { m += a; h -= Math.floor(a / 5) }
@@ -189,7 +190,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'POST' && path === '/api/pomodoro/start' && failParam === 'start') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done-lost' && doneLost) return ok({ error: 'pomodoro_not_started' }, 400)
-  if (method === 'POST' && path === '/api/pomodoro/start') { pendingCare = String(body.care ?? 'food'); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
+  if (method === 'POST' && path === '/api/pomodoro/start') { pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
@@ -200,6 +201,9 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     touch()
     s.care[pendingCare as 'food'] += 1
     s.unlocks = unlocksFor(s.pomodoroCount); visitGuest()
+    // 本物のサーバーと同じく、きろく（/api/logs）にも今回分を足す（#207）。
+    // 時刻は new Date()（ためし用ページでは早送りした時計）で作り、きろくの「今日」の判定とそろえる
+    state.logs.unshift({ id: Math.max(0, ...state.logs.map(l => l.id)) + 1, durationMin: pendingDuration, coinsEarned: 10, completedAt: new Date().toISOString(), care: pendingCare as typeof state.logs[number]['care'] })
     if (failParam === 'done-lost' && !doneLost) { doneLost = true; return ok({ error: 'internal' }, 503) }
     return ok(s) }
   if (method === 'POST' && path === '/api/pet') {

@@ -37,6 +37,23 @@ try {
     await page.getByRole('button', { name: '閉じる' }).click()
   })
 
+  // きろくの「今日」の完了回数を、集中の前に見ておく（#207）
+  const todayDone = async () => {
+    await page.locator('.app-tab', { hasText: 'きろく' }).click()
+    await page.getByRole('img', { name: /直近12週間/ }).waitFor({ timeout: 10_000 })
+    await page.getByRole('button', { name: '今日', exact: true }).click()
+    const text = await page.locator('.pixel-box', { hasText: 'サマリー' }).innerText()
+    const m = text.match(/完了\s*(\d+)回/)
+    if (!m) throw new Error(`サマリーに今日の回数が出ていない: ${text}`)
+    return Number(m[1])
+  }
+  let doneBefore = 0
+  await step('集中の前に、きろくの今日の完了回数を見ておく', async () => {
+    doneBefore = await todayDone()
+    await page.locator('.app-tab', { hasText: 'ホーム' }).click()
+    await startButton().waitFor({ timeout: 5_000 })
+  })
+
   await step('集中を始めると、タブの名前に残り時間が出る', async () => {
     await startButton().click()
     await page.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
@@ -118,15 +135,10 @@ try {
     await closeDialog('スライムずかん')
   })
 
-  await step('「きろく」タブで、今日の記録が開く', async () => {
-    await page.locator('.app-tab', { hasText: 'きろく' }).click()
-    await page.getByRole('img', { name: /直近12週間/ }).waitFor({ timeout: 10_000 })
-    await page.getByRole('button', { name: '今日', exact: true }).click()
-    const summary = page.locator('.pixel-box', { hasText: 'サマリー' })
-    const text = await summary.innerText()
-    if (!/完了\s*\d+回/.test(text)) throw new Error(`サマリーに今日の回数が出ていない: ${text}`)
-    // TODO(#207): デモの仮サーバーは集中を終えても記録（/api/logs）を足さないので、
-    // 「今回の集中が今日の回数に入っている」はまだ確かめられない。仮サーバーが足すようになったら、ここで前より1回増えたかを見る
+  await step('「きろく」タブで、今日の完了回数が集中の前より1回増えている（#207）', async () => {
+    // 記録は集中を終えたときに足されるので、開き直したきろくに出ているはず
+    const after = await todayDone()
+    if (after !== doneBefore + 1) throw new Error(`今日の完了回数が ${doneBefore}回 → ${after}回（1回増えるはず）`)
   })
 
   await step('「せってい」タブが開き、「ホームへ」でホームにもどれる', async () => {
