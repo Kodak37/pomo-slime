@@ -18,6 +18,8 @@ const SCREENS = [
   { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },
   // 開いた直後の1画面。「はじめる」が画面の外なら下に帯が出る（#133）
   { id: 'home-first', label: 'ホーム（開いた直後の1画面）', tab: 'ホーム' },
+  // 端末の「動きを減らす」設定（#215）: スライムは歩きまわらず、床の真ん中あたりで止まっている
+  { id: 'home-reduced-motion', label: 'ホーム（動きを減らす設定）', tab: 'ホーム', reducedMotion: true },
   { id: 'log',      label: 'きろく',       tab: 'きろく' },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
   // ひとこと送る（#154）: 送ったあと・管理者に出る「とどいた声」
@@ -157,6 +159,7 @@ for (const vp of VIEWPORTS) {
     }
     const file = `${s.id}-${vp.id}.png`
     try {
+      if (s.reducedMotion) await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto(base + (s.query ?? ''), { waitUntil: 'networkidle' })
       await page.waitForTimeout(600)
       if (s.tab) {
