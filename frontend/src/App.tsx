@@ -9,7 +9,8 @@ import { FORM_BOOK } from './art/slimeArt'
 import { Onboarding } from './components/Onboarding'
 import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 import { initSupabase, getSupabase } from './lib/supabase'
-import { apiJson, setAuthToken, notifyError, onNotify, withRetry, ApiError, START_RETRY, DONE_RETRY } from './lib/api'
+import { LoadScreen } from './components/LoadScreen'
+import { apiJson, setAuthToken, notifyError, onNotify, withRetry, ApiError, START_RETRY, DONE_RETRY, LOAD_RETRY } from './lib/api'
 import type { Look } from './lib/look'
 import './index.css'
 import { Icon } from './art/Icon'
@@ -98,34 +99,76 @@ export default function App() {
 
   // 部屋のテーマは部屋の中の絵だけを変える。アクセント色は変えない（色の役割がテーマで入れ替わると、緑が「よい状態」なのか「森のテーマ」なのか分からなくなるため）
 
-  // Supabase初期化 + 認証状態の監視
+  // 開いたときの読み込み（設定・スライム）が送り直してもだめだったとき（#213）。あれば「もう一度」を出す
+  const [loadError,    setLoadError]    = useState<{ what: 'config' | 'slime'; error: unknown } | null>(null)
+  // 1回目が失敗して送り直している間（Render が起きるのを待っている）
+  const [loadSlow,     setLoadSlow]     = useState(false)
+  // 「もう一度」で設定の読み込みからやりなおすための番号
+  const [initTry,      setInitTry]      = useState(0)
+
+  // Supabase初期化 + 認証状態の監視。失敗したら少し待って送り直す（#213）
   useEffect(() => {
-    initSupabase().then(sb => {
+    let cancelled = false
+    let unsubscribe: (() => void) | undefined
+    withRetry(() => initSupabase(), { ...LOAD_RETRY, onRetry: () => { if (!cancelled) setLoadSlow(true) } }).then(sb => {
+      if (cancelled) return
+      setLoadSlow(false)
       sb.auth.getSession().then(({ data }) => {
+        if (cancelled) return
         const s = data.session
         if (s) setAuthToken(s.access_token)
         setSession(s)
         setAuthReady(true)
       })
-      sb.auth.onAuthStateChange((_event, s) => {
+      const { data } = sb.auth.onAuthStateChange((_event, s) => {
         if (s) setAuthToken(s.access_token)
         else setAuthToken('')
         setSession(s)
         setAuthReady(true)
       })
+      unsubscribe = () => data.subscription.unsubscribe()
+    }, e => {
+      if (cancelled) return
+      console.warn('設定の取得に失敗', e)
+      setLoadSlow(false)
+      setLoadError({ what: 'config', error: e })
     })
+    return () => { cancelled = true; unsubscribe?.() }
+  }, [initTry])
+
+  const applySlime = useCallback((data: SlimeData) => {
+    setSlime(data)
+    setSlimeAlert(data.status === 'dying' || data.status === 'hungry')
+    setLoadError(null)
   }, [])
 
   const fetchSlime = useCallback(async () => {
     try {
-      const data = await apiJson<SlimeData>('/api/slime')
-      setSlime(data)
-      setSlimeAlert(data.status === 'dying' || data.status === 'hungry')
+      applySlime(await apiJson<SlimeData>('/api/slime'))
     } catch (e) {
-      // 自動更新でも呼ばれるので、通知は出さず前の値を残す（初回だけ別で扱う）
+      // 自動更新でも呼ばれるので、通知は出さず前の値を残す（最初の1回は loadSlime で扱う）
       console.warn('スライムの取得に失敗', e)
     }
-  }, [])
+  }, [applySlime])
+
+  // 最初の1回。まだ何も出せていないので、送り直し、それでもだめなら「もう一度」を出す（#213）
+  const loadSlime = useCallback(async () => {
+    try {
+      applySlime(await withRetry(() => apiJson<SlimeData>('/api/slime'), { ...LOAD_RETRY, onRetry: () => setLoadSlow(true) }))
+    } catch (e) {
+      console.warn('スライムの取得に失敗', e)
+      setLoadError({ what: 'slime', error: e })
+    } finally {
+      setLoadSlow(false)
+    }
+  }, [applySlime])
+
+  function retryLoad() {
+    const what = loadError?.what
+    setLoadError(null)
+    if (what === 'config') setInitTry(n => n + 1)
+    else loadSlime()
+  }
 
   // 見た目（からだの色・頭の星の色・あたま、#121）
   const fetchLook = useCallback(async () => {
@@ -135,12 +178,12 @@ export default function App() {
 
   useEffect(() => {
     if (!session) return
-    fetchSlime()
+    loadSlime()
     fetchLook()
     apiJson<{ theme: string }>('/api/room').then(d => setTheme(d.theme)).catch(() => {})
     // 見えている間だけ1分ごとに取り直す。裏から戻ったらすぐ取り直す（#173）
     return startVisiblePolling(fetchSlime, 60_000)
-  }, [session, fetchSlime, fetchLook])
+  }, [session, fetchSlime, loadSlime, fetchLook])
 
   // 触れ合える時間（集中を終えて10分）が過ぎたら、次の取り直しを待たずにボタンを消す（#176）。
   // 取り直しを1分ごとにしたので、サーバーの値だけだと終わったあとも最大1分ボタンが残り、押すと断られるため
@@ -303,21 +346,13 @@ export default function App() {
   ]
 
   // 初期化待ち
-  if (!authReady) return (
-    <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'var(--bg-wall)' }}>
-      <div style={{ fontFamily:'var(--ui-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
-    </div>
-  )
+  if (!authReady) return <LoadScreen error={loadError?.error} slow={loadSlow} onRetry={retryLoad} />
 
   // 未ログイン
   if (!session) return <AuthPage />
 
   // スライムデータ読み込み待ち
-  if (!slime) return (
-    <div style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'100vh', background:'var(--bg-wall)' }}>
-      <div style={{ fontFamily:'var(--ui-font)', fontSize:14, color:'var(--c-accent)' }}>よみこみ中…</div>
-    </div>
-  )
+  if (!slime) return <LoadScreen error={loadError?.error} slow={loadSlow} onRetry={retryLoad} />
 
   return (
     <div className="room-bg" style={{
