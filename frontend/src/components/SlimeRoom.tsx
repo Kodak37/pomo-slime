@@ -12,6 +12,7 @@ import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slim
 import { DECAY_PER_MIN } from '../lib/hunger'
 import { playSE } from '../lib/se'
 import { guestById, guestHint } from '../art/guests'
+import { prefersReducedMotion, watchReducedMotion } from '../lib/reducedMotion'
 
 // 窓の景色は家具より大きく見せる（1ドット＝部屋の高さの1.4%）
 const WINDOW_UNIT = 1.4
@@ -275,6 +276,17 @@ export function SlimeRoom({
     return () => clearTimeout(id)
   }, [reaction])
 
+  // 端末の「動きを減らす」設定（#215）。入っていれば歩きまわらず、床の真ん中あたりで止まっている。
+  // ドラッグで動かすのはそのまま。開いたまま設定を変えても反映する
+  const [reduceMotion, setReduceMotion] = useState(() => prefersReducedMotion())
+  useEffect(() => watchReducedMotion(setReduceMotion), [])
+  useEffect(() => {
+    if (!reduceMotion) return
+    const center = { x: 45, y: (floorY + FLOOR_MAX_Y) / 2 }
+    posRef.current = center
+    setPos(center)
+  }, [reduceMotion, floorY])
+
   const pickTarget = useCallback(() => {
     setTarget({
       x: 8 + Math.random() * 78,
@@ -285,6 +297,9 @@ export function SlimeRoom({
   useEffect(() => {
     idleScheduled.current = false
     if (idleTimer.current) { clearTimeout(idleTimer.current); idleTimer.current = null }
+    // 動きを減らす設定のときは歩かない。その場の待機の絵（まばたきなど小さなコマ送り）だけにする
+    if (reduceMotion) { setIsIdle(true); return }
+    setIsIdle(false)
 
     const TICK = 50
     const interval = setInterval(() => {
@@ -319,7 +334,7 @@ export function SlimeRoom({
       if (idleTimer.current) { clearTimeout(idleTimer.current); idleTimer.current = null }
       idleScheduled.current = false
     }
-  }, [target, speed, pickTarget, floorY])
+  }, [target, speed, pickTarget, floorY, reduceMotion])
 
   // idle 中・dying・hungry は待機。happy は歩き、slightly_happy はジャンプ。
   const art = slimeArtFor(form, !isIdle)

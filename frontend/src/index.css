@@ -176,32 +176,10 @@ body {
 }
 @media (hover: none) { .kbd-hint { display: none; } }
 
-/* ─── スライムアニメーション ─── */
-@keyframes slime-dying {
-  0%,100% { transform: scaleX(1.65) scaleY(0.22); opacity: 0.45; }
-  50%      { transform: scaleX(1.75) scaleY(0.18); opacity: 0.38; }
-}
-@keyframes slime-hungry {
-  0%,100% { transform: scaleX(1.12) scaleY(0.68) translateY(5px); }
-  50%      { transform: scaleX(1.18) scaleY(0.63) translateY(7px); }
-}
-@keyframes slime-normal {
-  0%,100% { transform: scaleX(1)    scaleY(1); }
-  50%      { transform: scaleX(1.06) scaleY(0.94); }
-}
-@keyframes slime-slightly-happy {
-  0%,100% { transform: translateY(0)    scaleX(1)    scaleY(1); }
-  28%      { transform: translateY(-14px) scaleX(0.86) scaleY(1.18); }
-  55%      { transform: translateY(3px)   scaleX(1.14) scaleY(0.86); }
-  78%      { transform: translateY(-6px)  scaleX(0.94) scaleY(1.08); }
-}
-@keyframes slime-happy {
-  0%,100% { transform: translateY(0)    scaleX(1)    scaleY(1); }
-  18%      { transform: translateY(-32px) scaleX(0.76) scaleY(1.32); }
-  42%      { transform: translateY(5px)   scaleX(1.32) scaleY(0.76); }
-  62%      { transform: translateY(-18px) scaleX(0.86) scaleY(1.18); }
-  84%      { transform: translateY(2px)   scaleX(1.12) scaleY(0.9); }
-}
+/* ─── スライムアニメーション ───
+   状態ごとの跳ね・揺れ（slime-happy など）は使われなくなっていたので消した（#215）。
+   いまの動きは、歩きまわり（SlimeRoom.tsx）・絵のコマ送り（SlimeFigure）・反応の跳ね（.slime-react）・おきゃくさんの上下（.guest）。
+   端末の「動きを減らす」設定では、歩きまわりと跳ね・上下を止め、その場のコマ送りだけ残す */
 
 .pixel-seg {
   display: inline-block;
@@ -480,6 +458,7 @@ body {
 }
 .tab-dot.is-alert { background: var(--c-bad); }
 .tab-dot.is-running { background: var(--c-good); animation: pulse 1s infinite; }
+@media (prefers-reduced-motion: reduce) { .tab-dot.is-running { animation: none; } }
 @media (max-width: 480px) {
   .app-header { justify-content: space-between; padding: 14px 12px 10px; }
   .app-title { font-size: var(--fs-m); letter-spacing: 1px; }
