@@ -9,7 +9,7 @@ import { FORM_BOOK } from './art/slimeArt'
 import { Onboarding } from './components/Onboarding'
 import { hasSeenOnboarding, markOnboardingSeen } from './lib/onboarding'
 import { initSupabase, getSupabase } from './lib/supabase'
-import { apiJson, setAuthToken, notifyError, onNotify } from './lib/api'
+import { apiJson, setAuthToken, notifyError, onNotify, withRetry, ApiError, START_RETRY, DONE_RETRY } from './lib/api'
 import type { Look } from './lib/look'
 import './index.css'
 import { Icon } from './art/Icon'
@@ -78,6 +78,8 @@ export default function App() {
   const [tab,          setTab]          = useState<Tab>('home')
   const [slime,        setSlime]        = useState<SlimeData | null>(null)
   const [notification, setNotification] = useState<string | null>(null)
+  // 集中の開始を送り直しても記録できなかった（#205）。この回は数えられないので、集中中ずっと出しておく
+  const [startFailed, setStartFailed] = useState(false)
   const [slimeAlert,   setSlimeAlert]   = useState(false)
   const [timerRunning, setTimerRunning] = useState(false)
   const [theme,        setTheme]        = useState('warm')
@@ -206,18 +208,43 @@ export default function App() {
 
   async function handleWorkStart(durationMin: number) {
     playSE('start')
-    // 失敗しても作業は止めない（完了時にサーバーが判定する）
-    await apiJson('/api/pomodoro/start', {
-      method: 'POST',
-      body: JSON.stringify({ durationMin, care: care ?? slime?.lastCare ?? 'food' }),
-    }).catch(notifyError)
+    setStartFailed(false)
+    // 失敗しても作業は止めない。通信の失敗やサーバーのエラーなら少し待って送り直す（#205）。
+    // それでもだめなら、この回は終わりの送信で断られるので、集中中も消えないお知らせで伝える
+    try {
+      await withRetry(() => apiJson('/api/pomodoro/start', {
+        method: 'POST',
+        body: JSON.stringify({ durationMin, care: care ?? slime?.lastCare ?? 'food' }),
+      }), START_RETRY)
+    } catch (e) {
+      console.warn('集中の開始を記録できなかった', e)
+      setStartFailed(true)
+    }
   }
 
   // 集中を終えた瞬間: スライムが元気になったことと、増えたものを伝える
   async function handlePomodoroComplete() {
     const prev = slime
+    setStartFailed(false)
+    // 通信の失敗やサーバーのエラーなら少し待って送り直す（#205）
+    let retried = false
+    let next: SlimeData
     try {
-      const next = await apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' })
+      next = await withRetry(() => apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' }),
+        { ...DONE_RETRY, onRetry: () => { retried = true } })
+    } catch (e) {
+      // 送り直して「開始記録がない」と返ったら、前の送信がサーバーには届いて数えられたのかもしれない。
+      // スライムを取り直して、回数が増えていれば数えられたものとして続ける
+      const fresh = retried && e instanceof ApiError && e.code === 'pomodoro_not_started'
+        ? await apiJson<SlimeData>('/api/slime').catch(() => null) : null
+      if (!fresh || !prev || fresh.pomodoroCount <= prev.pomodoroCount) {
+        // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
+        notifyError(e)
+        return
+      }
+      next = fresh
+    }
+    {
       // 育ちの姿が変わったら、終わったときのお知らせで一緒に伝える（開いたときのお知らせとは重ねない）
       const grew = next.growth && prev?.growth && next.growth !== prev.growth ? FORM_BOOK.find(f => f.form === next.growth)?.name : undefined
       if (next.growth) localStorage.setItem(GROWTH_KEY, next.growth)
@@ -235,9 +262,6 @@ export default function App() {
       if (next.result) playSE(next.result.care)
       if (added.length > 0 || grew || visitor) setTimeout(() => playSE('unlock'), 700)
       setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
-    } catch (e) {
-      // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
-      notifyError(e)
     }
   }
 
@@ -419,6 +443,12 @@ export default function App() {
                   )
                 })}
               </div>
+            </div>
+          )}
+          {startFailed && timerRunning && (
+            <div className="pixel-box start-failed" role="alert">
+              <span aria-hidden="true">⚠</span>
+              <span>この回は記録できていません。止めて、もう一度はじめてください</span>
             </div>
           )}
           <PomodoroTimer
