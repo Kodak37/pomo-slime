@@ -146,6 +146,9 @@ function decay() {
 /** 世話やパネルで値を変えたら、減り始めをそこからにする */
 const touch = () => { state.slime.updatedAt = new Date().toISOString() }
 
+const failParam = new URLSearchParams(location.search).get('fail')
+let doneLost = false
+
 function route(method: string, path: string, body: Record<string, unknown>): Response {
   decay()
   const s = Object.assign(state.slime, { unlocks: unlocksFor(state.slime.pomodoroCount) })
@@ -181,6 +184,11 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(s) }
+  // 送信の失敗を試す（#205）。?fail=start: 始めがずっと失敗 / ?fail=done: 終わりがずっと失敗 /
+  // ?fail=done-lost: 終わりの1回目はサーバーで数えたのに返事が届かない（送り直すと「開始記録がない」）
+  if (method === 'POST' && path === '/api/pomodoro/start' && failParam === 'start') return ok({ error: 'internal' }, 503)
+  if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done') return ok({ error: 'internal' }, 503)
+  if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done-lost' && doneLost) return ok({ error: 'pomodoro_not_started' }, 400)
   if (method === 'POST' && path === '/api/pomodoro/start') { pendingCare = String(body.care ?? 'food'); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
@@ -191,7 +199,9 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, s.growth), lastCare: pendingCare, petsLeft: 3, lastDoneAt: new Date().toISOString() })
     touch()
     s.care[pendingCare as 'food'] += 1
-    s.unlocks = unlocksFor(s.pomodoroCount); visitGuest(); return ok(s) }
+    s.unlocks = unlocksFor(s.pomodoroCount); visitGuest()
+    if (failParam === 'done-lost' && !doneLost) { doneLost = true; return ok({ error: 'internal' }, 503) }
+    return ok(s) }
   if (method === 'POST' && path === '/api/pet') {
     if (s.petsLeft <= 0) return ok({ error: 'pet_not_now' }, 409)
     s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); touch(); return ok(s)

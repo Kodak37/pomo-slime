@@ -22,7 +22,8 @@ jobs:
   screenshots:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 撮影だけで14分ほどかかり、Playwright の用意が遅い日（7分かかった、#209）は20分を超えて途中で止まったので30分にする
+    timeout-minutes: 30
     env:
       PR: ${{ github.event.pull_request.number }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
