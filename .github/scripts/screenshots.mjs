@@ -87,6 +87,9 @@ const SCREENS = [
   { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night&count=100',  tab: 'ホーム' },
   // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
   { id: 'running',  label: '集中中',       tab: 'ホーム', click: 'はじめる' },
+  // 集中の開始を送り直しても記録できなかったとき（#205）。送り直し（2秒・5秒・10秒）を待ってから撮る。
+  // 前の「集中中」のタイマーが残らないよう、タイマーを消してから開く
+  { id: 'start-failed', label: '集中の開始を記録できなかったとき', query: '?fail=start', tab: 'ホーム', clearTimer: true, click: 'はじめる', wait: 19_000 },
 ]
 const VIEWPORTS = [
   { id: 'desktop', width: 1280, height: 800 },
@@ -143,6 +146,9 @@ for (const vp of VIEWPORTS) {
     if (s.clearSeen) {
       await page.addInitScript(() => localStorage.removeItem('pomo-slime:seen-forms'))
     }
+    if (s.clearTimer) {
+      await page.addInitScript(() => localStorage.removeItem('pomo-slime:timer'))
+    }
     if (s.fresh) {
       await page.addInitScript(() => {
         sessionStorage.setItem('shot-fresh', '1')
@@ -186,6 +192,8 @@ for (const vp of VIEWPORTS) {
         await page.locator(s.scrollTo).first().scrollIntoViewIfNeeded()
         await page.waitForTimeout(300)
       }
+      // wait は、押したあとしばらくして出るもの（送り直しのあとのお知らせなど）を待つ時間
+      if (s.wait) await page.waitForTimeout(s.wait)
       await page.waitForTimeout(300)
       if (s.motion) {
         await shootMotion(page, s, vp)

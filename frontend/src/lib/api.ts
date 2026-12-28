@@ -77,3 +77,47 @@ export function onNotify(cb: (message: string) => void): () => void {
   window.addEventListener(NOTIFY_EVENT, h)
   return () => window.removeEventListener(NOTIFY_EVENT, h)
 }
+
+// ─── 送り直し（#205） ───
+// 集中の始め・終わりの送信は、1回失敗するとその回が数えられなくなる。
+// Render の起動待ちや電波の切れ目で落ちることがあるので、少し間をあけて送り直す。
+
+/** 送り直してよい失敗か。通信の失敗と 5xx だけ。400・409 など、サーバーが「数えない」と決めたものは送り直さない */
+export function isRetryable(e: unknown): boolean {
+  return e instanceof ApiError && (e.status === 0 || e.status >= 500)
+}
+
+export type RetryOptions = {
+  /** 何ミリ秒あけて送り直すか。長さが送り直す回数 */
+  delays: number[]
+  /** 最初の送信からこれ以上たつなら、もう送り直さない（始めの送信が遅れて届くと、25分の判定がずれるため） */
+  withinMs?: number
+  /** 送り直す前に呼ぶ（何回目か） */
+  onRetry?: (attempt: number) => void
+  sleep?: (ms: number) => Promise<void>
+  now?: () => number
+}
+
+/** fn を呼び、送り直してよい失敗なら delays の間隔で送り直す。だめなら最後のエラーを投げる */
+export async function withRetry<T>(fn: () => Promise<T>, opts: RetryOptions): Promise<T> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(r => setTimeout(r, ms)))
+  // ためし用ページは Date を早送りするので、待った時間は performance で測る
+  const now = opts.now ?? (() => performance.now())
+  const start = now()
+  for (let i = 0; ; i++) {
+    try {
+      return await fn()
+    } catch (e) {
+      const delay = opts.delays[i]
+      if (!isRetryable(e) || delay === undefined) throw e
+      if (opts.withinMs !== undefined && now() - start + delay > opts.withinMs) throw e
+      await sleep(delay)
+      opts.onRetry?.(i + 1)
+    }
+  }
+}
+
+/** 始めの送信の送り直し。サーバーは始めた時刻を「届いた時刻」で記録し、終わりは30秒の余裕で判定するので、20秒までにとどめる */
+export const START_RETRY: RetryOptions = { delays: [2_000, 5_000, 10_000], withinMs: 20_000 }
+/** 終わりの送信の送り直し。こちらは遅れても判定は変わらない */
+export const DONE_RETRY: RetryOptions = { delays: [2_000, 5_000, 15_000] }
