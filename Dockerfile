@@ -8,7 +8,8 @@ COPY frontend/ frontend/
 RUN cd frontend && npm run build && npm run build:try
 
 # Stage 2: バックエンドビルド
-FROM golang:alpine AS backend-build
+# Go の版は backend/go.mod の go と同じにする（CI もこの版でビルド・テストする、#224）
+FROM golang:1.27.5-alpine AS backend-build
 WORKDIR /app
 COPY backend/go.mod backend/go.sum backend/
 RUN cd backend && go mod download
