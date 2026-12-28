@@ -448,7 +448,7 @@ export default function App() {
           {startFailed && timerRunning && (
             <div className="pixel-box start-failed" role="alert">
               <span aria-hidden="true">⚠</span>
-              <span>この回は記録できていません。止めて、もう一度はじめてください</span>
+              <span>この回は記録できていません。「リセット」を押して、もう一度はじめてください</span>
             </div>
           )}
           <PomodoroTimer
