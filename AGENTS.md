@@ -52,6 +52,11 @@ cd frontend && npm audit --omit=dev --audit-level=high
 cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 ```
 
+## Go の版
+
+- `backend/go.mod` の `go`・`Dockerfile` の `golang:…-alpine`・CI（backend と audit。どちらも go.mod を読む）は同じ版にする。上げるときは go.mod と Dockerfile を同じ PR で変える
+  - 失敗例（#224）: 本番の Docker が `golang:alpine`（最新）で、CI は go.mod の古い版だったので、CI で通ったのと違う Go で本番が作られていた
+
 ## 書かないもの
 
 - ビルド結果（`dist`・`dist-demo`・`dist-try`）はコミットしない。`git add -A` の前に `git status` で入るファイルを見る
