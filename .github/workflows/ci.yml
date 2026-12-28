@@ -64,7 +64,7 @@ jobs:
           npm init -y >/dev/null
           npm install --no-save playwright@1.63.0
           npx playwright install --with-deps chromium
-      - name: 集中を始める → 25分たつ → 休憩で話しかける → 休憩が終わる
+      - name: 集中 → 休憩 → 話しかける → きせかえ・へや・ずかん・きろく・せってい
         working-directory: tools
         run: BASE_URL=http://localhost:4173 node e2e.mjs
       - name: 失敗したときの画面を残す
