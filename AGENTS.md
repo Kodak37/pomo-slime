@@ -29,6 +29,11 @@ PR ごとに `.github/workflows/pr-screenshots.yml` が全画面を before / aft
 - **姿・帽子・状態の組み合わせで見る。** 見た目を変えたときは、育ちの姿（ムキムキなど）・様子の姿（はらぺこなど）・帽子ありで、それぞれ1枚は確認する（`?form=`・`?outfit=`・`?look=`）
 - 文字があふれていないか、ふきだしや帽子が絵に隠れていないかを、スマホの幅で見る
 
+## ひと通りの流れの自動テスト
+
+CI の `e2e` は、本物のブラウザでデモを開き、ためすパネルの時計を60倍にして「集中を始める → 25分たつ → 休憩で話しかける → 休憩が終わる」を通す（`.github/scripts/e2e.mjs`）。
+時間がたってから起きること・押したあとの見た目を変えたときは、ここに確かめる手順を足す。
+
 ## 手で触って確かめる（ためし用ページ）
 
 `https://pomo-slime.onrender.com/try/`（手元では `npm run build:try` → `npx vite preview --outDir dist-try --base /try/`）。
