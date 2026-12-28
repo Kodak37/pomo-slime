@@ -51,9 +51,11 @@ jobs:
       - name: フロント（npm audit）
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
+      # 本番の Docker は golang:alpine（いちばん新しい Go）でビルドしているので、ここも同じ最新の Go で調べる。
+      # go.mod の 1.25.5 で調べると、本番には入っていない古い Go 本体の穴まで出てしまう
       - uses: actions/setup-go@v6
         with:
-          go-version-file: backend/go.mod
+          go-version: stable
           cache-dependency-path: backend/go.sum
       # Go 公式の道具。実際に呼んでいる関数に穴があるときだけ落ちる（Go 本体の穴も見る）
       - name: バックエンド（govulncheck）
