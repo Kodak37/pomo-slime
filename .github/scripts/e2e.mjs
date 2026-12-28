@@ -1,6 +1,8 @@
 // ひと通りの流れの自動テスト（#202）。デモの仮データとためすパネルの時計（×60）を使い、
 // 本物のブラウザで「集中を始める → 25分たつ → 休憩で話しかける → 休憩が終わる」を通す。
 // 止まった画面のスクショでは、押したあとや時間がたったあとの動きを確かめられない（#182 の見落とし）ため。
+// そのあと同じページのまま、きせかえ・へや・ずかん・きろく・せっていを開いて閉じる（#206）。
+// 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
 // 使い方: デモをビルドして vite preview で開いてから `BASE_URL=http://localhost:4173 node e2e.mjs`
 import fs from 'node:fs'
@@ -59,6 +61,79 @@ try {
 
   await step('休憩（60倍で5秒）が終わると、タイマーが止まる', () =>
     page.waitForFunction(() => document.title === 'ポモスライム', null, { timeout: 30_000 }))
+
+  // ── ここから、ほかの画面（#206） ──
+  const dock = page.locator('.room-dock')
+  const dialog = name => page.getByRole('dialog', { name })
+  const closeDialog = async name => {
+    await dialog(name).getByRole('button', { name: /とじる/ }).click()
+    await dialog(name).waitFor({ state: 'detached', timeout: 5_000 })
+  }
+  // からだの色は、絵（data-frame のある層）にかかる CSS filter（hue-rotate）で決まる
+  const bodyFilter = loc => loc.first().evaluate(el => getComputedStyle(el).filter)
+  const homeSlime = page.locator('.slime-bubble ~ div [data-frame]')
+
+  let pickedFilter = ''
+  await step('「きせかえ」で、からだの色を1つ選ぶと、プレビューのスライムの色が変わる', async () => {
+    await dock.getByRole('button', { name: /きせかえ/ }).click()
+    const wd = dialog('きせかえとへや')
+    await wd.waitFor({ timeout: 10_000 })
+    const preview = wd.locator('.wd-slime [data-frame]')
+    // いま着ている色が読み込まれる（選んでいるカードが決まる）まで待つ
+    await wd.locator('.wd-card.is-on').first().waitFor({ timeout: 5_000 })
+    const before = await bodyFilter(preview)
+    // 選べる（解放ずみの）色のうち、いま選んでいないもの
+    await wd.locator('.wd-card:not(.is-locked)[aria-selected="false"]').first().click()
+    await page.waitForFunction(
+      ([sel, b]) => { const el = document.querySelector(sel); return !!el && getComputedStyle(el).filter !== b },
+      ['.wd-slime [data-frame]', before], { timeout: 5_000 })
+    pickedFilter = await bodyFilter(preview)
+  })
+
+  await step('「これにする」で決めて閉じると、ホームのスライムもその色になる', async () => {
+    const wd = dialog('きせかえとへや')
+    await wd.getByRole('button', { name: 'これにする' }).click()
+    // 決めたあとは、もう変える分がないので押せなくなる
+    await page.waitForFunction(() => document.querySelector('.wd-decide')?.disabled === true, null, { timeout: 5_000 })
+    await closeDialog('きせかえとへや')
+    await page.waitForFunction(
+      ([sel, f]) => { const el = document.querySelector(sel); return !!el && getComputedStyle(el).filter === f },
+      ['.slime-bubble ~ div [data-frame]', pickedFilter], { timeout: 5_000 })
+      .catch(async () => { throw new Error(`ホームのスライムの色が変わっていない: ${await bodyFilter(homeSlime)}（選んだ色: ${pickedFilter}）`) })
+  })
+
+  await step('「へや」を開くと部屋のテーマが並び、閉じられる', async () => {
+    await dock.getByRole('button', { name: /へや/ }).click()
+    const wd = dialog('きせかえとへや')
+    await wd.getByRole('tab', { name: 'へや', selected: true }).waitFor({ timeout: 10_000 })
+    await wd.getByRole('listbox', { name: '部屋のテーマ' }).getByRole('option').first().waitFor({ timeout: 5_000 })
+    await closeDialog('きせかえとへや')
+  })
+
+  await step('「ずかん」を開くと、見つけた姿（ムキムキ）が並び、閉じられる', async () => {
+    await dock.getByRole('button', { name: /ずかん/ }).click()
+    const book = dialog('スライムずかん')
+    await book.waitFor({ timeout: 10_000 })
+    await book.locator('.book-card:not(.is-unknown) .book-name', { hasText: 'ムキムキ' }).waitFor({ timeout: 5_000 })
+    await closeDialog('スライムずかん')
+  })
+
+  await step('「きろく」タブで、今日の記録が開く', async () => {
+    await page.locator('.app-tab', { hasText: 'きろく' }).click()
+    await page.getByRole('img', { name: /直近12週間/ }).waitFor({ timeout: 10_000 })
+    await page.getByRole('button', { name: '今日', exact: true }).click()
+    const summary = page.locator('.pixel-box', { hasText: 'サマリー' })
+    const text = await summary.innerText()
+    if (!/完了\s*\d+回/.test(text)) throw new Error(`サマリーに今日の回数が出ていない: ${text}`)
+    // TODO(#207): デモの仮サーバーは集中を終えても記録（/api/logs）を足さないので、
+    // 「今回の集中が今日の回数に入っている」はまだ確かめられない。仮サーバーが足すようになったら、ここで前より1回増えたかを見る
+  })
+
+  await step('「せってい」タブが開き、「ホームへ」でホームにもどれる', async () => {
+    await page.locator('.app-tab', { hasText: 'せってい' }).click()
+    await page.getByRole('button', { name: 'ホームへ' }).click()
+    await startButton().waitFor({ timeout: 5_000 })
+  })
 
   await step('画面のエラーが出ていない', async () => {
     if (pageErrors.length) throw new Error(pageErrors.join('\n'))
