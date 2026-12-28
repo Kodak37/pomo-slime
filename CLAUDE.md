@@ -94,7 +94,7 @@ style: UIの見た目調整
 3. くわしくは [`AGENTS.md`](AGENTS.md)
 
 main / dev への push と PR で CI（GitHub Actions）が自動実行される:
-- frontend: `npm ci` → oxlint → vitest → `tsc + vite build`
+- frontend: ビルド結果がコミットされていないか（#222）→ `npm ci` → oxlint → vitest → `tsc + vite build`
 - backend: `go build` → `go vet` → gofmt チェック → `go test`
 - audit: `npm audit --omit=dev --audit-level=high`・`govulncheck ./...`（依存ライブラリの穴、#216）
 
