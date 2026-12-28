@@ -222,7 +222,20 @@ export const tryControls = {
   /** 集中を終えたばかり（休憩中に触れ合える）状態にする */
   openPet() { Object.assign(state.slime, { petsLeft: 3, lastDoneAt: new Date().toISOString() }) },
   /** 次の日になったことにする（今日の回数とおきゃくさんを0から） */
-  nextDay() { Object.assign(state.slime, { todayCount: 0, guest: '' }) },
+  /**
+   * 次の日になったことにする（今日の回数とおきゃくさんを0から）。
+   * 育ちの点数は「今日の1回=7点、1日前=6点…」なので、1日たつと1回につき1点ずつ減る（#199）。
+   * 仮データは日ごとの記録を持っていないので、回数の分だけ減らす近い計算にしている（7日たてばほぼ0）
+   */
+  nextDay() {
+    const s = state.slime
+    for (const c of ['food', 'play', 'train'] as const) {
+      s.week[c] = Math.max(0, s.week[c] - s.weekCount[c])
+      if (s.week[c] === 0) s.weekCount[c] = 0
+    }
+    s.growth = calcGrowth(s.week.food, s.week.play, s.week.train)
+    Object.assign(s, { todayCount: 0, guest: '', form: calcForm(s.hunger, s.mood, s.growth) })
+  },
   seeAllForms() {
     state.slime.seenForms = [...Object.keys(CONDITION_STATE), ...Object.keys(GROWTH_WEEK)]
     state.slime.seenGuests = GUESTS.map(g => g.id)
