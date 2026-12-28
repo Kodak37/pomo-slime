@@ -149,11 +149,18 @@ const touch = () => { state.slime.updatedAt = new Date().toISOString() }
 
 const failParam = new URLSearchParams(location.search).get('fail')
 let doneLost = false
+// ?fail=config・?fail=slime（#213）: 開いたときの読み込みを、自動の送り直し（1回目＋4回）が全部失敗するまで落とす。
+// そのあと「もう一度」を押すと通る
+const LOAD_FAILS = 5
+let loadFailed = 0
+const failLoad = (what: string) => failParam === what && loadFailed++ < LOAD_FAILS
 
 function route(method: string, path: string, body: Record<string, unknown>): Response {
   decay()
   const s = Object.assign(state.slime, { unlocks: unlocksFor(state.slime.pomodoroCount) })
   let m: RegExpMatchArray | null
+  if (method === 'GET'  && path === '/api/config'  && failLoad('config')) return ok({ error: 'internal' }, 503)
+  if (method === 'GET'  && path === '/api/slime'   && failLoad('slime'))  return ok({ error: 'internal' }, 503)
   if (method === 'GET'  && path === '/api/config')  return ok({ supabaseUrl: 'https://demo.invalid', supabaseKey: 'demo' })
   if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); visitGuest(); return ok(s) }
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
