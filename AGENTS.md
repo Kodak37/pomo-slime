@@ -47,6 +47,9 @@ CI の `e2e` は、本物のブラウザでデモを開き、ためすパネル�
 cd frontend && npm ci && npm run lint && npm test && npm run build
 # バックエンド（DB を使うテストは TEST_DATABASE_URL があるときだけ動く）
 cd backend && go vet ./... && gofmt -l . && go test ./...
+# 依存ライブラリの穴（脆弱性）チェック（CI の audit と同じ、#216）
+cd frontend && npm audit --omit=dev --audit-level=high
+cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 ```
 
 ## 書かないもの
