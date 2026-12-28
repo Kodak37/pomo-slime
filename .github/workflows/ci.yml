@@ -70,7 +70,7 @@ jobs:
       # Go 公式の道具。実際に呼んでいる関数に穴があるときだけ落ちる（Go 本体の穴も見る）
       - name: バックエンド（govulncheck）
         working-directory: backend
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -show verbose ./...
 
   e2e:
     name: ひと通りの流れ（ブラウザで集中→休憩、#202）
