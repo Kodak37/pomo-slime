@@ -56,6 +56,7 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 - ビルド結果（`dist`・`dist-demo`・`dist-try`）はコミットしない。`git add -A` の前に `git status` で入るファイルを見る
   - 失敗例（#190）: `.gitignore` に入る前のブランチで `git add -A` して、手元の `dist-try` が89ファイル入った
+  - 失敗例（#222）: 12/24 の #14 で `dist-demo` が入り、あとから `.gitignore` に足しても消えずに残っていた。今は CI の frontend が `git ls-files` で見て、1つでもあれば落とす
 - `git merge` のあとは、衝突が残っていないか（`<<<<<<<`）を確かめてからコミットする
 
 - メールアドレス・トークンなどの秘密はリポジトリに書かない（管理者のメールアドレスは Render の環境変数 `ADMIN_EMAILS`）
