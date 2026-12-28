@@ -38,6 +38,30 @@ jobs:
       - name: ためし用ページのビルド（#184）
         run: npm run build:try
 
+  audit:
+    name: 依存ライブラリの穴（脆弱性）チェック（#216）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      # 本番に入る依存（dependencies）だけを見る。深刻度 high 以上で落とす
+      - name: フロント（npm audit）
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+      # 本番の Docker は golang:alpine（いちばん新しい Go）でビルドしているので、ここも同じ最新の Go で調べる。
+      # go.mod の 1.25.5 で調べると、本番には入っていない古い Go 本体の穴まで出てしまう
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+          cache-dependency-path: backend/go.sum
+      # Go 公式の道具。実際に呼んでいる関数に穴があるときだけ落ちる（Go 本体の穴も見る）
+      - name: バックエンド（govulncheck）
+        working-directory: backend
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
   e2e:
     name: ひと通りの流れ（ブラウザで集中→休憩、#202）
     runs-on: ubuntu-latest
