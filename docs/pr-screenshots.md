@@ -24,3 +24,7 @@ npx vite preview --outDir dist-demo
 ## 撮る画面を増やす
 
 `.github/scripts/screenshots.mjs` の `SCREENS` に1行足す。仮データは `frontend/src/demo/mockServer.ts`。
+
+## README の絵
+
+README の絵（`docs/images/`）も同じしくみで撮る。`bash scripts/readme-images.sh` を実行するか、PR に `readme-images` ラベルを付ける（`.github/workflows/readme-images.yml` がそのブランチにコミットする）。撮る画面は `screenshots.mjs` の `README_SHOTS`（#268）。
