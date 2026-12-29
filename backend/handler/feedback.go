@@ -30,8 +30,7 @@ func SendFeedback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+	WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // isAdmin は、このリクエストの人が管理者か。環境変数 ADMIN_EMAILS（カンマ区切り）に、ログインのメールアドレスがあれば管理者。
@@ -60,8 +59,7 @@ func ListFeedback(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(list)
+	WriteJSON(w, http.StatusOK, list)
 }
 
 // SetFeedbackDone は対応したかどうかの印を付ける（管理者だけ）
@@ -86,6 +84,5 @@ func SetFeedbackDone(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]bool{"ok": true})
+	WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
