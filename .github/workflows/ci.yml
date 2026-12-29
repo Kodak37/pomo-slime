@@ -99,7 +99,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: 集中 → 休憩 → 話しかける → きせかえ・へや・ずかん・きろく・せってい
         working-directory: tools
-        run: BASE_URL=http://localhost:4173 E2E_START=2026-12-16T23:50:00+09:00 node e2e.mjs
+        run: BASE_URL=http://localhost:4173 node e2e.mjs
       - name: 失敗したときの画面を残す
         if: failure()
         uses: actions/upload-artifact@v5
