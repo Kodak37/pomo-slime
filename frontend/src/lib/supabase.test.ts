@@ -34,3 +34,35 @@ describe('initSupabase（#213）', () => {
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('freshAccessToken（#256）', () => {
+  const session = (t: string) => ({ access_token: t })
+  /** getSession・refreshSession が返すものを決めた、Supabase のログインの偽物 */
+  function fakeAuth(current: string | null, refreshed: string | null) {
+    const refreshSession = vi.fn(async () => refreshed
+      ? { data: { session: session(refreshed) }, error: null }
+      : { data: { session: null }, error: { message: 'expired' } })
+    const sb = { auth: { getSession: async () => ({ data: { session: current ? session(current) : null } }), refreshSession } }
+    return { sb: sb as unknown as Parameters<typeof import('./supabase').freshAccessToken>[0], refreshSession }
+  }
+
+  it('裏でもう取り替わっていれば、そのトークンを返す（強く取り替えない）', async () => {
+    const { freshAccessToken } = await import('./supabase')
+    const { sb, refreshSession } = fakeAuth('new', 'newer')
+    await expect(freshAccessToken(sb, 'old')).resolves.toBe('new')
+    expect(refreshSession).not.toHaveBeenCalled()
+  })
+
+  it('送ったものと同じなら、強く取り替えて新しいトークンを返す', async () => {
+    const { freshAccessToken } = await import('./supabase')
+    const { sb, refreshSession } = fakeAuth('old', 'new')
+    await expect(freshAccessToken(sb, 'old')).resolves.toBe('new')
+    expect(refreshSession).toHaveBeenCalledTimes(1)
+  })
+
+  it('ログインが切れていれば null', async () => {
+    const { freshAccessToken } = await import('./supabase')
+    await expect(freshAccessToken(fakeAuth(null, null).sb, 'old')).resolves.toBeNull()
+    await expect(freshAccessToken(fakeAuth('old', null).sb, 'old')).resolves.toBeNull()
+  })
+})

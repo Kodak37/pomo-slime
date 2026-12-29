@@ -4,6 +4,7 @@
 // そのあと同じページのまま、きせかえ・へや・ずかん・きろく・せっていを開いて閉じる（#206）。キーボードでの窓の開け閉めも見る（#230）。
 // 最後に、同じブラウザの2つのタブで開いて、終わったときに片方で「数えられませんでした」が出ないかも見る（#239）。
 // ほかの端末（PCとスマホなど）で集中中のときに「はじめる」を押すと確かめる窓が出るか、始めなおされた側に理由が出るかも見る（#242）。
+// スリープ明けでログインの合言葉が切れたまま終わったときに、取り直して数えられるかも見る（#256）。
 // 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
 // 使い方: デモをビルドして vite preview で開いてから `BASE_URL=http://localhost:4173 node e2e.mjs`
@@ -319,6 +320,45 @@ try {
       .catch(async () => { throw new Error(`理由の分かるお知らせが出ない: ${(await other.page.evaluate(() => window.__notes)).join(' / ')}`) })
     await other.page.screenshot({ path: 'e2e-result/242-notice.png' }).catch(() => {})
     await other.ctx.close()
+  })
+
+  // スリープから戻った直後に集中が終わったとき（#256）。ログインの合言葉（トークン）が切れたまま終わりを送ると 401 になり、
+  // 以前は「ログインし直してください」でその回が数えられなかった。仮サーバーの ?fail=done-401 は、はじめのトークンで
+  // 送った終わりだけを断る。取り直して送り直し、数えられるかを見る。?fail=done-401-always は本当にログインが切れたとき
+  const authCase = async (fail) => {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+    await c.addInitScript(() => {
+      localStorage.setItem('pomo-slime:onboarded', '1')
+      window.__notes = []
+      new MutationObserver(() => {
+        const t = document.querySelector('[role=status]')?.textContent
+        if (t && window.__notes.at(-1) !== t) window.__notes.push(t)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    })
+    await c.clock.install()
+    const p = await c.newPage()
+    p.on('pageerror', e => pageErrors.push(`${fail}: ${e.message}`))
+    await p.goto(`${base}/?fail=${fail}`, { waitUntil: 'networkidle' })
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    await c.clock.fastForward('25:00')
+    await p.waitForFunction(() => document.title.includes('休憩'), null, { timeout: 10_000 })
+    return { c, p }
+  }
+  await step('終わりの送信がログイン切れ（401）で断られても、取り直して送り直し、その回が数えられる（#256）', async () => {
+    const { c, p } = await authCase('done-401')
+    // 仮データは今日2回から始まる
+    await p.getByLabel('今日 3 回完了').waitFor({ timeout: 30_000 })
+      .catch(async () => { throw new Error(`今日の回数が増えていない: ${(await p.evaluate(() => window.__notes)).join(' / ')}`) })
+    const notes = await p.evaluate(() => window.__notes)
+    if (notes.some(n => n.includes('ログインし直して'))) throw new Error(`取り直せたのに「ログインし直してください」が出た: ${notes.join(' / ')}`)
+    await c.close()
+  })
+  await step('本当にログインが切れているときは、今までどおり「ログインし直してください」が出る（#256）', async () => {
+    const { c, p } = await authCase('done-401-always')
+    await p.waitForFunction(() => window.__notes.some(n => n.includes('ログインし直して')), null, { timeout: 30_000 })
+      .catch(async () => { throw new Error(`「ログインし直してください」が出ない: ${(await p.evaluate(() => window.__notes)).join(' / ')}`) })
+    await c.close()
   })
 
   await step('画面のエラーが出ていない', async () => {

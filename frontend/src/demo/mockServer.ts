@@ -323,6 +323,12 @@ export function installMockServer() {
     const method = (init?.method ?? 'GET').toUpperCase()
     let body: Record<string, unknown> = {}
     try { body = init?.body ? JSON.parse(String(init.body)) : {} } catch { /* 空のまま */ }
+    // ログインの合言葉が切れていたとき（#256）。?fail=done-401: はじめのトークン（demo-token）で送った終わりだけを断る。
+    // 取り直したトークン（demo-token-1 など）なら通る / ?fail=done-401-always: 本当にログインが切れていて、ずっと断る
+    if (method === 'POST' && url.pathname === '/api/pomodoro/done') {
+      const auth = new Headers(init?.headers).get('Authorization')
+      if (failParam === 'done-401-always' || (failParam === 'done-401' && auth === 'Bearer demo-token')) return ok({ error: 'unauthorized' }, 401)
+    }
     // 本物のサーバーと同じく「始めた」がないと数えず、同じ回を2回は数えない。同じブラウザのタブで共有する。
     // 2つのタブで開いて両方が「終わった」を送ると、2つ目は断られる（#239 を e2e で確かめるため）
     if (method === 'POST' && url.pathname === '/api/pomodoro/done' && !failParam && !(await takeStarted())) return ok({ error: 'pomodoro_not_started' }, 400)
