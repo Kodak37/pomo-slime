@@ -21,11 +21,17 @@ func UpdateName(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name string `json:"name"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Name == "" || len([]rune(body.Name)) > 20 {
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	s, err := model.UpdateName(uid, body.Name)
+	// 空白だけ・見えない文字・向きを変える記号などは受け付けない（#277）
+	name, err := model.CleanName(body.Name)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	s, err := model.UpdateName(uid, name)
 	if err != nil {
 		writeError(w, err)
 		return
