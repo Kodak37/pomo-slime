@@ -25,7 +25,7 @@ func writeError(w http.ResponseWriter, err error) {
 		status, code = http.StatusConflict, "pet_not_now"
 	case model.ErrTooMany:
 		status, code = http.StatusTooManyRequests, "too_many"
-	case model.ErrUnknownTheme, model.ErrUnknownCare, model.ErrUnknownLook, model.ErrInvalidFeedback:
+	case model.ErrUnknownTheme, model.ErrUnknownCare, model.ErrUnknownLook, model.ErrInvalidFeedback, model.ErrInvalidName:
 		status, code = http.StatusBadRequest, "invalid_input"
 	default:
 		if errors.Is(err, sql.ErrNoRows) {
