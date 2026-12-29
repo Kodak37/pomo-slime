@@ -60,6 +60,9 @@ func migrate() error {
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS pets_since_done INTEGER NOT NULL DEFAULT 0;
 		-- 記録にも、その回にした世話を残す
 		ALTER TABLE pomodoro_logs ADD COLUMN IF NOT EXISTS care TEXT;
+		-- 記録の索引（#231）。スライムを開くたびに「その人の最新の記録」「今日の回数」「直近7日」を引くので、
+		-- 人ごと・新しい順に並べておく。IF NOT EXISTS なので何度起動しても安全で、データは変えない
+		CREATE INDEX IF NOT EXISTS pomodoro_logs_user_time ON pomodoro_logs (user_id, completed_at DESC);
 		-- ずかん（#118）: これまでに見た姿。端末ごとではなくアカウントに残す
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS seen_forms TEXT[] NOT NULL DEFAULT '{}';
 		-- おきゃくさん（#136）: これまでに会ったおきゃくさん

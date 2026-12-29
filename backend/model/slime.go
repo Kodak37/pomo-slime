@@ -93,23 +93,29 @@ func GetOrCreateSlime(userID string) (*Slime, error) {
 	return GetSlime(userID)
 }
 
+// lastDoneSQL は、最後に集中を終えた時刻を1回だけ引く（GetSlime の FROM に LATERAL で付ける、#231）。
+// 休憩中かどうか・連続が続いているか・最後の完了時刻の3か所で使う
+const lastDoneSQL = `LEFT JOIN LATERAL (
+	SELECT MAX(completed_at) AS last_done FROM pomodoro_logs l WHERE l.user_id = s.user_id
+) ld ON TRUE`
+
 func GetSlime(userID string) (*Slime, error) {
 	row := db.DB.QueryRow(`
 		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW(),
 			`+moodSQL+`, weight, care_food, care_play, care_train,
 			COALESCE((SELECT care FROM pomodoro_logs l WHERE l.user_id = s.user_id AND care IS NOT NULL ORDER BY completed_at DESC LIMIT 1), 'food'),
-			CASE WHEN (SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id) >= NOW() - make_interval(mins => `+petWindowSQL+`)
+			CASE WHEN ld.last_done >= NOW() - make_interval(mins => `+petWindowSQL+`)
 				THEN GREATEST(0, `+petLimitSQL+` - pets_since_done) ELSE 0 END,
 			(SELECT COUNT(*) FROM pomodoro_logs l WHERE l.user_id = s.user_id
 				AND l.completed_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') AT TIME ZONE 'Asia/Tokyo'),
 			-- 最後の完了から間が空いていれば連続は途切れている
-			CASE WHEN (SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id) >= NOW() - INTERVAL '30 minutes'
+			CASE WHEN ld.last_done >= NOW() - INTERVAL '30 minutes'
 					OR s.pomodoro_started_at IS NOT NULL
 				THEN pomodoro_streak ELSE 0 END,
-			(SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = s.user_id),
+			ld.last_done,
 			array_to_string(seen_forms, ','), array_to_string(seen_guests, ','),
 			g.g_food, g.g_play, g.g_train, g.c_food, g.c_play, g.c_train
-		FROM slimes s `+growthSQL+` WHERE s.user_id = $1
+		FROM slimes s `+lastDoneSQL+` `+growthSQL+` WHERE s.user_id = $1
 	`, userID)
 	s := &Slime{}
 	var seen, seenGuests string
