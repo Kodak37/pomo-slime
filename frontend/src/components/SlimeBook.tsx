@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { FORM_BOOK, formArt } from '../art/slimeArt'
 import { mergeSeen, seenForms } from '../lib/formBook'
 import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { SlimeFigure } from './SlimeFigure'
 import { PixelArt } from '../art/PixelArt'
 import { GUESTS, GUEST_THRESHOLD } from '../art/guests'
+import { useDialog } from '../lib/useDialog'
 
 // イラスト帳（#87）: これまでに見たスライムの姿を集める。まだ見ていない姿は影だけ見せ、どうするとなるかのヒントを出す。
 // 「次はこの姿を見てみたい」が、世話（＝集中）を選ぶ理由になる
@@ -14,15 +15,12 @@ const SILHOUETTE = 'brightness(0) opacity(0.45)'
 
 export function SlimeBook({ bodyColor, starColor = '', serverSeen, serverGuests = [], onClose }: { bodyColor?: string; starColor?: string; serverSeen?: readonly string[]; serverGuests?: readonly string[]; onClose: () => void }) {
   const [seen] = useState(() => mergeSeen(serverSeen, seenForms()))
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる・閉じたら開いたボタンに戻る（#230）
+  const dialogRef = useDialog(onClose)
   const filter = slimeColorFilter(bodyColor || '#4ade80')
   const count = FORM_BOOK.filter(f => seen.has(f.form)).length
   return (
-    <div className="wd" role="dialog" aria-modal="true" aria-label="スライムずかん">
+    <div ref={dialogRef} tabIndex={-1} className="wd" role="dialog" aria-modal="true" aria-label="スライムずかん">
       <div className="wd-head">
         <div className="book-title">スライムずかん <span className="book-count">{count} / {FORM_BOOK.length}</span></div>
         <button onClick={onClose} className="pixel-btn btn-ghost wd-close">✕ とじる</button>

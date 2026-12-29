@@ -59,6 +59,8 @@ const SCREENS = [
   { id: 'form-king',     label: '育ち: まんまるキング', query: '?form=king&outfit=5', tab: 'ホーム' },
   { id: 'book',        label: 'スライムずかん（全部見た）', query: '?seen=all', tab: 'ホーム', click: 'ずかん' },
   // 同じブラウザで先に ?seen=all を撮るので、この端末の記録を消してから撮る（アカウントの記録だけが出る、#118）
+  // キーボードで使うとき（#230）: 窓の中で Tab を押すと「とじる」に枠が出て、後ろの画面には進まない
+  { id: 'book-keyboard', label: 'スライムずかん（キーボードで Tab を押したとき）', tab: 'ホーム', click: 'ずかん', keys: ['Tab'] },
   { id: 'book-first',  label: 'スライムずかん（この端末では初めて）', tab: 'ホーム', click: 'ずかん', clearSeen: true },
   // 名前の変更（キーボードでも開けるボタン）。入力欄は16px（iPhoneで拡大されない）
   { id: 'name-edit',   label: '名前を変える', tab: 'ホーム', clickSelector: '.name-btn' },
@@ -183,6 +185,11 @@ for (const vp of VIEWPORTS) {
         // タブ（role="tab"）のボタンも押せるようにする（きせかえの「ほし」「あたま」など）
         await page.getByRole('button', { name }).or(page.getByRole('tab', { name, exact: true })).first().click()
         await page.waitForTimeout(600)
+      }
+      // keys は、押したあとにキーボードで押すキー（フォーカスの枠を見るときなど、#230）
+      for (const key of s.keys ?? []) {
+        await page.keyboard.press(key)
+        await page.waitForTimeout(200)
       }
       // Webフォントは使う文字の範囲ごとに後から読み込まれる（日本語フォントは特に分割が細かい）。
       // 画面の文字が全部そろうまで待ってから撮る
