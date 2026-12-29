@@ -167,6 +167,32 @@ try {
     if (after !== doneBefore + 1) throw new Error(`今日の完了回数が ${doneBefore}回 → ${after}回（1回増えるはず）`)
   })
 
+  // 「今週」は12週間の記録マスと同じ月曜はじまり（#253）。前は直近7日間で、マスの今週の列と合わなかった
+  await step('「今週」の完了回数が、12週間の記録マスの今週の列の合計と同じ（#253）', async () => {
+    await page.getByRole('button', { name: '今週', exact: true }).click()
+    const text = await page.locator('.pixel-box', { hasText: 'サマリー' }).innerText()
+    const week = Number(text.match(/完了\s*(\d+)回/)?.[1] ?? NaN)
+    const titles = await page.locator('.heatmap-col').last().locator('.heat-cell').evaluateAll(els => els.map(e => e.getAttribute('title') ?? ''))
+    const col = titles.reduce((s, t) => s + Number(t.match(/(\d+)回$/)?.[1] ?? 0), 0)
+    if (week !== col) throw new Error(`今週の完了 ${week}回、マスの今週の列は ${col}回`)
+  })
+
+  // 記録が1000回より多くても「全期間」が止まらない（#253）。仮サーバーは ?older= の数だけ、一覧に入らない古い記録があることにする
+  await step('記録が1000回より多くても、「全期間」の完了回数は全部を数える（#253）', async () => {
+    const p = await ctx.newPage()
+    p.on('pageerror', e => pageErrors.push(`older: ${e.message}`))
+    await p.goto(`${base}/?older=1200`)
+    await p.locator('.app-tab', { hasText: 'きろく' }).click()
+    await p.getByRole('img', { name: /直近12週間/ }).waitFor({ timeout: 10_000 })
+    await p.getByRole('button', { name: '全期間', exact: true }).click()
+    const summary = p.locator('.pixel-box', { hasText: 'サマリー' })
+    await summary.getByText('1226回', { exact: true }).waitFor({ timeout: 5_000 }).catch(async () => {
+      throw new Error(`全期間の完了が 1226回（一覧26回＋古い1200回）になっていない: ${await summary.innerText()}`)
+    })
+    await p.getByText(/新しい\d+回ぶんで数えています/).first().waitFor({ timeout: 5_000 })
+    await p.close()
+  })
+
   await step('「せってい」タブが開き、「ホームへ」でホームにもどれる', async () => {
     await page.locator('.app-tab', { hasText: 'せってい' }).click()
     await page.getByRole('button', { name: 'ホームへ' }).click()

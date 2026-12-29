@@ -63,6 +63,7 @@ func main() {
 		r.Post("/api/pet", handler.Pet)
 
 		r.Get("/api/logs", handler.GetLogs)
+		r.Get("/api/logs/summary", handler.GetLogSummary)
 
 		r.Get("/api/outfits", handler.GetOutfits)
 		r.Post("/api/outfits/{id}/equip", handler.EquipOutfit)

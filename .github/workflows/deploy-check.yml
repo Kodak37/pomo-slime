@@ -54,6 +54,7 @@ jobs:
           check /slime/idle.gif 200 || ok=false
           check /manifest.webmanifest 200 || ok=false   # ホーム画面に追加するための設定
           check /api/slime 401 || ok=false   # 未ログインで401＝サーバーと認証が動いている
+          check /api/logs/summary 401 || ok=false   # きろくの全期間の合計（#253）。道がないと画面のファイルが200で返る
           check /try/ 200 || ok=false   # ためし用ページ（#184）
           # ためし用ページの中のファイルも届く（/try/assets/… を本番の画面のファイルとまちがえていない）
           js=$(curl -s --max-time 60 "$SITE/try/" | grep -oE '/try/assets/[^"]+\.js' | head -1)

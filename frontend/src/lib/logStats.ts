@@ -53,3 +53,18 @@ export function careCounts(cares: string[]): { food: number; play: number; train
   }
   return c
 }
+
+export type Period = 'today' | 'week' | 'month' | 'all'
+
+/**
+ * きろくの期間の始まり（その端末の時刻で、その日の0時）。
+ * 「今週」は月曜はじまり（#253）。12週間の記録マスと曜日別のグラフが月曜はじまりなので、
+ * マスの今週の列と回数が合うようにしている（前は「今日を含む直近7日間」だった）
+ */
+export function periodStart(p: Period, now: Date = new Date()): Date {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (p === 'today') return d
+  if (p === 'week') { d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d } // 月曜=0
+  if (p === 'month') return new Date(now.getFullYear(), now.getMonth(), 1)
+  return new Date(0)
+}

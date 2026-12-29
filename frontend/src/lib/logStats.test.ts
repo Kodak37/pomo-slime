@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { careCounts, countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from './logStats'
+import { careCounts, countByDay, dayKey, heatLevel, heatmapWeeks, periodStart, streakDays } from './logStats'
 
 // 端末の時刻で日を区切るので、テストもローカル時刻の Date から ISO 文字列を作る
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h).toISOString()
@@ -62,5 +62,36 @@ describe('careCounts（#100）', () => {
   })
   it('記録がなければ全部0', () => {
     expect(careCounts([])).toEqual({ food: 0, play: 0, train: 0, total: 0 })
+  })
+})
+
+describe('periodStart', () => {
+  const day = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime()
+  it('「今週」は月曜の0時から（水曜に開いたとき）', () => {
+    // 2026-12-30 は水曜
+    expect(periodStart('week', new Date(2026, 11, 30, 15)).getTime()).toBe(day(2026, 12, 28))
+  })
+  it('月曜に開いたら、その日の0時から', () => {
+    expect(periodStart('week', new Date(2026, 11, 28, 0, 5)).getTime()).toBe(day(2026, 12, 28))
+  })
+  it('日曜は、その週の終わり（前の月曜から）', () => {
+    // 2027-01-03 は日曜。月をまたいで前の月曜（12/28）から
+    expect(periodStart('week', new Date(2027, 0, 3, 23, 59)).getTime()).toBe(day(2026, 12, 28))
+  })
+  it('「今週」の始まりは、12週間の記録マスの今週の列の最初の日と同じ', () => {
+    for (let d = 1; d <= 14; d++) {
+      const now = new Date(2027, 0, d, 12)
+      const weeks = heatmapWeeks(now, 12)
+      expect(periodStart('week', now).getTime()).toBe(weeks[weeks.length - 1][0].getTime())
+    }
+  })
+  it('「今日」はその日の0時、「今月」は1日の0時', () => {
+    const now = new Date(2027, 0, 1, 9)
+    expect(periodStart('today', now).getTime()).toBe(day(2027, 1, 1))
+    expect(periodStart('month', now).getTime()).toBe(day(2027, 1, 1))
+    expect(periodStart('month', new Date(2026, 11, 29, 9)).getTime()).toBe(day(2026, 12, 1))
+  })
+  it('「全期間」は最初から', () => {
+    expect(periodStart('all').getTime()).toBe(0)
   })
 })
