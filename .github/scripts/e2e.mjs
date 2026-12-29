@@ -75,6 +75,13 @@ try {
     if (got !== CSP) throw new Error(`CSP が付いていない: ${got}`)
     // Google Fonts の文字が止められずに読み込めている
     await page.waitForFunction(() => [...document.fonts].some(f => f.status === 'loaded'), null, { timeout: 15_000 })
+    // 違反を拾うしくみが動いているかも見る: 許していないサイトの絵を置くと止められ、1件拾える。確かめたら数から外す
+    await page.evaluate(() => { const i = document.createElement('img'); i.id = 'csp-probe'; i.src = 'https://example.com/csp-probe.png'; document.body.append(i) })
+    const deadline = Date.now() + 5_000
+    while (!cspViolations.some(v => v.includes('example.com')) && Date.now() < deadline) await page.waitForTimeout(100)
+    if (!cspViolations.some(v => v.includes('example.com'))) throw new Error(`許していない絵が止められなかった（または拾えなかった）: ${cspViolations.join(' / ')}`)
+    await page.evaluate(() => document.getElementById('csp-probe')?.remove())
+    cspViolations.length = 0
   })
 
   await step('ためすパネルで時間を60倍にする', async () => {
