@@ -13,7 +13,7 @@ func GetOutfits(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(list)
+	WriteJSON(w, http.StatusOK, list)
 }
 
 func EquipOutfit(w http.ResponseWriter, r *http.Request) {
@@ -27,7 +27,7 @@ func EquipOutfit(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(list)
+	WriteJSON(w, http.StatusOK, list)
 }
 
 // GetLook は部位ごとの見た目（からだの色・頭の星の色・あたま、#121）を返す
@@ -37,7 +37,7 @@ func GetLook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(look)
+	WriteJSON(w, http.StatusOK, look)
 }
 
 // SetLook は部位ごとの見た目を決める。body は必須、star と hat は 0 で「もとのまま／なし」
@@ -56,5 +56,5 @@ func SetLook(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(look)
+	WriteJSON(w, http.StatusOK, look)
 }

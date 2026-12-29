@@ -13,7 +13,7 @@ func GetSlime(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(s)
+	WriteJSON(w, http.StatusOK, s)
 }
 
 func UpdateName(w http.ResponseWriter, r *http.Request) {
@@ -30,7 +30,7 @@ func UpdateName(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(s)
+	WriteJSON(w, http.StatusOK, s)
 }
 
 // PomodoroStart は作業タイマーの開始をサーバーに記録する。
@@ -49,7 +49,7 @@ func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"startedAt": startedAt, "durationMin": durationMin})
+	WriteJSON(w, http.StatusOK, map[string]any{"startedAt": startedAt, "durationMin": durationMin})
 }
 
 // PomodoroComplete はポモドーロ完了の報酬を付与する。
@@ -61,7 +61,7 @@ func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(s)
+	WriteJSON(w, http.StatusOK, s)
 }
 
 // Pet は休憩中の触れ合い（なでる・話しかける）
@@ -71,5 +71,5 @@ func Pet(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(s)
+	WriteJSON(w, http.StatusOK, s)
 }

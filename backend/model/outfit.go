@@ -38,6 +38,11 @@ func GetOutfits(userID string) ([]Outfit, error) {
 		}
 		list = append(list, o)
 	}
+	// 読む途中で DB との接続が切れたなどのエラーは、ここで分かる（#248）。
+	// 見ないと、途中までの一覧が「全部」として返ってしまう
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	if list == nil {
 		list = []Outfit{}
 	}
