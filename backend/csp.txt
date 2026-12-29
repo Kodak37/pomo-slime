@@ -1,0 +1,11 @@
+default-src 'self'
+script-src 'self'
+style-src 'self' https://fonts.googleapis.com
+font-src 'self' https://fonts.gstatic.com
+img-src 'self'
+connect-src 'self'
+manifest-src 'self'
+frame-ancestors 'none'
+base-uri 'self'
+object-src 'none'
+form-action 'self'
