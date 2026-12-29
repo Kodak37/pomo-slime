@@ -3,10 +3,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"mime"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -28,6 +31,9 @@ func main() {
 	// 停止するため、だれも開いていない間は減らなかった。
 
 	r := chi.NewRouter()
+	// 入口の守り（#226）: 守りのヘッダーと、/api/ が受け取る中身の大きさの上限
+	r.Use(securityHeaders)
+	r.Use(limitAPIBody)
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{"https://pomo-slime.onrender.com"},
 		AllowedMethods: []string{"GET", "POST", "PUT"},
@@ -98,8 +104,38 @@ func main() {
 	if port == "" {
 		port = "8080"
 	}
+	srv := newServer(":"+port, r)
+
+	// Render は入れ替え（再デプロイ）のとき SIGTERM を送る。受けたら新しい接続を止め、
+	// 処理中のリクエスト（ポモドーロ完了の送信など）が終わるまで少し待ってから閉じる（#226）
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		log.Println("止める合図を受けた。処理中のリクエストを待って閉じる")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			log.Println("閉じるのに失敗:", err)
+		}
+	}()
+
 	log.Printf("サーバー起動: http://localhost:%s\n", port)
-	if err := http.ListenAndServe(":"+port, r); err != nil {
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
+	}
+	log.Println("サーバーを閉じた")
+}
+
+// newServer は待ち時間の上限つきのサーバーを作る（#226）。
+// 上限がないと、ゆっくり少しずつ送ってくる接続（slowloris）につなぎっぱなしにされうる
+func newServer(addr string, h http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              addr,
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 }
