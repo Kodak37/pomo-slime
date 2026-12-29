@@ -1,21 +1,74 @@
 import { useState } from 'react'
 import { Icon } from '../art/Icon'
 import type { IconName } from '../art/icons'
+import { formArt } from '../art/slimeArt'
+import { PixelArt } from '../art/PixelArt'
+import { GUESTS, GUEST_THRESHOLD } from '../art/guests'
+import type { Form } from '../lib/care'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { playSE } from '../lib/se'
 import { useDialog } from '../lib/useDialog'
+import { SlimeFigure } from './SlimeFigure'
 
 // はじめのスライムの色（デフォルトの着せ替えと同じ緑）
 const BASE_FILTER = slimeColorFilter('#4ade80')
+// ずかんで、まだ見ていない姿の影（SlimeBook と同じ）
+const SILHOUETTE = 'brightness(0) opacity(0.45)'
 
-// 初めての人向けの案内（#69）。「世話を選んで集中する→世話ができる→放っておくと弱る」を、最初に3枚で伝える。
-// 「サボったら弱る」は、知らなければ続ける理由にならないため（docs/VISION.md）。
+// 初めての人向けの案内（#69・#259）。いまの遊び方の流れ（README の「遊び方」と同じ順）を4枚で伝える:
+// 世話を選んで集中 → 最近の世話で姿が育つ → ずかん・おきゃくさん → 放っておくと弱るが、すぐ戻る。
+// 絵はアプリの中と同じ自作のドット絵（SlimeFigure）。以前は最初の素材の GIF で、ログインして中に入ると見た目が変わっていた（#259）
 // せっていの「使い方をもう一度見る」からも開ける
-const PAGES: { icon: IconName; title: string; body: string; slime: 'jump' | 'move' | 'dying' }[] = [
-  { icon: 'timer', title: '世話を選んで、集中する', body: 'ホームで今回の世話（ごはん・あそぶ・トレーニング）を選び、「はじめる」で集中します。集中しているあいだは、タイマーだけが出ます。', slime: 'jump' },
-  { icon: 'bowl',  title: '最後まで集中すると、世話ができる', body: '選んだ世話をしてあげられます。ごはんばかりだとぽっちゃり、トレーニングでひきしまるなど、育ち方が変わります。休憩中は、なでることもできます。', slime: 'move' },
-  { icon: 'sleep', title: '放っておくと、とけてしまう', body: 'おなかとごきげんは、アプリを閉じている間も少しずつ減ります（1日で半分）。とけてしまっても、世話をすればすぐ戻ります。', slime: 'dying' },
+type Visual = { form: Form } | 'book'
+const PAGES: { icon: IconName; title: string; body: string; visual: Visual }[] = [
+  {
+    icon: 'timer', title: '世話を選んで、集中する',
+    body: 'ごはん・あそぶ・トレーニングから1つ選んで「はじめる」を押します。最後まで集中すると、選んだ世話ができます。',
+    visual: { form: 'nonbiri' },
+  },
+  {
+    icon: 'dumbbell', title: '最近の世話で、姿が育つ',
+    body: '直近7日間にどの世話を多くしたかで、姿が変わります。トレーニングが多いとムキムキ、ごはんが多いとぽっちゃりに。',
+    visual: { form: 'muscle' },
+  },
+  {
+    icon: 'log', title: 'ずかんを埋めよう',
+    body: `見た姿はずかんに残り、まだの姿は影とヒントで見えます。その日に${GUEST_THRESHOLD}回集中すると、おきゃくさんも来ます。`,
+    visual: 'book',
+  },
+  {
+    icon: 'sleep', title: '放っておくと弱るけど、すぐ戻る',
+    body: 'おなかとごきげんは少しずつ減り、からっぽになるととけちゃいます。いなくなることはなく、世話をすればすぐ戻ります。',
+    visual: { form: 'melted' },
+  },
 ]
+
+// 3枚目の絵: ずかんのように、まだ見ていない姿の影を並べ、おきゃくさんを1ぴき添える
+const BOOK_FORMS: Form[] = ['chubby', 'bouncy', 'round']
+
+function PageVisual({ visual }: { visual: Visual }) {
+  if (visual === 'book') {
+    return (
+      <div className="onb-visual onb-book" data-testid="onb-book">
+        {BOOK_FORMS.map(f => (
+          <div key={f} className="onb-book-card">
+            <SlimeFigure art={formArt(f, true)} size={44} filter={SILHOUETTE} starFilter={SILHOUETTE} cheekFilter={SILHOUETTE} />
+            <span className="onb-book-name">？？？</span>
+          </div>
+        ))}
+        <div className="onb-book-card">
+          <PixelArt art={GUESTS[0].art} className="onb-guest" />
+          <span className="onb-book-name">{GUESTS[0].name}</span>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <div className="onb-visual">
+      <SlimeFigure art={formArt(visual.form, true)} size={96} filter={BASE_FILTER} />
+    </div>
+  )
+}
 
 export function Onboarding({ onDone }: { onDone: () => void }) {
   const [i, setI] = useState(0)
@@ -27,9 +80,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
     <div ref={dialogRef} tabIndex={-1} className="onb-overlay" role="dialog" aria-modal="true" aria-label="ポモスライムの使い方">
       <div className="pixel-box onb-box">
         <div className="onb-step">{i + 1} / {PAGES.length}</div>
-        <img src={page.slime === 'dying' ? '/slime/idle.gif' : `/slime/${page.slime}.gif`} alt=""
-          className="onb-slime"
-          style={{ filter: page.slime === 'dying' ? `${BASE_FILTER} grayscale(85%) brightness(0.5)` : BASE_FILTER }} />
+        <PageVisual visual={page.visual} />
         <h2 className="onb-title"><Icon name={page.icon} size="1.1em" />{page.title}</h2>
         <p className="onb-body">{page.body}</p>
         <div className="onb-actions">

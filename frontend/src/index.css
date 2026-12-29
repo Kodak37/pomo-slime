@@ -285,10 +285,9 @@ body {
   background-size: 14px 14px;
 }
 .auth-hero { text-align: center; }
-.auth-slime {
-  image-rendering: pixelated;
-  /* GIFの元の色（Hue 200°の水色）のまま。着せ替えの色はログイン後に反映される */
-}
+.auth-slimes { display: flex; align-items: flex-end; justify-content: center; gap: var(--sp-2); }
+/* まわりの育った姿は少し下げて、真ん中の「のんびり」を主役にする */
+.auth-slime-side { opacity: 0.85; }
 .auth-title {
   font-family: var(--ui-font);
   font-size: var(--fs-xl);
@@ -628,7 +627,12 @@ body {
 .onb-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
 .onb-box { --phase: var(--c-accent); width: 100%; max-width: 360px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
 .onb-step { align-self: flex-end; font-family: var(--num-font); font-size: var(--fs-xs); color: var(--c-text-faint); }
-.onb-slime { width: 96px; height: 96px; image-rendering: pixelated; }
+.onb-visual { min-height: 96px; display: flex; align-items: flex-end; justify-content: center; }
+/* 3枚目: ずかんのように、影の姿とおきゃくさんを小さなカードで並べる */
+.onb-book { gap: var(--sp-2); align-items: stretch; }
+.onb-book-card { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; padding: 6px 4px; min-width: 60px; border: 2px solid var(--c-line); background: var(--c-surface-2); }
+.onb-book-name { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); }
+.onb-guest { height: 40px; }
 .onb-title { margin: 0; display: flex; align-items: center; gap: var(--sp-2); font-family: var(--ui-font); font-weight: 700; font-size: var(--fs-l); color: var(--c-accent); }
 .onb-body { margin: 0; font-family: var(--text-font); font-size: var(--fs-m); line-height: 1.8; color: var(--c-text-sub); text-align: left; }
 .onb-actions { display: flex; gap: var(--sp-3); margin-top: var(--sp-2); }
