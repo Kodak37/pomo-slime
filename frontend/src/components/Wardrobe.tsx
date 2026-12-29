@@ -3,6 +3,7 @@ import { apiJson, notifyError } from '../lib/api'
 import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { COLOR_PARTS, HAT_PARTS, STAR_PARTS, lookOf, type Look } from '../lib/look'
 import { unlockAt } from '../lib/unlocks'
+import { FOCUS_UNIT_MIN } from '../lib/care'
 import { playSE } from '../lib/se'
 import { RoomDecorations, RoomFurniture } from './SlimeRoom'
 import { SlimeFigure } from './SlimeFigure'
@@ -42,10 +43,10 @@ function FaceChip({ bodyFilter, starFilter, cheekFilter, px = 44 }: { bodyFilter
 }
 const PART_LABEL: Record<Part, string> = { body: 'からだ', star: 'ほし・ほっぺ', hat: 'あたま' }
 
-export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange, onOutfitChange, onClose }: {
+export function Wardrobe({ initialTab, focusMin, furniture, themeId, onThemeChange, onOutfitChange, onClose }: {
   initialTab: WardrobeTab
-  /** 累計の集中回数（解放の判定） */
-  count: number
+  /** 解放に数える、これまでの集中の分（25分で1回分、#265） */
+  focusMin: number
   /** 部屋に置かれている家具（プレビュー用） */
   furniture: number[]
   themeId: string
@@ -80,6 +81,9 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
 
   const shown = lookOf(pick.body, pick.star, pick.hat)
   // 0（星のもとのきいろ・帽子なし）はいつでも選べる
+  const count       = Math.floor(focusMin / FOCUS_UNIT_MIN)
+  // あと何分の集中で解放されるか（5分と60分を同じ1回に見せないよう、分で出す、#265）
+  const minLeft     = (at: number) => at * FOCUS_UNIT_MIN - focusMin
   const usable      = (id: number) => id === 0 || owned.has(id) || count >= unlockAt('outfit', id)
   const themeUsable = (id: string) => id === themeId || count >= unlockAt('theme', id)
 
@@ -152,7 +156,7 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
                 : <SlimeFigure art={originalArt('idle')} size={56} filter={slimeColorFilter(card.bodyColor)}
                     starFilter={starColorFilter(card.starColor)} cheekFilter={cheekColorFilter(card.starColor)} hatType={card.hatType} />}
               <span className="wd-card-name">{item.name}</span>
-              <span className="wd-card-sub">{isNow ? 'いまの' : ok ? '' : `あと${unlockAt('outfit', item.id) - count}回`}</span>
+              <span className="wd-card-sub">{isNow ? 'いまの' : ok ? '' : `あと${minLeft(unlockAt('outfit', item.id))}分`}</span>
             </button>
           )
         })}
@@ -166,7 +170,7 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
                 <span style={{ background: t.board, borderTop: `3px solid ${t.baseTop}` }} />
               </span>
               <span className="wd-card-name">{t.label}</span>
-              <span className="wd-card-sub">{t.id === themeId ? 'いまの部屋' : usable ? '' : `あと${unlockAt('theme', t.id) - count}回`}</span>
+              <span className="wd-card-sub">{t.id === themeId ? 'いまの部屋' : usable ? '' : `あと${minLeft(unlockAt('theme', t.id))}分`}</span>
             </button>
           )
         })}

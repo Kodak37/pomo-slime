@@ -34,15 +34,15 @@ func UpdateRoomTheme(userID, theme string) (*RoomSettings, error) {
 		return nil, ErrUnknownTheme
 	}
 	// 集中した回数で解放されたテーマか、いま使っているテーマだけ選べる（以前選んだテーマは使い続けられる）
-	var count int
+	var focusMin int // 解放に数える集中の分（#265）
 	var current string
 	if err := db.DB.QueryRow(`
-		SELECT COALESCE((SELECT pomodoro_count FROM slimes WHERE user_id = $1), 0),
+		SELECT COALESCE((SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1), 0),
 			COALESCE((SELECT theme FROM room_settings WHERE user_id = $1), 'warm')
-	`, userID).Scan(&count, &current); err != nil {
+	`, userID).Scan(&focusMin, &current); err != nil {
 		return nil, err
 	}
-	if theme != current && !themeUnlocked(count, theme) {
+	if theme != current && !themeUnlocked(unlockUnits(focusMin), theme) {
 		return nil, ErrLocked
 	}
 	_, err := db.DB.Exec(`

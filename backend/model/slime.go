@@ -47,24 +47,26 @@ type Slime struct {
 	Hunger         int         `json:"hunger"` // 取得した時点（UpdatedAt）の空腹度
 	Coins          int         `json:"coins"`
 	PomodoroCount  int         `json:"pomodoroCount"` // 累計の完了回数
-	TodayCount     int         `json:"todayCount"`    // 今日（日本時間）の完了回数
+	TodayCount     int         `json:"todayCount"`    // 今日（日本時間）の完了回数（表示用）
+	TodayMin       int         `json:"todayMin"`      // 今日（日本時間）に集中した分。おきゃくさんはこれで決まる（#265）
+	FocusMin       int         `json:"focusMin"`      // 家具・着せ替え・テーマの解放に数える、これまでの集中の分（#265、focusMinSQL）
 	Streak         int         `json:"streak"`        // 今続いている連続回数（途切れていれば0）
 	HappinessBonus int         `json:"happinessBonus"`
 	UpdatedAt      time.Time   `json:"updatedAt"` // Hunger を計算した時刻。フロントはここからの経過で減り方を見積もる
 	Status         string      `json:"status"`
-	Unlocks        Unlocks     `json:"unlocks"`          // 集中した回数で解放された家具・着せ替え・テーマ
+	Unlocks        Unlocks     `json:"unlocks"`          // 集中した量（25分で1回分）で解放された家具・着せ替え・テーマ
 	Mood           int         `json:"mood"`             // ごきげん（UpdatedAt 時点）
 	Weight         int         `json:"weight"`           // 体つき 0=ひきしまる〜100=ぽっちゃり
 	Form           string      `json:"form"`             // 今見えている姿（calcForm）。おなか・ごきげんが空っぽに近いと、その様子
 	Growth         string      `json:"growth"`           // 育ちの姿（#139）。直近7日間の世話で決まる
-	Week           CareCount   `json:"week"`             // 直近7日間の世話の点数（今日=7点…6日前=1点）。育ちのもと
-	WeekCount      CareCount   `json:"weekCount"`        // 直近7日間の世話の回数（重みなし）。明日の点数＝Week−WeekCount（#137）
+	Week           CareCount   `json:"week"`             // 直近7日間の世話の点数（1分あたり 今日=7点…6日前=1点）。育ちのもと
+	WeekMin        CareCount   `json:"weekMin"`          // 直近7日間の世話の分（重みなし）。明日の点数＝Week−WeekMin（#137・#265）
 	Care           CareCount   `json:"care"`             // これまでにした世話の回数
 	LastCare       string      `json:"lastCare"`         // 前回選んだ世話（次も最初からこれを選んでおく）
 	PetsLeft       int         `json:"petsLeft"`         // 今の休憩で、あと何回触れ合えるか（休憩中でなければ0）
 	Result         *CareResult `json:"result,omitempty"` // 集中を終えた直後だけ: した世話と変化
 	SeenForms      []string    `json:"seenForms"`        // ずかん（#118）: これまでに見た姿。今の姿も含む
-	Guest          string      `json:"guest"`            // 今日来ているおきゃくさん（#136）。今日の集中が GuestThreshold 回に届いていなければ空
+	Guest          string      `json:"guest"`            // 今日来ているおきゃくさん（#136）。今日の集中が GuestMinutes 分に届いていなければ空
 	SeenGuests     []string    `json:"seenGuests"`       // これまでに会ったおきゃくさん（ずかんに残る）
 	LastDoneAt     *time.Time  `json:"lastDoneAt"`       // 最後に集中を終えた時刻（まだなければ null）。久しぶりに開いたときの「おかえり」に使う（#106）
 	// 進行中の集中の開始時刻と予定の分数（#242）。進行中でなければ null。
@@ -104,6 +106,21 @@ const lastDoneSQL = `LEFT JOIN LATERAL (
 	SELECT MAX(completed_at) AS last_done FROM pomodoro_logs l WHERE l.user_id = s.user_id
 ) ld ON TRUE`
 
+// focusMinSQL は、解放に数える集中の分（slimes の行で使う）。
+// focus_min が NULL の人（#265 より前からの人）は、それまでの回数を1回25分として数えたところから始める。
+// 以前の数え方で解放されていたものが、数え方を変えたとたんに消えないようにするため（記録は書き換えない）
+const focusMinSQL = `COALESCE(focus_min, pomodoro_count * 25)`
+
+// unlockUnits は解放に数える「回分」（25分で1回分）
+func unlockUnits(focusMin int) int { return focusMin / focusUnitMin }
+
+// todaySQL は、今日（日本時間）の回数と分を1回で引く（GetSlime の FROM に LATERAL で付ける）
+const todaySQL = `LEFT JOIN LATERAL (
+	SELECT COUNT(*) AS t_count, COALESCE(SUM(` + sessionMinSQL + `), 0) AS t_min
+	FROM pomodoro_logs l WHERE l.user_id = s.user_id
+		AND l.completed_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') AT TIME ZONE 'Asia/Tokyo'
+) td ON TRUE`
+
 func GetSlime(userID string) (*Slime, error) {
 	row := db.DB.QueryRow(`
 		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW(),
@@ -111,17 +128,16 @@ func GetSlime(userID string) (*Slime, error) {
 			COALESCE((SELECT care FROM pomodoro_logs l WHERE l.user_id = s.user_id AND care IS NOT NULL ORDER BY completed_at DESC LIMIT 1), 'food'),
 			CASE WHEN ld.last_done >= NOW() - make_interval(mins => `+petWindowSQL+`)
 				THEN GREATEST(0, `+petLimitSQL+` - pets_since_done) ELSE 0 END,
-			(SELECT COUNT(*) FROM pomodoro_logs l WHERE l.user_id = s.user_id
-				AND l.completed_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') AT TIME ZONE 'Asia/Tokyo'),
+			td.t_count, td.t_min, `+focusMinSQL+`,
 			-- 最後の完了から間が空いていれば連続は途切れている
 			CASE WHEN ld.last_done >= NOW() - INTERVAL '30 minutes'
 					OR s.pomodoro_started_at IS NOT NULL
 				THEN pomodoro_streak ELSE 0 END,
 			ld.last_done,
 			array_to_string(seen_forms, ','), array_to_string(seen_guests, ','),
-			g.g_food, g.g_play, g.g_train, g.c_food, g.c_play, g.c_train,
+			g.g_food, g.g_play, g.g_train, g.m_food, g.m_play, g.m_train,
 			s.pomodoro_started_at, s.pomodoro_planned_min
-		FROM slimes s `+lastDoneSQL+` `+growthSQL+` WHERE s.user_id = $1
+		FROM slimes s `+lastDoneSQL+` `+growthSQL+` `+todaySQL+` WHERE s.user_id = $1
 	`, userID)
 	s := &Slime{}
 	var seen, seenGuests string
@@ -129,13 +145,13 @@ func GetSlime(userID string) (*Slime, error) {
 	var plannedMin sql.NullInt64
 	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
 		&s.Mood, &s.Weight, &s.Care.Food, &s.Care.Play, &s.Care.Train, &s.LastCare, &s.PetsLeft,
-		&s.TodayCount, &s.Streak, &s.LastDoneAt, &seen, &seenGuests, &s.Week.Food, &s.Week.Play, &s.Week.Train,
-		&s.WeekCount.Food, &s.WeekCount.Play, &s.WeekCount.Train, &startedAt, &plannedMin); err != nil {
+		&s.TodayCount, &s.TodayMin, &s.FocusMin, &s.Streak, &s.LastDoneAt, &seen, &seenGuests, &s.Week.Food, &s.Week.Play, &s.Week.Train,
+		&s.WeekMin.Food, &s.WeekMin.Play, &s.WeekMin.Train, &startedAt, &plannedMin); err != nil {
 		return nil, err
 	}
 	s.PomodoroStartedAt, s.PomodoroPlannedMin = inProgress(startedAt, plannedMin)
 	s.Status = calcStatus(s.Hunger)
-	s.Unlocks = unlocksFor(s.PomodoroCount)
+	s.Unlocks = unlocksFor(unlockUnits(s.FocusMin))
 	s.Growth = calcGrowth(s.Week.Food, s.Week.Play, s.Week.Train)
 	s.Form = calcForm(s.Hunger, s.Mood, s.Growth)
 	s.SeenForms = splitSeen(seen)
@@ -148,7 +164,7 @@ func GetSlime(userID string) (*Slime, error) {
 		s.SeenForms = append(s.SeenForms, s.Form)
 	}
 	s.SeenGuests = splitSeen(seenGuests)
-	s.Guest = guestFor(userID, time.Now(), s.TodayCount)
+	s.Guest = guestFor(userID, time.Now(), s.TodayMin)
 	if s.Guest != "" && !slices.Contains(s.SeenGuests, s.Guest) {
 		if _, err := db.DB.Exec(`UPDATE slimes SET seen_guests = array_append(seen_guests, $2)
 			WHERE user_id = $1 AND NOT ($2 = ANY(seen_guests))`, userID, s.Guest); err != nil {
@@ -325,9 +341,10 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 			care_food  = care_food  + CASE WHEN $7 = 'food'  THEN 1 ELSE 0 END,
 			care_play  = care_play  + CASE WHEN $7 = 'play'  THEN 1 ELSE 0 END,
 			care_train = care_train + CASE WHEN $7 = 'train' THEN 1 ELSE 0 END,
-			pets_since_done = 0
+			pets_since_done = 0,
+			focus_min = `+focusMinSQL+` + $8
 		WHERE user_id = $3
-	`, coins, streak, userID, nh, nm, nw, careKind); err != nil {
+	`, coins, streak, userID, nh, nm, nw, careKind, ClampDuration(durationMin)); err != nil {
 		return nil, err
 	}
 	if _, err := tx.Exec(`

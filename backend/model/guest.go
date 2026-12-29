@@ -5,23 +5,24 @@ import (
 	"time"
 )
 
-// おきゃくさん（#136）: その日（日本時間）に GuestThreshold 回集中すると、その日だけ部屋におきゃくさんが来る。
+// おきゃくさん（#136）: その日（日本時間）に GuestMinutes 分集中すると、その日だけ部屋におきゃくさんが来る。
 // 「今日はもう1回やろう」の理由をタイマーに結びつける。会ったおきゃくさんはずかんに残る。
 // 罰はなく、届かなかった日は来ないだけ。
 
-// GuestThreshold はおきゃくさんが来る、その日の集中回数。25分×3回＝1日の作業の区切りとして無理のない数
-const GuestThreshold = 3
+// GuestMinutes はおきゃくさんが来る、その日の集中の分。25分×3回＝1日の作業の区切りとして無理のない量。
+// 以前は「3回」だったので、5分を3回でも来ていた（#265）。分で数えれば、どう区切っても同じだけ集中すれば来る
+const GuestMinutes = 3 * focusUnitMin
 
 // Guests はおきゃくさんの一覧（フロントの art/guests.ts と同じ並び）
 var Guests = []string{"bird", "cat", "turtle", "butterfly", "ghost", "snail"}
 
 var jst = time.FixedZone("Asia/Tokyo", 9*60*60)
 
-// guestFor は、その人のその日のおきゃくさんを返す。今日の集中が足りなければ空。
+// guestFor は、その人のその日のおきゃくさんを返す。今日の集中（todayMin 分）が足りなければ空。
 // 同じ日に何度開いても同じおきゃくさんにするため、ユーザーと日付から決める（DBに日ごとの記録を持たない）。
 // 前の日と同じにならないよう、前の日のおきゃくさんを避ける
-func guestFor(userID string, now time.Time, todayCount int) string {
-	if todayCount < GuestThreshold {
+func guestFor(userID string, now time.Time, todayMin int) string {
+	if todayMin < GuestMinutes {
 		return ""
 	}
 	day := now.In(jst)

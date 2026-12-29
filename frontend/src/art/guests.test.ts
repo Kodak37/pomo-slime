@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GUESTS, GUEST_THRESHOLD, guestById, guestHint } from './guests'
+import { GUESTS, GUEST_MINUTES, guestById, guestHint } from './guests'
 import { artSize } from './furniture'
 
 describe('おきゃくさん（#136）', () => {
@@ -11,12 +11,15 @@ describe('おきゃくさん（#136）', () => {
       for (const ch of g.art.rows.join('')) if (ch !== '.') expect(g.art.colors[ch], `${g.id}: ${ch}`).toBeTruthy()
     }
   })
-  it('今日あと何回で来るかを、1回以上集中した日だけ出す', () => {
-    expect(GUEST_THRESHOLD).toBe(3)
+  it('今日あと何分で来るかを、集中した日だけ出す（25分×3回＝75分、#265）', () => {
+    expect(GUEST_MINUTES).toBe(75)
     expect(guestHint(0, undefined)).toBeUndefined()
-    expect(guestHint(1, undefined)).toBe('おきゃくさんまで きょう あと2回')
-    expect(guestHint(2, undefined)).toBe('おきゃくさんまで きょう あと1回')
-    expect(guestHint(3, 'cat')).toBeUndefined()
+    expect(guestHint(25, undefined)).toBe('おきゃくさんまで きょう あと50分')
+    expect(guestHint(50, undefined)).toBe('おきゃくさんまで きょう あと25分')
+    // 5分を3回では、まだ来ない
+    expect(guestHint(15, undefined)).toBe('おきゃくさんまで きょう あと60分')
+    expect(guestHint(75, undefined)).toBeUndefined()
+    expect(guestHint(75, 'cat')).toBeUndefined()
     expect(guestById('cat')?.name).toBe('ねこ')
     expect(guestById('dragon')).toBeUndefined()
   })

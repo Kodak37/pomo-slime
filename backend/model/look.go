@@ -72,8 +72,8 @@ func SetLook(userID string, body, star, hat int) (*Look, error) {
 	}
 	defer tx.Rollback()
 
-	var count int
-	if err := tx.QueryRow(`SELECT pomodoro_count FROM slimes WHERE user_id = $1 FOR UPDATE`, userID).Scan(&count); err != nil {
+	var focusMin int // 解放に数える集中の分（#265）
+	if err := tx.QueryRow(`SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1 FOR UPDATE`, userID).Scan(&focusMin); err != nil {
 		return nil, err
 	}
 	// usable は、その着せ替えがあって、持っているか解放されているか。hatOnly なら帽子のあるものだけ
@@ -90,7 +90,7 @@ func SetLook(userID string, body, star, hat int) (*Look, error) {
 		if err != nil {
 			return err
 		}
-		if !owned && !outfitUnlocked(count, id) {
+		if !owned && !outfitUnlocked(unlockUnits(focusMin), id) {
 			return ErrNotOwned
 		}
 		return nil
