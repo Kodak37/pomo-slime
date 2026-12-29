@@ -72,9 +72,9 @@ const SCREENS = [
   // 名前の変更（キーボードでも開けるボタン）。入力欄は16px（iPhoneで拡大されない）
   { id: 'name-edit',   label: '名前を変える', tab: 'ホーム', clickSelector: '.name-btn' },
   // おきゃくさん（#136）: 今日3回集中した日だけ部屋に来る。触るとひとこと。会ったものはずかんに残る
-  { id: 'guest',       label: 'おきゃくさん（今日3回集中した日）', query: '?today=3', tab: 'ホーム' },
+  { id: 'guest',       label: 'おきゃくさん（今日75分集中した日）', query: '?today=3', tab: 'ホーム' },
   { id: 'guest-talk',  label: 'おきゃくさんに触ったとき', query: '?today=3', tab: 'ホーム', clickSelector: '[data-testid=guest]' },
-  { id: 'guest-hint',  label: 'おきゃくさんまであと1回', query: '?today=2', tab: 'ホーム' },
+  { id: 'guest-hint',  label: 'おきゃくさんまであと25分', query: '?today=2', tab: 'ホーム' },
   { id: 'book-guest',  label: 'ずかん: おきゃくさん', query: '?today=3', tab: 'ホーム', click: 'ずかん', scrollTo: '[data-testid=book-guest] >> nth=5' },
   // 帽子のある着せ替え（頭にのる位置を確かめる）
   { id: 'hat-crown',  label: '着せ替え: おうじさま',   query: '?outfit=5', tab: 'ホーム' },

@@ -3,7 +3,7 @@ import { Icon } from '../art/Icon'
 import type { IconName } from '../art/icons'
 import { formArt } from '../art/slimeArt'
 import { PixelArt } from '../art/PixelArt'
-import { GUESTS, GUEST_THRESHOLD } from '../art/guests'
+import { GUESTS, GUEST_MINUTES } from '../art/guests'
 import type { Form } from '../lib/care'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { playSE } from '../lib/se'
@@ -33,7 +33,7 @@ const PAGES: { icon: IconName; title: string; body: string; visual: Visual }[] =
   },
   {
     icon: 'log', title: 'ずかんを埋めよう',
-    body: `見た姿はずかんに残り、まだの姿は影とヒントで見えます。その日に${GUEST_THRESHOLD}回集中すると、おきゃくさんも来ます。`,
+    body: `見た姿はずかんに残り、まだの姿は影とヒントで見えます。その日に合わせて${GUEST_MINUTES}分（25分を3回）集中すると、おきゃくさんも来ます。`,
     visual: 'book',
   },
   {

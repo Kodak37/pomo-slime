@@ -30,6 +30,8 @@ interface SlimeData {
   form?: Form
   /** 今日の集中回数（日本時間） */
   todayCount?: number
+  /** 今日集中した分（日本時間）。おきゃくさんはこれで決まる（#265） */
+  todayMin?: number
   /** 今日来ているおきゃくさん（#136） */
   guest?: string
 }
@@ -447,8 +449,8 @@ export function SlimeRoom({
               <Icon name="slime" size="1em" className="icon-inline" />{growthHint}
             </div>
           )}
-          {guestHint(slime.todayCount ?? 0, slime.guest) && (
-            <div className="growth-hint guest-hint">{guestHint(slime.todayCount ?? 0, slime.guest)}</div>
+          {guestHint(slime.todayMin ?? 0, slime.guest) && (
+            <div className="growth-hint guest-hint">{guestHint(slime.todayMin ?? 0, slime.guest)}</div>
           )}
         </div>
       </div>

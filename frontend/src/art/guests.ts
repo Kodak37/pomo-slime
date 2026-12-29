@@ -1,9 +1,9 @@
 // おきゃくさん（#136）のドット絵（自作）。かめは横向きで、頭が甲らの右に出る形（#161）。1文字が1ドット、'.' は透明。
-// その日に GUEST_THRESHOLD 回集中すると、その日だけ部屋に来る。並びはサーバーの model/guest.go の Guests と同じ
+// その日に合わせて GUEST_MINUTES 分集中すると、その日だけ部屋に来る。並びはサーバーの model/guest.go の Guests と同じ
 import type { Art } from './furniture'
 
-/** おきゃくさんが来る、その日の集中回数（サーバーの GuestThreshold と同じ） */
-export const GUEST_THRESHOLD = 3
+/** おきゃくさんが来る、その日の集中の分（25分×3回。サーバーの GuestMinutes と同じ、#265） */
+export const GUEST_MINUTES = 75
 
 const D = '#2a1606'
 
@@ -118,8 +118,8 @@ export function guestById(id: string | undefined): Guest | undefined {
   return GUESTS.find(g => g.id === id)
 }
 
-/** 今日あと何回でおきゃくさんが来るか。もう来ている・まだ1回もしていないときは出さない（undefined） */
-export function guestHint(todayCount: number, guest: string | undefined): string | undefined {
-  if (guest || todayCount <= 0 || todayCount >= GUEST_THRESHOLD) return undefined
-  return `おきゃくさんまで きょう あと${GUEST_THRESHOLD - todayCount}回`
+/** 今日あと何分集中するとおきゃくさんが来るか。もう来ている・まだ1回もしていないときは出さない（undefined） */
+export function guestHint(todayMin: number, guest: string | undefined): string | undefined {
+  if (guest || todayMin <= 0 || todayMin >= GUEST_MINUTES) return undefined
+  return `おきゃくさんまで きょう あと${GUEST_MINUTES - todayMin}分`
 }

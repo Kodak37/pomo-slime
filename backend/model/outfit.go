@@ -64,14 +64,14 @@ func EquipOutfit(userID string, id int) ([]Outfit, error) {
 
 	// 以前コインで買ったものか、集中した回数で解放されたものなら着られる
 	var owned bool
-	var count int
+	var focusMin int // 解放に数える集中の分（#265）
 	if err := tx.QueryRow(`
 		SELECT EXISTS (SELECT 1 FROM user_outfits WHERE user_id = $1 AND outfit_id = $2),
-			COALESCE((SELECT pomodoro_count FROM slimes WHERE user_id = $1), 0)
-	`, userID, id).Scan(&owned, &count); err != nil {
+			COALESCE((SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1), 0)
+	`, userID, id).Scan(&owned, &focusMin); err != nil {
 		return nil, err
 	}
-	if !owned && !outfitUnlocked(count, id) {
+	if !owned && !outfitUnlocked(unlockUnits(focusMin), id) {
 		return nil, ErrNotOwned
 	}
 	if !owned {

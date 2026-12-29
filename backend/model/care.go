@@ -74,14 +74,23 @@ func applyCare(care string, hunger, mood, weight, amount int) (int, int, int) {
 	return clamp100(hunger), clamp100(mood), clamp100(weight)
 }
 
+// 集中の量は「分」で数える（#265）。25分で1回分（docs/VISION.md「集中した分だけ効く」）。
+// 以前は5分でも60分でも「1回」と数えていたので、短く刻むほど早く育ち、おきゃくさんも来た。
+// おなか・ごきげん（focusFeed）はもともと分に比例していたので、育ち・おきゃくさん・解放も同じにそろえた。
+// 1回の集中は5〜60分（ClampDuration）。記録の duration_min も同じ範囲だが、念のため60分で頭打ちにして数える
+const focusUnitMin = 25
+
+// sessionMinSQL は記録1件が何分の集中として数えられるか（pomodoro_logs の行で使う）
+const sessionMinSQL = `LEAST(l.duration_min, 60)`
+
 // 育ち（#139、docs/VISION.md「また開く理由」）。今の姿は、直近7日間（日本時間の日付）の世話の量と内訳で決まる。
-// 古い日ほど軽く数える: 今日の1回は7点、昨日は6点 … 6日前は1点、7日前からは0点。
+// 古い日ほど軽く数える: 今日の1分は7点、昨日は6点 … 6日前は1点、7日前からは0点（点数＝分×日の重み）。
 // 単純に7日分を足すと、1日にまとめてやった分が7日後に一度に抜け、何もしていない日に急に姿が落ちる。重みをつけて、なだらかに変わるようにした。
-// 毎日1回なら 7+6+…+1 = 28点。
+// 毎日25分なら 25×(7+6+…+1) = 700点。境目は「25分を1回」として数えていたころの 21回分・70回分と同じ
 const (
 	growthDays   = 7
-	growthStage1 = 21 // これ以上で1段目（今日3回、または毎日1回弱）
-	growthStage2 = 70 // これ以上で2段目（毎日2〜3回）
+	growthStage1 = 21 * focusUnitMin // これ以上で1段目（今日75分、または毎日25分弱）
+	growthStage2 = 70 * focusUnitMin // これ以上で2段目（毎日50〜75分）
 )
 
 // 育ちの姿。いちばん下は「のんびり」。たまごに戻る・いなくなる、はない
@@ -97,7 +106,7 @@ const (
 	GrowthKing     = "king"     // まんまるキング（まんまるの2段目）
 )
 
-// calcGrowth は、重みつきで数えた世話の点数（ごはん・あそぶ・トレーニング）から、育ちの姿を決める。
+// calcGrowth は、重みつきで数えた世話の点数（分×日の重み）（ごはん・あそぶ・トレーニング）から、育ちの姿を決める。
 // 一番多い世話が全体の半分以上なら、その世話の姿。同点やどれも半分未満なら、まんまる
 func calcGrowth(food, play, train int) string {
 	total := food + play + train
@@ -139,17 +148,18 @@ func calcForm(hunger, mood int, growth string) string {
 }
 
 // growthSQL は、直近7日間の世話を重みつきで数える（GetSlime の FROM に LATERAL で付ける）。
-// 日付は日本時間で区切る。今日=7点 … 6日前=1点
+// 日付は日本時間で区切る。1分あたり 今日=7点 … 6日前=1点。m_* は重みなしの分（明日の点数＝点数−分）
 const growthSQL = `LEFT JOIN LATERAL (
 	SELECT
-		COALESCE(SUM(w) FILTER (WHERE care = 'food'), 0)  AS g_food,
-		COALESCE(SUM(w) FILTER (WHERE care = 'play'), 0)  AS g_play,
-		COALESCE(SUM(w) FILTER (WHERE care = 'train'), 0) AS g_train,
-		COUNT(*) FILTER (WHERE care = 'food')  AS c_food,
-		COUNT(*) FILTER (WHERE care = 'play')  AS c_play,
-		COUNT(*) FILTER (WHERE care = 'train') AS c_train
+		COALESCE(SUM(w * m) FILTER (WHERE care = 'food'), 0)  AS g_food,
+		COALESCE(SUM(w * m) FILTER (WHERE care = 'play'), 0)  AS g_play,
+		COALESCE(SUM(w * m) FILTER (WHERE care = 'train'), 0) AS g_train,
+		COALESCE(SUM(m) FILTER (WHERE care = 'food'), 0)  AS m_food,
+		COALESCE(SUM(m) FILTER (WHERE care = 'play'), 0)  AS m_play,
+		COALESCE(SUM(m) FILTER (WHERE care = 'train'), 0) AS m_train
 	FROM (
-		SELECT care, 7 - ((NOW() AT TIME ZONE 'Asia/Tokyo')::date - (l.completed_at AT TIME ZONE 'Asia/Tokyo')::date) AS w
+		SELECT care, ` + sessionMinSQL + ` AS m,
+			7 - ((NOW() AT TIME ZONE 'Asia/Tokyo')::date - (l.completed_at AT TIME ZONE 'Asia/Tokyo')::date) AS w
 		FROM pomodoro_logs l
 		WHERE l.user_id = s.user_id AND l.completed_at >= NOW() - INTERVAL '8 days'
 	) x WHERE w BETWEEN 1 AND 7

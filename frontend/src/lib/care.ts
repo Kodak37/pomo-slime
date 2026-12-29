@@ -30,9 +30,12 @@ export function growthStage(g: Growth): 0 | 1 | 2 {
   return g === 'gorigori' || g === 'dossiri' || g === 'kirakira' || g === 'king' ? 2 : 1
 }
 
-// 直近7日間を古い日ほど軽く数えた点数（今日=7点…6日前=1点）の境目。care.go と同じ
-export const GROWTH_STAGE1 = 21
-export const GROWTH_STAGE2 = 70
+/** 集中の量は「分」で数える。25分で1回分（#265、care.go の focusUnitMin と同じ） */
+export const FOCUS_UNIT_MIN = 25
+
+// 直近7日間を古い日ほど軽く数えた点数（1分あたり 今日=7点…6日前=1点）の境目。care.go と同じ
+export const GROWTH_STAGE1 = 21 * FOCUS_UNIT_MIN
+export const GROWTH_STAGE2 = 70 * FOCUS_UNIT_MIN
 
 /** 重みつきの世話の点数から、育ちの姿を決める（care.go の calcGrowth と同じ式） */
 export function calcGrowth(food: number, play: number, train: number): Growth {
@@ -111,22 +114,24 @@ type CareNums = Record<Care, number>
 /**
  * 部屋に出す「次に起きること」の1行（#137）。
  * - 今日まだ集中していなくて、明日には手前の姿に戻りそうなら、責めずにそう知らせる
- * - そうでなければ、選んでいる世話をあと何回すると姿が変わるか（変わる先が分かれ道になる）
- * week は重みつきの点数（今日=7点…6日前=1点）、count は回数。明日の点数は week − count になる
+ * - そうでなければ、選んでいる世話をあと何分すると姿が変わるか（変わる先が分かれ道になる）
+ * week は重みつきの点数（1分あたり 今日=7点…6日前=1点）、min は重みなしの分。明日の点数は week − min になる。
+ * 「あと何回」だと5分と60分が同じ1回に見えるので、分で出す（#265）
  */
-export function growthHint(week: CareNums, count: CareNums, care: Care, doneToday: number): string {
+export function growthHint(week: CareNums, min: CareNums, care: Care, doneToday: number): string {
   const cur = calcGrowth(week.food, week.play, week.train)
   if (doneToday === 0) {
-    const tomorrow = calcGrowth(week.food - count.food, week.play - count.play, week.train - count.train)
+    const tomorrow = calcGrowth(week.food - min.food, week.play - min.play, week.train - min.train)
     if (growthStage(tomorrow) < growthStage(cur)) {
       return `最近は集中が少なめ。このままだと明日は「${GROWTH_NAME[tomorrow]}」にもどるかも`
     }
   }
   const label = CARES.find(c => c.id === care)?.label ?? ''
-  for (let n = 1; n <= 12; n++) {
-    const w = { ...week, [care]: week[care] + 7 * n }
+  // タイマーは5分きざみなので、5分ずつ足して見る（12回分＝300分まで）
+  for (let m = 5; m <= 12 * FOCUS_UNIT_MIN; m += 5) {
+    const w = { ...week, [care]: week[care] + 7 * m }
     const g = calcGrowth(w.food, w.play, w.train)
-    if (g !== cur) return `${label}であと${n}回 →「${GROWTH_NAME[g]}」`
+    if (g !== cur) return `${label}であと${m}分 →「${GROWTH_NAME[g]}」`
   }
   return `「${GROWTH_NAME[cur]}」をキープ中`
 }

@@ -72,6 +72,9 @@ func migrate() error {
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS look_body INTEGER;
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS look_star INTEGER;
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS look_hat INTEGER;
+		-- 解放に数える集中の分（#265）。25分で1回分。NULL のあいだは「それまでの回数×25分」として数える
+		-- （model.focusMinSQL）。列を足すだけで、既存の行は書き換えない
+		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS focus_min INTEGER;
 
 		-- コインは非負（防御の最終ライン）
 		DO $$ BEGIN
