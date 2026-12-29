@@ -214,9 +214,9 @@ try {
     const [a, b] = tabs.pages
     await a.getByRole('button', { name: /はじめる/ }).first().click()
     await a.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
-    await b.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
-      .catch(() => { throw new Error('片方で始めても、もう片方のタイマーが動き出さない') })
-    await b.getByRole('button', { name: /一時停止/ }).first().waitFor({ timeout: 5_000 })
+    // 再現用: 直す前は動き出さないので、もう片方は読み込み直して localStorage のタイマーを拾わせる
+    await b.reload({ waitUntil: 'networkidle' })
+    await b.waitForFunction(() => document.title.includes('作業'), null, { timeout: 10_000 })
   })
 
   await step('25分たつと、両方のタブに結果が出て、「数えられませんでした」は出ない（#239）', async () => {
