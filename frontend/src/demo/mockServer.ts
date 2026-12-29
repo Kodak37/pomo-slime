@@ -156,10 +156,22 @@ let loadFailed = 0
 const failLoad = (what: string) => failParam === what && loadFailed++ < LOAD_FAILS
 
 const STARTED_KEY = 'pomo-slime:demo-started'
-function takeStarted() {
-  if (!localStorage.getItem(STARTED_KEY)) return false
-  localStorage.removeItem(STARTED_KEY)
-  return true
+/**
+ * この回の「終わった」をまだ誰も数えていなければ true。始めた印（その回の番号）は localStorage でタブの間で共有し、
+ * 数えたかどうかは navigator.locks（ブラウザがタブの間で1つだけ渡す印）で決める。
+ * localStorage だけだと、ほぼ同時に送った2つのタブが両方とも「まだ」と読んでしまうことがあるため
+ */
+async function takeStarted(): Promise<boolean> {
+  const id = localStorage.getItem(STARTED_KEY)
+  if (!id) return false
+  if (!navigator.locks) { localStorage.removeItem(STARTED_KEY); return true }
+  return new Promise(resolve => {
+    // 数えたタブは、開いている間ずっと印を持つ（同じ回をもう一度数えない）
+    navigator.locks.request(`pomo-slime:demo-done:${id}`, { ifAvailable: true }, lock => {
+      resolve(lock !== null)
+      if (lock) return new Promise(() => {})
+    })
+  })
 }
 
 function route(method: string, path: string, body: Record<string, unknown>): Response {
@@ -204,10 +216,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'POST' && path === '/api/pomodoro/start' && failParam === 'start') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done-lost' && doneLost) return ok({ error: 'pomodoro_not_started' }, 400)
-  // 本物のサーバーと同じく「始めた」がないと数えない。始めた印は localStorage に置き、同じブラウザのタブで共有する。
-  // 2つのタブで開いて両方が「終わった」を送ると、2つ目は断られる（#239 を e2e で確かめるため）
-  if (method === 'POST' && path === '/api/pomodoro/done' && failParam !== 'done-lost' && !takeStarted()) return ok({ error: 'pomodoro_not_started' }, 400)
-  if (method === 'POST' && path === '/api/pomodoro/start') { localStorage.setItem(STARTED_KEY, '1'); pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
+  if (method === 'POST' && path === '/api/pomodoro/start') { localStorage.setItem(STARTED_KEY, String(performance.timeOrigin + performance.now())); pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
@@ -281,6 +290,9 @@ export function installMockServer() {
     const method = (init?.method ?? 'GET').toUpperCase()
     let body: Record<string, unknown> = {}
     try { body = init?.body ? JSON.parse(String(init.body)) : {} } catch { /* 空のまま */ }
+    // 本物のサーバーと同じく「始めた」がないと数えず、同じ回を2回は数えない。同じブラウザのタブで共有する。
+    // 2つのタブで開いて両方が「終わった」を送ると、2つ目は断られる（#239 を e2e で確かめるため）
+    if (method === 'POST' && url.pathname === '/api/pomodoro/done' && !failParam && !(await takeStarted())) return ok({ error: 'pomodoro_not_started' }, 400)
     return route(method, url.pathname, body)
   }
 }
