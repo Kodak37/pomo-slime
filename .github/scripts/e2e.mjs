@@ -1,7 +1,7 @@
 // ひと通りの流れの自動テスト（#202）。デモの仮データとためすパネルの時計（×60）を使い、
 // 本物のブラウザで「集中を始める → 25分たつ → 休憩で話しかける → 休憩が終わる」を通す。
 // 止まった画面のスクショでは、押したあとや時間がたったあとの動きを確かめられない（#182 の見落とし）ため。
-// そのあと同じページのまま、きせかえ・へや・ずかん・きろく・せっていを開いて閉じる（#206）。
+// そのあと同じページのまま、きせかえ・へや・ずかん・きろく・せっていを開いて閉じる（#206）。キーボードでの窓の開け閉めも見る（#230）。
 // 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
 // 使い方: デモをビルドして vite preview で開いてから `BASE_URL=http://localhost:4173 node e2e.mjs`
@@ -134,6 +134,26 @@ try {
     await book.locator('.book-card:not(.is-unknown) .book-name', { hasText: 'ムキムキ' }).waitFor({ timeout: 5_000 })
     await closeDialog('スライムずかん')
   })
+
+  // キーボードだけで使う人のため（#230）: 開いたら窓の中にフォーカスが入り、Tab で後ろの画面に抜けず、
+  // Escape で閉じると、開いたボタンにフォーカスが戻る
+  for (const [button, name] of [['ずかん', 'スライムずかん'], ['きせかえ', 'きせかえとへや']]) {
+    await step(`キーボードで「${button}」を開くと、フォーカスが窓の中にとどまり、Escape で閉じると開いたボタンに戻る（#230）`, async () => {
+      const opener = dock.getByRole('button', { name: new RegExp(button) })
+      await opener.focus()
+      await page.keyboard.press('Enter')
+      await dialog(name).waitFor({ timeout: 10_000 })
+      const inside = () => page.evaluate(n => !!document.activeElement?.closest(`[role=dialog][aria-label="${n}"]`), name)
+      await page.waitForFunction(n => !!document.activeElement?.closest(`[role=dialog][aria-label="${n}"]`), name, { timeout: 5_000 })
+      for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key)
+        if (!await inside()) throw new Error(`${key} でフォーカスが窓の外に出た`)
+      }
+      await page.keyboard.press('Escape')
+      await dialog(name).waitFor({ state: 'detached', timeout: 5_000 })
+      if (!await opener.evaluate(el => el === document.activeElement)) throw new Error('閉じたあと、フォーカスが開いたボタンに戻っていない')
+    })
+  }
 
   await step('「きろく」タブで、今日の完了回数が集中の前より1回増えている（#207）', async () => {
     // 記録は集中を終えたときに足されるので、開き直したきろくに出ているはず
