@@ -62,9 +62,16 @@ jobs:
           # 入口の守りのヘッダーが付いている（#226）
           for path in / /api/version; do
             h=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE$path" | tr -d '\r')
-            for want in "x-content-type-options: nosniff" "x-frame-options: DENY" "content-security-policy: frame-ancestors 'none'" "referrer-policy: strict-origin-when-cross-origin"; do
+            for want in "x-content-type-options: nosniff" "x-frame-options: DENY" "referrer-policy: strict-origin-when-cross-origin"; do
               if echo "$h" | grep -qiF "$want"; then echo "$path に「$want」がある"; else echo "$path に「$want」がない"; ok=false; fi
             done
+          done
+          # CSP で読み込んでよい場所が決まっていて、ログインに使う Supabase との通信は許されている（#273）
+          csp=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE/" | tr -d '\r' | grep -i '^content-security-policy:' | head -1)
+          echo "トップページの CSP: $csp"
+          sb=$(curl -s --max-time 60 "$SITE/api/config" | jq -r '.supabaseUrl // empty' | grep -oE '^https://[^/]+')
+          for want in "script-src 'self'" "frame-ancestors 'none'" "object-src 'none'" "connect-src 'self' $sb"; do
+            if [ -n "$sb" ] && echo "$csp" | grep -qF "$want"; then echo "CSP に「$want」がある"; else echo "CSP に「$want」がない（Supabase: ${sb:-不明}）"; ok=false; fi
           done
           # API の返事が JSON と名乗っている（#248）
           for path in /api/version /api/config /api/health /api/slime; do

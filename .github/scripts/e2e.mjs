@@ -7,7 +7,10 @@
 // スリープ明けでログインの合言葉が切れたまま終わったときに、取り直して数えられるかも見る（#256）。
 // 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
+// 本番と同じ CSP（読み込んでよい場所の決まり、backend/csp.txt）をデモのページに付けて開き、違反が1件でも出たら落とす（#273）。
+//
 // 使い方: デモをビルドして vite preview で開いてから `BASE_URL=http://localhost:4173 node e2e.mjs`
+// （CSP のファイルは CSP_FILE で場所を変えられる。決めないときはリポジトリの backend/csp.txt）
 import fs from 'node:fs'
 import { chromium } from 'playwright'
 
@@ -17,10 +20,29 @@ const base = process.env.BASE_URL ?? 'http://localhost:4173'
 // 「今日」の回数が数え直しになって落ちていた。時計は始めた時刻からふつうに進む（Playwright の clock.install）。
 // E2E_START に時刻を入れると、その時刻から始められる（例: E2E_START=2026-12-16T23:50:00+09:00 で夜の動きを見る）
 const START = process.env.E2E_START ?? '2026-12-16T12:00:00+09:00' // 水曜日の12時（日本時間）
+// 本番の CSP（#273）。Supabase の場所はデモでは使わないので足さない（本番は backend/middleware.go が足す）
+const cspFile = [process.env.CSP_FILE, new URL('../../backend/csp.txt', import.meta.url).pathname, '../backend/csp.txt']
+  .find(f => f && fs.existsSync(f))
+if (!cspFile) throw new Error('backend/csp.txt が見つからない（CSP_FILE で場所を教えてください）')
+const CSP = fs.readFileSync(cspFile, 'utf8').split('\n').map(l => l.trim()).filter(Boolean).join('; ')
+// CSP 違反（読み込みを止められた・決まりに合わないことをした）。最後に0件か確かめる
+const cspViolations = []
 const browser = await chromium.launch()
 const newContext = async () => {
   const c = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
   await c.clock.install({ time: START })
+  // vite preview はヘッダーを付けないので、ページ（HTML）の返事にだけ本番と同じ CSP を付ける
+  await c.route('**/*', async route => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const res = await route.fetch()
+    await route.fulfill({ response: res, headers: { ...res.headers(), 'content-security-policy': CSP } })
+  })
+  // 違反はブラウザのコンソールと securitypolicyviolation の両方で拾う
+  await c.addInitScript(() => document.addEventListener('securitypolicyviolation', e =>
+    console.error(`CSP違反: ${e.violatedDirective} ${e.blockedURI || '(ページの中)'}`)))
+  c.on('console', m => {
+    if (m.type() === 'error' && /Content Security Policy|Refused to|CSP違反/.test(m.text())) cspViolations.push(m.text())
+  })
   return c
 }
 const ctx = await newContext()
@@ -44,9 +66,16 @@ const tabs = { ctx: null, pages: [] }
 const other = { ctx: null, page: null }
 try {
   // ムキムキの姿で、今日2回（50分）集中したところから始める（あと25分でおきゃくさんが来る、#265）
-  await page.goto(`${base}/?try=1&form=muscle&today=2`, { waitUntil: 'networkidle' })
+  const first = await page.goto(`${base}/?try=1&form=muscle&today=2`, { waitUntil: 'networkidle' })
 
   await step('ホームが開く', () => startButton().waitFor())
+
+  await step('本番と同じ CSP が付いて、フォントも読み込める（#273）', async () => {
+    const got = first?.headers()['content-security-policy']
+    if (got !== CSP) throw new Error(`CSP が付いていない: ${got}`)
+    // Google Fonts の文字が止められずに読み込めている
+    await page.waitForFunction(() => [...document.fonts].some(f => f.status === 'loaded'), null, { timeout: 15_000 })
+  })
 
   await step('ためすパネルで時間を60倍にする', async () => {
     await page.locator('.try-fab').click()
@@ -370,6 +399,10 @@ try {
 
   await step('画面のエラーが出ていない', async () => {
     if (pageErrors.length) throw new Error(pageErrors.join('\n'))
+  })
+
+  await step('CSP 違反が1件も出ていない（#273）', async () => {
+    if (cspViolations.length) throw new Error(`CSP 違反 ${cspViolations.length}件:\n${[...new Set(cspViolations)].join('\n')}`)
   })
 } catch (e) {
   failed = true

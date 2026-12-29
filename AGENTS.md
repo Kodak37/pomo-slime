@@ -66,6 +66,8 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 - API の返事は `handler.WriteJSON` で書く（`Content-Type: application/json` が付き、書けなかったときはログに残る）。`json.NewEncoder(w).Encode` を直接使わない（#248）
 - DB から一覧を読んだら、`rows.Next()` のあとに `rows.Err()` を確かめる（#248）
+- ページで読み込んでよい場所（CSP）は `backend/csp.txt` に1行1つで書く。外のサイト（フォント・絵・通信先など）を新しく使うときは、ここに足さないと本番で止められる。e2e も同じファイルで確かめ、違反が1件でもあれば落ちる（#273）
+  - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
 
 ## 書かないもの
 
