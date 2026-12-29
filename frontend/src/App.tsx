@@ -12,6 +12,7 @@ import { initSupabase, getSupabase } from './lib/supabase'
 import { LoadScreen } from './components/LoadScreen'
 import { apiJson, setAuthToken, notifyError, onNotify, withRetry, ApiError, START_RETRY, DONE_RETRY, LOAD_RETRY } from './lib/api'
 import type { Look } from './lib/look'
+import { claimDone, announceDone, waitForDone, listenForDone } from './lib/tabSync'
 import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
@@ -265,47 +266,64 @@ export default function App() {
     }
   }
 
-  // 集中を終えた瞬間: スライムが元気になったことと、増えたものを伝える
-  async function handlePomodoroComplete() {
+  // 2つ目のタブで開いていても、ほかのタブが送った「終わった」の結果を受け取れるよう、早めに聞き始める（#239）
+  useEffect(() => { listenForDone() }, [])
+
+  // 集中を終えた瞬間: スライムが元気になったことと、増えたものを伝える。
+  // 同じブラウザの2つのタブで開いていると、どちらのタブでも呼ばれる。送るのは1つのタブだけにし、
+  // もう片方は送ったタブの結果を受け取って、同じお知らせを出す（#239）
+  async function handlePomodoroComplete(_count: number, _durationMin: number, endAt: number) {
     const prev = slime
     setStartFailed(false)
+    if (!(await claimDone(endAt))) {
+      // ほかのタブが送っている。送り直し（合わせて20秒ほど）が終わるまで待ち、来なければ取り直す
+      const msg = await waitForDone<SlimeData>(endAt, 40_000)
+      const next = msg ? msg.slime : await apiJson<SlimeData>('/api/slime').catch(() => null)
+      if (!next) return // 数えられなかった。お知らせは送ったタブで出している
+      if (prev && next.pomodoroCount > prev.pomodoroCount) showCompleted(prev, next)
+      else applySlime(next)
+      return
+    }
     // 通信の失敗やサーバーのエラーなら少し待って送り直す（#205）
-    let retried = false
     let next: SlimeData
     try {
-      next = await withRetry(() => apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' }),
-        { ...DONE_RETRY, onRetry: () => { retried = true } })
+      next = await withRetry(() => apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' }), DONE_RETRY)
     } catch (e) {
-      // 送り直して「開始記録がない」と返ったら、前の送信がサーバーには届いて数えられたのかもしれない。
+      // 「開始記録がない」と返ったら、すでに数えられているのかもしれない。
+      // 送り直したときの前の送信が届いていた（#205）、ほかのタブが先に送っていた（#239）などのとき。
       // スライムを取り直して、回数が増えていれば数えられたものとして続ける
-      const fresh = retried && e instanceof ApiError && e.code === 'pomodoro_not_started'
+      const fresh = e instanceof ApiError && e.code === 'pomodoro_not_started'
         ? await apiJson<SlimeData>('/api/slime').catch(() => null) : null
       if (!fresh || !prev || fresh.pomodoroCount <= prev.pomodoroCount) {
         // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
+        announceDone(endAt, null)
         notifyError(e)
         return
       }
       next = fresh
     }
-    {
-      // 育ちの姿が変わったら、終わったときのお知らせで一緒に伝える（開いたときのお知らせとは重ねない）
-      const grew = next.growth && prev?.growth && next.growth !== prev.growth ? FORM_BOOK.find(f => f.form === next.growth)?.name : undefined
-      if (next.growth) localStorage.setItem(GROWTH_KEY, next.growth)
-      setSlime(next)
-      const added  = prev ? newlyUnlocked(prev.pomodoroCount, next.pomodoroCount) : []
-      const msg = next.result ? careMessage(next.name, next.result) : `おつかれさま！${next.name}が元気になった`
-      const parts = [msg]
-      if (grew) parts.push(`${next.name}は「${grew}」に育った！`)
-      if (added.length > 0) parts.push(`${added.join('・')}がふえた`)
-      // 今日のおきゃくさんが来た（#136）
-      const visitor = next.guest && !prev?.guest ? guestById(next.guest) : undefined
-      if (visitor) parts.push(`${visitor.name}が あそびに きた！`)
-      showNotif(parts.join('。'), grew || visitor ? 5000 : 3000)
-      // 世話の音のあとに、増えたものがあればきらきら
-      if (next.result) playSE(next.result.care)
-      if (added.length > 0 || grew || visitor) setTimeout(() => playSE('unlock'), 700)
-      setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
-    }
+    announceDone(endAt, next)
+    showCompleted(prev, next)
+  }
+
+  function showCompleted(prev: SlimeData | null, next: SlimeData) {
+    // 育ちの姿が変わったら、終わったときのお知らせで一緒に伝える（開いたときのお知らせとは重ねない）
+    const grew = next.growth && prev?.growth && next.growth !== prev.growth ? FORM_BOOK.find(f => f.form === next.growth)?.name : undefined
+    if (next.growth) localStorage.setItem(GROWTH_KEY, next.growth)
+    setSlime(next)
+    const added  = prev ? newlyUnlocked(prev.pomodoroCount, next.pomodoroCount) : []
+    const msg = next.result ? careMessage(next.name, next.result) : `おつかれさま！${next.name}が元気になった`
+    const parts = [msg]
+    if (grew) parts.push(`${next.name}は「${grew}」に育った！`)
+    if (added.length > 0) parts.push(`${added.join('・')}がふえた`)
+    // 今日のおきゃくさんが来た（#136）
+    const visitor = next.guest && !prev?.guest ? guestById(next.guest) : undefined
+    if (visitor) parts.push(`${visitor.name}が あそびに きた！`)
+    showNotif(parts.join('。'), grew || visitor ? 5000 : 3000)
+    // 世話の音のあとに、増えたものがあればきらきら
+    if (next.result) playSE(next.result.care)
+    if (added.length > 0 || grew || visitor) setTimeout(() => playSE('unlock'), 700)
+    setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
   }
 
   // 休憩中の触れ合い（なでる・話しかける、#112）。休憩が延びないよう、サーバーが回数と時間を絞っている。

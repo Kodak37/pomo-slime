@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { isSoundOn, playBeep } from '../lib/sound'
-import { remainingSec } from '../lib/timerMath'
+import { remainingSec, breakEndFor } from '../lib/timerMath'
 import { Icon } from '../art/Icon'
 import { getDailyGoal, onPrefsChange } from '../lib/prefs'
 import { playSE } from '../lib/se'
@@ -8,7 +8,8 @@ import { playSE } from '../lib/se'
 type Phase = 'work' | 'break'
 
 interface Props {
-  onPomodoroComplete: (count: number, durationMin: number) => void
+  /** 作業が終わったとき。endAt はその回の終了時刻（同じ回をタブの間で見分けるため、#239） */
+  onPomodoroComplete: (count: number, durationMin: number, endAt: number) => void
   /** 作業フェーズを最初から始めるとき（再開ではなく）に呼ぶ。サーバーに開始を記録する */
   onWorkStart?: (durationMin: number) => void
   pomodoroCount: number
@@ -36,13 +37,17 @@ interface SavedTimer {
   durationMin: number
   /** 動いているときの終了時刻（ミリ秒）。止まっているときは null */
   endAt: number | null
-  /** 止まっているときの残り秒数 */
+  /** 止まっているときの残り秒数（動いているときは使わないので 0） */
   seconds: number
 }
 
 function loadTimer(): SavedTimer | null {
+  return parseTimer(localStorage.getItem(STORAGE_KEY))
+}
+
+function parseTimer(raw: string | null): SavedTimer | null {
   try {
-    const t = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as SavedTimer | null
+    const t = JSON.parse(raw ?? 'null') as SavedTimer | null
     if (!t || (t.phase !== 'work' && t.phase !== 'break')) return null
     return t
   } catch {
@@ -50,11 +55,11 @@ function loadTimer(): SavedTimer | null {
   }
 }
 
-
 /** フェーズ終了をブラウザ通知と短い音で知らせる（別タブで作業していても気づけるように） */
 function announce(message: string) {
   if ('Notification' in window && Notification.permission === 'granted') {
-    new Notification('ポモスライム', { body: message, icon: '/slime/idle.gif' })
+    // 2つのタブで開いていても、通知が2つ並ばないよう同じ tag にする（あとのものが前のものに置きかわる、#239）
+    new Notification('ポモスライム', { body: message, icon: '/slime/idle.gif', tag: 'pomo-slime-phase' })
   }
   if (isSoundOn()) playBeep()
 }
@@ -73,9 +78,41 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
 
   const workSec = durationMin * 60
 
+  // 動いている間の残り秒数は終了時刻から決まるので、0 にして書き直さない。
+  // 1秒ごとに書くと、ほかのタブにも1秒ごとに「変わった」が届いて、タブどうしで書き合ってしまう（#239）
+  const pausedSeconds = endAt === null ? seconds : 0
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ phase, durationMin, endAt, seconds } satisfies SavedTimer))
-  }, [phase, durationMin, endAt, seconds])
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ phase, durationMin, endAt, seconds: pausedSeconds } satisfies SavedTimer))
+  }, [phase, durationMin, endAt, pausedSeconds])
+
+  // 同じ終了時刻で2回フェーズ終了しないための印（再描画の前に次のtickが来ても二重に完了しない）
+  const endedForRef = useRef<number | null>(null)
+
+  // ほかのタブで始めた・止めた・リセットした・終わったのを、このタブにも映す（#239）。
+  // localStorage の storage イベントは、書いたタブ以外にだけ届く
+  const current = useRef({ phase, endAt })
+  useEffect(() => { current.current = { phase, endAt } })
+  useEffect(() => {
+    function onStorage(e: StorageEvent) {
+      // ためし用ページ（/try）は保存する名前の前に try: が付くので、末尾で見る
+      if (e.key !== null && !e.key.endsWith(STORAGE_KEY)) return
+      const t = loadTimer()
+      if (!t) return
+      const cur = current.current
+      // こちらで数えていた作業の回が、ほかのタブで先に終わった。こちらでも「終わった」として扱う
+      // （送るのは1つのタブだけ。こちらは結果を受け取る側になる、App の handlePomodoroComplete）
+      if (cur.phase === 'work' && cur.endAt !== null && t.phase === 'break' && endedForRef.current !== cur.endAt) {
+        endedForRef.current = cur.endAt
+        finishWorkRef.current(cur.endAt)
+      }
+      setPhase(t.phase)
+      setDurationMin(t.durationMin)
+      setEndAt(t.endAt)
+      setSeconds(t.endAt ? remainingSec(t.endAt) : t.seconds)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   useEffect(() => { onRunningChange?.(running && phase === 'work') }, [running, phase, onRunningChange])
 
@@ -102,9 +139,6 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // 同じ終了時刻で2回フェーズ終了しないための印（再描画の前に次のtickが来ても二重に完了しない）
-  const endedForRef = useRef<number | null>(null)
-
   useEffect(() => {
     if (endAt === null) return
     const tick = () => {
@@ -128,14 +162,23 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
     return () => { document.title = 'ポモスライム' }
   }, [seconds, running, phase])
 
+  // 作業の回が終わったことを App に伝える（このタブで気づいたときも、ほかのタブで先に終わったときも）
+  function finishWork(doneEndAt: number) {
+    onPomodoroComplete(pomodoroCount + 1, durationMin, doneEndAt)
+    onBreakStart?.()
+  }
+  const finishWorkRef = useRef(finishWork)
+  useEffect(() => { finishWorkRef.current = finishWork })
+
   function handlePhaseEnd() {
     if (phase === 'work') {
       announce('おつかれさま！休憩タイムです')
-      onPomodoroComplete(pomodoroCount + 1, durationMin)
-      onBreakStart?.()
+      const doneEndAt = endAt ?? Date.now()
+      finishWork(doneEndAt)
+      const breakEnd = breakEndFor(doneEndAt, Date.now(), BREAK_SEC)
       setPhase('break')
-      setSeconds(BREAK_SEC)
-      setEndAt(Date.now() + BREAK_SEC * 1000)
+      setSeconds(remainingSec(breakEnd))
+      setEndAt(breakEnd)
     } else {
       announce('休憩おわり。次のポモドーロをはじめよう')
       setPhase('work')
