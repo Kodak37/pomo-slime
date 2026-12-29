@@ -106,7 +106,8 @@ PUT  /api/slime/name         名前変更
 POST /api/pomodoro/start     ポモドーロ開始（サーバーが開始時刻を記録。進行中でも上書きするので、ほかの端末で集中中なら画面側で確かめる、#242）
 POST /api/pomodoro/done      ポモドーロ完了→選んだ世話がされる・回数+1（解放は GET /api/slime の unlocks）
 POST /api/pet                休憩中の触れ合い（休憩中だけ・数回まで）
-GET  /api/logs               ポモドーロ履歴
+GET  /api/logs               ポモドーロ履歴（新しい1000件まで）
+GET  /api/logs/summary       これまでの記録の合計（回数・分・世話ごとの回数）。きろくの「全期間」で使う（#253）
 GET  /api/outfits            着せ替え一覧
 POST /api/outfits/{id}/equip 着せ替え装備（以前買ったものか、回数で解放されたもの）
 GET  /api/look               見た目（からだの色・頭の星の色・あたま、#121）

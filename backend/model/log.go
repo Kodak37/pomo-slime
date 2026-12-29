@@ -43,3 +43,32 @@ func GetLogs(userID string, limit int) ([]PomodoroLog, error) {
 	}
 	return logs, nil
 }
+
+// LogSummary は、その人のこれまでの記録の合計（#253）。
+// /api/logs は新しい1000件までしか返さないので、「全期間」の回数・時間はここで数える
+type LogSummary struct {
+	Count   int `json:"count"`
+	Minutes int `json:"minutes"`
+	// 世話ごとの回数。世話を選ぶようになる前の記録（空）は数えない
+	Care CareSummary `json:"care"`
+}
+
+type CareSummary struct {
+	Food  int `json:"food"`
+	Play  int `json:"play"`
+	Train int `json:"train"`
+}
+
+func GetLogSummary(userID string) (LogSummary, error) {
+	var s LogSummary
+	err := db.DB.QueryRow(`
+		SELECT COUNT(*),
+		       COALESCE(SUM(duration_min), 0),
+		       COUNT(*) FILTER (WHERE care = 'food'),
+		       COUNT(*) FILTER (WHERE care = 'play'),
+		       COUNT(*) FILTER (WHERE care = 'train')
+		FROM pomodoro_logs
+		WHERE user_id = $1
+	`, userID).Scan(&s.Count, &s.Minutes, &s.Care.Food, &s.Care.Play, &s.Care.Train)
+	return s, err
+}
