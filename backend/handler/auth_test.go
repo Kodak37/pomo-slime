@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,6 +95,15 @@ func TestAuthMiddleware(t *testing.T) {
 			h.ServeHTTP(rec, req)
 			if rec.Code != c.want {
 				t.Fatalf("status = %d, want %d", rec.Code, c.want)
+			}
+			// 断るときも JSON で {"error":"unauthorized"} を返す（#248）
+			if c.want == http.StatusUnauthorized {
+				if ct := rec.Header().Get("Content-Type"); ct != "application/json" {
+					t.Fatalf("Content-Type = %q（ほしいのは application/json）", ct)
+				}
+				if body := strings.TrimSpace(rec.Body.String()); body != `{"error":"unauthorized"}` {
+					t.Fatalf("中身 = %s", body)
+				}
 			}
 			if c.want == http.StatusOK && (gotUser != "user-1" || gotEmail != "a@example.com") {
 				t.Fatalf("user = %q, email = %q", gotUser, gotEmail)
