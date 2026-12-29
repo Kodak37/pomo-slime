@@ -34,18 +34,18 @@ func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		tokenStr := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if tokenStr == "" {
-			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			writeErrorCode(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		claims := jwt.MapClaims{}
 		_, err := jwt.ParseWithClaims(tokenStr, claims, jwks.Keyfunc)
 		if err != nil {
-			http.Error(w, "invalid token", http.StatusUnauthorized)
+			writeErrorCode(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		sub, _ := claims["sub"].(string)
 		if sub == "" {
-			http.Error(w, "invalid token", http.StatusUnauthorized)
+			writeErrorCode(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		ctx := context.WithValue(r.Context(), userIDKey, sub)
