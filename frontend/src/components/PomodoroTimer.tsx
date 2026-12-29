@@ -4,6 +4,7 @@ import { remainingSec, breakEndFor } from '../lib/timerMath'
 import { Icon } from '../art/Icon'
 import { getDailyGoal, onPrefsChange } from '../lib/prefs'
 import { playSE } from '../lib/se'
+import { useDialog } from '../lib/useDialog'
 
 type Phase = 'work' | 'break'
 
@@ -24,6 +25,11 @@ interface Props {
   startLabel?: string
   /** 集中中に出す「終わったら何の世話になるか」の1行（#147） */
   promise?: string
+  /**
+   * ほかの端末（PCとスマホなど）で集中している最中か（#242）。true なら「はじめる」の前に確かめる。
+   * こちらで始めるとサーバーの開始が上書きされ、ほかの端末の回は数えられなくなるため
+   */
+  isRunningElsewhere?: () => boolean
 }
 
 const BREAK_SEC = 5 * 60
@@ -64,7 +70,25 @@ function announce(message: string) {
   if (isSoundOn()) playBeep()
 }
 
-export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange, startLabel, promise }: Props) {
+/** ほかの端末で集中しているときに、こちらで始めなおすかを確かめる窓（#242） */
+function RestartConfirm({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
+  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる（「いいえ」と同じ）・閉じたら「はじめる」に戻る（#230）
+  const dialogRef = useDialog(onNo)
+  return (
+    <div ref={dialogRef} tabIndex={-1} className="onb-overlay" role="dialog" aria-modal="true" aria-label="ほかの画面で集中しています" data-testid="restart-confirm">
+      <div className="pixel-box onb-box">
+        <h2 className="onb-title"><Icon name="timer" size="1.1em" />ほかの画面で集中しています</h2>
+        <p className="onb-body">こちらで始めなおしますか？<br />始めなおすと、ほかの画面の今の回は数えられなくなります。</p>
+        <div className="onb-actions">
+          <button onClick={onNo} className="pixel-btn btn-ghost">いいえ</button>
+          <button onClick={onYes} className="pixel-btn timer-main" data-autofocus>はい、始めなおす</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange, startLabel, promise, isRunningElsewhere }: Props) {
   // 前回の状態があれば引き継ぐ。動いていたなら、閉じていた間も時間は進んでいる
   const [saved] = useState(loadTimer)
   const [durationMin, setDurationMin] = useState(saved?.durationMin ?? 25)
@@ -198,12 +222,22 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
     }
     // 作業フェーズを満タンの状態から始めるときだけ「開始」をサーバーに伝える（一時停止からの再開は除く）
     if (phase === 'work' && seconds === workSec) {
-      onWorkStart?.(durationMin)
-      // 終了の通知を出せるよう、最初のスタート時に許可をたずねる（ボタンを押した流れでないと聞けない）
-      if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission()
+      // ほかの端末で集中中なら、上書きしてよいかを先に確かめる（#242）
+      if (isRunningElsewhere?.()) { setAskRestart(true); return }
+      startFresh()
+      return
     }
     setEndAt(Date.now() + seconds * 1000)
   }
+
+  /** 作業フェーズを最初から始める */
+  function startFresh() {
+    onWorkStart?.(durationMin)
+    // 終了の通知を出せるよう、最初のスタート時に許可をたずねる（ボタンを押した流れでないと聞けない）
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission()
+    setEndAt(Date.now() + workSec * 1000)
+  }
+  const [askRestart, setAskRestart] = useState(false)
   // 「はじめる」ボタンが画面に見えているか。見えていないときだけ、画面の下に始める帯を出す（#133）。
   // 帯の高さぶん下を狭めて判定し、ボタンが帯に隠れている間は帯を出したままにする
   const mainBtnRef = useRef<HTMLButtonElement>(null)
@@ -288,6 +322,12 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
         )}
       </div>
     </div>
+      {askRestart && (
+        <RestartConfirm
+          onYes={() => { setAskRestart(false); startFresh() }}
+          onNo={() => { playSE('tap'); setAskRestart(false) }}
+        />
+      )}
       {showStartBar && (
         <div className="start-bar">
           <button onClick={toggle} className="pixel-btn timer-main start-bar-btn">

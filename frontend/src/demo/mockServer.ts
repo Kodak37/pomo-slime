@@ -28,6 +28,9 @@ const state = {
     // おきゃくさん（#136）: 今日3回集中すると来る。?today=3 で来ている状態から始まる
     guest: '' as string,
     seenGuests: ['turtle', 'ghost'] as string[],
+    // 進行中の集中（#242）。?other=10 で、ほかの端末が10分前に25分の集中を始めた状態から始まる
+    pomodoroStartedAt: (new URLSearchParams(location.search).get('other') ? minutesAgo(Number(new URLSearchParams(location.search).get('other'))) : null) as string | null,
+    pomodoroPlannedMin: (new URLSearchParams(location.search).get('other') ? 25 : null) as number | null,
     result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
   // 届いた声（#154）。デモの仮データ
@@ -156,6 +159,8 @@ let loadFailed = 0
 const failLoad = (what: string) => failParam === what && loadFailed++ < LOAD_FAILS
 
 const STARTED_KEY = 'pomo-slime:demo-started'
+/** 進行中の回を、このブラウザではなく「ほかの端末」が始めたか（#242）。本物のサーバーと同じく、早すぎる終わりを断る */
+let startedElsewhere = !!new URLSearchParams(location.search).get('other')
 /**
  * この回の「終わった」をまだ誰も数えていなければ true。始めた印（その回の番号）は localStorage でタブの間で共有し、
  * 数えたかどうかは navigator.locks（ブラウザがタブの間で1つだけ渡す印）で決める。
@@ -216,8 +221,17 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'POST' && path === '/api/pomodoro/start' && failParam === 'start') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done-lost' && doneLost) return ok({ error: 'pomodoro_not_started' }, 400)
-  if (method === 'POST' && path === '/api/pomodoro/start') { localStorage.setItem(STARTED_KEY, String(performance.timeOrigin + performance.now())); pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
-  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
+  if (method === 'POST' && path === '/api/pomodoro/start') {
+    localStorage.setItem(STARTED_KEY, String(performance.timeOrigin + performance.now()))
+    pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25)
+    startedElsewhere = false
+    Object.assign(s, { pomodoroStartedAt: new Date().toISOString(), pomodoroPlannedMin: pendingDuration })
+    return ok({ startedAt: s.pomodoroStartedAt, durationMin: pendingDuration })
+  }
+  // ほかの端末で始めなおされたあとに、こちらの回が終わった（#242）。本物のサーバーは開始からの時間で断る
+  if (method === 'POST' && path === '/api/pomodoro/done' && startedElsewhere && s.pomodoroStartedAt && s.pomodoroPlannedMin
+    && Date.now() - Date.parse(s.pomodoroStartedAt) < s.pomodoroPlannedMin * 60_000 - 30_000) return ok({ error: 'pomodoro_too_early' }, 400)
+  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; startedElsewhere = false; Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null }); s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
     s.week[pendingCare as 'food'] += 7
@@ -258,6 +272,11 @@ export const tryControls = {
     s.todayCount = Math.max(0, n)
     if (s.todayCount < 3) s.guest = ''
     visitGuest()
+  },
+  /** ほかの端末（スマホなど）で、今から25分の集中を始めたことにする（#242） */
+  startElsewhere() {
+    startedElsewhere = true
+    Object.assign(state.slime, { pomodoroStartedAt: new Date().toISOString(), pomodoroPlannedMin: 25 })
   },
   /** 集中を終えたばかり（休憩中に触れ合える）状態にする */
   openPet() { Object.assign(state.slime, { petsLeft: 3, lastDoneAt: new Date().toISOString() }) },

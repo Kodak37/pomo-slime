@@ -86,6 +86,8 @@ export function TryPanel({ clock }: { clock: Clock }) {
 
       <div className="try-btns try-wide">
         <button className="try-btn" onClick={act(tryControls.openPet)}>休憩の触れ合いを開く</button>
+        {/* #242: こちらで集中中にほかの端末で始めなおした・ほかの端末で集中中に「はじめる」を押した、を試す */}
+        <button className="try-btn" onClick={act(tryControls.startElsewhere)}>ほかの端末で集中を始める</button>
         <button className="try-btn" onClick={act(tryControls.seeAllForms)}>ずかんを全部見たことにする</button>
         <button className="try-btn" onClick={() => { localStorage.clear(); location.href = location.pathname }}>最初からやり直す</button>
       </div>
