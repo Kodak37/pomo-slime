@@ -110,4 +110,55 @@ func TestAuthMiddleware(t *testing.T) {
 			}
 		})
 	}
+
+	// 本物と同じ道すじ（署名つきトークン → AuthMiddleware → isAdmin）で、管理者の判定を確かめる（#262）
+	t.Run("管理者の判定", func(t *testing.T) {
+		t.Setenv("ADMIN_EMAILS", "Admin@Example.com, other@example.com")
+		var admin bool
+		ah := AuthMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			admin = isAdmin(r)
+			w.WriteHeader(http.StatusOK)
+		}))
+		tok := func(email string, app, meta map[string]any) string {
+			c := jwt.MapClaims{"sub": "user-1", "email": email, "exp": future}
+			if app != nil {
+				c["app_metadata"] = app
+			}
+			if meta != nil {
+				c["user_metadata"] = meta
+			}
+			return sign(key, c)
+		}
+		google := map[string]any{"provider": "google", "providers": []string{"google"}}
+		verified := map[string]any{"email_verified": true}
+		admins := []struct {
+			name  string
+			token string
+			want  bool
+		}{
+			{"Google でログインした管理者（いつもの Kodak）", tok("admin@example.com", google, verified), true},
+			{"GitHub でログインした管理者", tok("admin@example.com", map[string]any{"provider": "github", "providers": []string{"github"}}, verified), true},
+			{"あとから Google もつないだ人", tok("admin@example.com", map[string]any{"provider": "email", "providers": []string{"email", "google"}}, verified), true},
+			{"providers が無く provider だけ", tok("admin@example.com", map[string]any{"provider": "github"}, verified), true},
+			{"管理者でないメール", tok("someone@example.com", google, verified), false},
+			{"メールとパスワードで登録（自分で email_verified を true に書いても）", tok("admin@example.com", map[string]any{"provider": "email", "providers": []string{"email"}}, verified), false},
+			{"Google でも email_verified が false", tok("admin@example.com", google, map[string]any{"email_verified": false}), false},
+			{"app_metadata が無い", tok("admin@example.com", nil, verified), false},
+		}
+		for _, c := range admins {
+			t.Run(c.name, func(t *testing.T) {
+				admin = false
+				req := httptest.NewRequest(http.MethodGet, "/api/admin/feedback", nil)
+				req.Header.Set("Authorization", "Bearer "+c.token)
+				rec := httptest.NewRecorder()
+				ah.ServeHTTP(rec, req)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status = %d", rec.Code)
+				}
+				if admin != c.want {
+					t.Fatalf("管理者 = %v, want %v", admin, c.want)
+				}
+			})
+		}
+	})
 }

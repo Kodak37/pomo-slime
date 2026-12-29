@@ -34,10 +34,11 @@ func SendFeedback(w http.ResponseWriter, r *http.Request) {
 }
 
 // isAdmin は、このリクエストの人が管理者か。環境変数 ADMIN_EMAILS（カンマ区切り）に、ログインのメールアドレスがあれば管理者。
-// メールアドレスをコードやリポジトリに書かないよう、環境変数で決める。空なら管理者はいない
+// メールアドレスをコードやリポジトリに書かないよう、環境変数で決める。空なら管理者はいない。
+// メールアドレスが本人のものと確かめ済み（Google か GitHub でのログイン）でなければ、合っていても管理者にしない（#262）
 func isAdmin(r *http.Request) bool {
 	email := strings.ToLower(GetEmail(r))
-	if email == "" {
+	if email == "" || !IsEmailVerified(r) {
 		return false
 	}
 	for _, a := range strings.Split(os.Getenv("ADMIN_EMAILS"), ",") {
