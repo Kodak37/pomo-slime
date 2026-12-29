@@ -3,6 +3,7 @@
 // 止まった画面のスクショでは、押したあとや時間がたったあとの動きを確かめられない（#182 の見落とし）ため。
 // そのあと同じページのまま、きせかえ・へや・ずかん・きろく・せっていを開いて閉じる（#206）。キーボードでの窓の開け閉めも見る（#230）。
 // 最後に、同じブラウザの2つのタブで開いて、終わったときに片方で「数えられませんでした」が出ないかも見る（#239）。
+// ほかの端末（PCとスマホなど）で集中中のときに「はじめる」を押すと確かめる窓が出るか、始めなおされた側に理由が出るかも見る（#242）。
 // 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
 // 使い方: デモをビルドして vite preview で開いてから `BASE_URL=http://localhost:4173 node e2e.mjs`
@@ -28,6 +29,8 @@ const startButton = () => page.getByRole('button', { name: /はじめる/ }).fir
 let failed = false
 // 2つのタブで開いたときの確かめ（#239）で使う
 const tabs = { ctx: null, pages: [] }
+// ほかの端末で集中しているときの確かめ（#242）で使う
+const other = { ctx: null, page: null }
 try {
   // ムキムキの姿で、今日2回集中したところから始める（あと1回でおきゃくさんが来る）
   await page.goto(`${base}/?try=1&form=muscle&today=2`, { waitUntil: 'networkidle' })
@@ -236,6 +239,60 @@ try {
       if (!notes.some(n => /ごはん|おなかいっぱい|元気になった/.test(n))) throw new Error(`タブ${i + 1}に終わったときのお知らせが出ていない: ${notes.join(' / ')}`)
     }
     await tabs.ctx.close()
+  })
+
+  // ほかの端末で集中しているとき（#242）。以前はスマホで「はじめる」を押すとサーバーの開始が上書きされ、
+  // PC の回は終わっても「まだ時間が経っていないため、今回は数えられませんでした」になっていた。
+  // ?other=10 で「ほかの端末が10分前に25分の集中を始めた」状態から開く
+  const otherStart = () => other.page.getByRole('button', { name: /はじめる/ }).first()
+  const confirmBox = () => other.page.getByRole('dialog', { name: 'ほかの画面で集中しています' })
+  const working = () => other.page.evaluate(() => document.title.includes('作業'))
+  await step('ほかの端末で集中中に「はじめる」を押すと確かめる窓が出て、「いいえ」なら始まらない（#242）', async () => {
+    other.ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+    await other.ctx.addInitScript(() => {
+      localStorage.setItem('pomo-slime:onboarded', '1')
+      window.__notes = []
+      new MutationObserver(() => {
+        const t = document.querySelector('[role=status]')?.textContent
+        if (t && window.__notes.at(-1) !== t) window.__notes.push(t)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    })
+    fs.mkdirSync('e2e-result', { recursive: true })
+    await other.ctx.clock.install()
+    other.page = await other.ctx.newPage()
+    other.page.on('pageerror', e => pageErrors.push(`ほかの端末: ${e.message}`))
+    await other.page.goto(`${base}/?try=1&other=10`, { waitUntil: 'networkidle' })
+    await otherStart().click()
+    await confirmBox().waitFor({ timeout: 5_000 }).catch(() => { throw new Error('ほかの端末で集中中なのに、確かめる窓が出ない') })
+    await other.page.screenshot({ path: 'e2e-result/242-confirm.png' }).catch(() => {})
+    await confirmBox().getByRole('button', { name: 'いいえ' }).click()
+    await confirmBox().waitFor({ state: 'detached', timeout: 5_000 })
+    if (await working()) throw new Error('「いいえ」を押したのに、集中が始まった')
+  })
+
+  await step('「はい、始めなおす」を押すと始まり、同じ端末での「リセット → はじめる」は確かめずに始まる（#242）', async () => {
+    await otherStart().click()
+    await confirmBox().getByRole('button', { name: 'はい、始めなおす' }).click()
+    await other.page.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    await other.page.getByRole('button', { name: /リセット/ }).first().click()
+    // 開始の送信が届いてから押す（このブラウザで始めた回として覚えたあと）
+    await other.page.waitForTimeout(500)
+    await otherStart().click()
+    await other.page.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    if (await confirmBox().count()) throw new Error('同じ端末で始めなおしただけなのに、確かめる窓が出た')
+  })
+
+  await step('こちらで集中中に、ほかの端末で始めなおされると、終わったときに理由が分かるお知らせが出る（#242）', async () => {
+    // こちらで始めて5分たったところで、ほかの端末が始めなおす（30秒の誤差より後にしないと、本物のサーバーでも数えられてしまう）
+    await other.ctx.clock.fastForward('05:00')
+    await other.page.locator('.try-fab').click()
+    await other.page.getByRole('button', { name: 'ほかの端末で集中を始める' }).click()
+    await other.page.getByRole('button', { name: '閉じる' }).click()
+    await other.ctx.clock.fastForward('20:00')
+    await other.page.waitForFunction(() => window.__notes.some(n => n.includes('ほかの画面で始めなおしたため')), null, { timeout: 30_000 })
+      .catch(async () => { throw new Error(`理由の分かるお知らせが出ない: ${(await other.page.evaluate(() => window.__notes)).join(' / ')}`) })
+    await other.page.screenshot({ path: 'e2e-result/242-notice.png' }).catch(() => {})
+    await other.ctx.close()
   })
 
   await step('画面のエラーが出ていない', async () => {

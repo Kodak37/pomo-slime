@@ -13,6 +13,7 @@ import { LoadScreen } from './components/LoadScreen'
 import { apiJson, setAuthToken, notifyError, onNotify, withRetry, ApiError, START_RETRY, DONE_RETRY, LOAD_RETRY } from './lib/api'
 import type { Look } from './lib/look'
 import { claimDone, announceDone, waitForDone, listenForDone } from './lib/tabSync'
+import { rememberStart, lastStart, runningElsewhere, restartedElsewhere } from './lib/otherDevice'
 import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
@@ -58,6 +59,9 @@ interface SlimeData {
   result?: CareResult
   /** 最後に集中を終えた時刻（まだなければ null） */
   lastDoneAt?: string | null
+  /** 進行中の集中の開始時刻と予定の分数（進行中でなければ null、#242）。ほかの端末で集中中かを見分ける */
+  pomodoroStartedAt?: string | null
+  pomodoroPlannedMin?: number | null
 }
 
 // 前に見た育ちの姿（#139）。変わっていたら知らせる
@@ -256,15 +260,26 @@ export default function App() {
     // 失敗しても作業は止めない。通信の失敗やサーバーのエラーなら少し待って送り直す（#205）。
     // それでもだめなら、この回は終わりの送信で断られるので、集中中も消えないお知らせで伝える
     try {
-      await withRetry(() => apiJson('/api/pomodoro/start', {
+      const r = await withRetry(() => apiJson<{ startedAt: string; durationMin: number }>('/api/pomodoro/start', {
         method: 'POST',
         body: JSON.stringify({ durationMin, care: care ?? slime?.lastCare ?? 'food' }),
       }), START_RETRY)
+      // このブラウザで始めた回として覚える。ほかの端末で始めた回と見分けるため（#242）
+      rememberStart(r.startedAt)
+      setSlime(s => s && { ...s, pomodoroStartedAt: r.startedAt, pomodoroPlannedMin: r.durationMin })
     } catch (e) {
       console.warn('集中の開始を記録できなかった', e)
       setStartFailed(true)
     }
   }
+
+  // ほかの端末（PCとスマホなど）で集中している最中か（#242）。1分ごと・画面に戻ったときに取り直したスライムで見る
+  const slimeRef = useRef(slime)
+  useEffect(() => { slimeRef.current = slime })
+  const isRunningElsewhere = useCallback(() => {
+    const s = slimeRef.current
+    return runningElsewhere(s?.pomodoroStartedAt, s?.pomodoroPlannedMin, lastStart(), Date.now())
+  }, [])
 
   // 2つ目のタブで開いていても、ほかのタブが送った「終わった」の結果を受け取れるよう、早めに聞き始める（#239）
   useEffect(() => { listenForDone() }, [])
@@ -295,8 +310,18 @@ export default function App() {
       const fresh = e instanceof ApiError && e.code === 'pomodoro_not_started'
         ? await apiJson<SlimeData>('/api/slime').catch(() => null) : null
       if (!fresh || !prev || fresh.pomodoroCount <= prev.pomodoroCount) {
-        // 開始記録がない（リロードした・別の端末で始めた等）か、時間が足りないと数えない
+        // 開始記録がない（リロードした等）か、時間が足りないと数えない
         announceDone(endAt, null)
+        // 「時間が足りない」のは、たいてい別の端末で「はじめる」を押して開始が上書きされたとき（#242）。
+        // 取り直して開始時刻がこのブラウザの回とちがえば、そう分かる言い方で伝える
+        if (e instanceof ApiError && e.code === 'pomodoro_too_early') {
+          const now = await apiJson<SlimeData>('/api/slime').catch(() => null)
+          if (now) applySlime(now)
+          if (now && restartedElsewhere(now.pomodoroStartedAt, lastStart())) {
+            notifyError(new ApiError(e.status, 'pomodoro_restarted_elsewhere'))
+            return
+          }
+        }
         notifyError(e)
         return
       }
@@ -507,6 +532,7 @@ export default function App() {
           <PomodoroTimer
             onPomodoroComplete={handlePomodoroComplete}
             onWorkStart={handleWorkStart}
+            isRunningElsewhere={isRunningElsewhere}
             pomodoroCount={slime.pomodoroCount}
             todayCount={slime.todayCount ?? 0}
             streak={slime.streak ?? 0}
