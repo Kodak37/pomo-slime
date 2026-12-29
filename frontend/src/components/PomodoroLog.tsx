@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { apiJson, notifyError } from '../lib/api'
-import { careCounts, countByDay, dayKey, heatLevel, heatmapWeeks, streakDays } from '../lib/logStats'
+import { careCounts, countByDay, dayKey, heatLevel, heatmapWeeks, periodStart, streakDays, type Period } from '../lib/logStats'
 import { Icon } from '../art/Icon'
 import { CARES } from '../lib/care'
 
@@ -13,11 +13,19 @@ interface Log {
   care?: string
 }
 
+/** これまでの記録の合計（#253）。/api/logs は新しい1000件までなので、「全期間」の数字はサーバーで数えたこれを出す */
+interface LogSummary {
+  count: number
+  minutes: number
+  care: { food: number; play: number; train: number }
+}
+
+type CareCount = ReturnType<typeof careCounts>
+
 const CARE_BY_ID = Object.fromEntries(CARES.map(c => [c.id, c]))
 
 // ── 世話の内訳（#100）: どの世話をどれだけしたか。姿は世話の偏りで変わるので、育て方の振り返りになる ──
-function CareBreakdown({ logs }: { logs: Log[] }) {
-  const counts = useMemo(() => careCounts(logs.map(l => l.care ?? '')), [logs])
+function CareBreakdown({ counts }: { counts: CareCount }) {
   const top = CARES.reduce((a, b) => (counts[b.id] > counts[a.id] ? b : a))
   return (
     <div className="pixel-box" style={{ padding: '16px 20px' }}>
@@ -50,22 +58,12 @@ function CareBreakdown({ logs }: { logs: Log[] }) {
   )
 }
 
-type Period = 'today' | 'week' | 'month' | 'all'
-
 const PERIOD_LABELS: { id: Period; label: string }[] = [
   { id: 'today', label: '今日' },
   { id: 'week',  label: '今週' },
   { id: 'month', label: '今月' },
   { id: 'all',   label: '全期間' },
 ]
-
-function periodStart(p: Period): Date {
-  const now = new Date()
-  if (p === 'today') return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  if (p === 'week')  { const d = new Date(now); d.setDate(d.getDate() - 6); d.setHours(0,0,0,0); return d }
-  if (p === 'month') return new Date(now.getFullYear(), now.getMonth(), 1)
-  return new Date(0)
-}
 
 function fmt(iso: string) {
   const d = new Date(iso)
@@ -128,12 +126,23 @@ function Heatmap({ logs }: { logs: Log[] }) {
   )
 }
 
+/** 全期間の記録が多くて、グラフや履歴に新しい分しか入っていないときの一言 */
+function PartialNote({ n }: { n: number }) {
+  return (
+    <div style={{ fontFamily: 'var(--ui-font)', fontSize: 10, color: 'var(--c-text-faint)', marginTop: 8 }}>
+      新しい{n}回ぶんで数えています
+    </div>
+  )
+}
+
 export function PomodoroLog() {
   const [logs, setLogs] = useState<Log[]>([])
+  const [summary, setSummary] = useState<LogSummary | null>(null)
   const [period, setPeriod] = useState<Period>('week')
 
   useEffect(() => {
     apiJson<Log[]>('/api/logs').then(setLogs).catch(notifyError)
+    apiJson<LogSummary>('/api/logs/summary').then(setSummary).catch(notifyError)
   }, [])
 
   const filtered = useMemo(() => {
@@ -158,8 +167,19 @@ export function PomodoroLog() {
     return [1,2,3,4,5,6,0].map(i => arr[i])
   }, [filtered])
 
-  const totalSessions = filtered.length
-  const totalMin      = filtered.reduce((s, l) => s + l.durationMin, 0)
+  // 「全期間」はサーバーで数えた合計を使う（一覧は新しい1000件までなので、数えると1000回で止まる。#253）
+  const useSummary    = period === 'all' && summary !== null
+  const totalSessions = useSummary ? summary.count : filtered.length
+  const totalMin      = useSummary ? summary.minutes : filtered.reduce((s, l) => s + l.durationMin, 0)
+  const careCount = useMemo<CareCount>(() => {
+    if (period === 'all' && summary) {
+      const c = summary.care
+      return { ...c, total: c.food + c.play + c.train }
+    }
+    return careCounts(filtered.map(l => l.care ?? ''))
+  }, [period, summary, filtered])
+  // グラフと履歴は受け取った分（新しい1000件まで）で描くので、全期間でそれより多いときは一言そえる
+  const partial = period === 'all' && summary !== null && summary.count > logs.length
 
   // 時間帯ラベル（6時間おき）
   const hourLabels = Array.from({ length: 24 }, (_, i) => i % 6 === 0 ? `${i}` : '')
@@ -205,23 +225,26 @@ export function PomodoroLog() {
         </div>
       </div>
 
-      <CareBreakdown logs={filtered} />
+      <CareBreakdown counts={careCount} />
 
       {/* 時間帯グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
         <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>時間帯別（0〜23時）</div>
         <BarChart data={hourData} labels={hourLabels} color="var(--c-accent)" />
+        {partial && <PartialNote n={logs.length} />}
       </div>
 
       {/* 曜日別グラフ */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
         <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 12 }}>曜日別</div>
         <BarChart data={dowData} labels={['月','火','水','木','金','土','日']} color="var(--c-accent)" />
+        {partial && <PartialNote n={logs.length} />}
       </div>
 
       {/* ポモドーロ履歴 */}
       <div className="pixel-box" style={{ padding: '16px 20px' }}>
         <div style={{ fontFamily: 'var(--ui-font)', fontSize: 12, color: 'var(--c-text-sub)', marginBottom: 14 }}>ポモドーロ履歴</div>
+        {partial && <div style={{ marginTop: -6, marginBottom: 10 }}><PartialNote n={logs.length} /></div>}
         {filtered.length === 0 ? (
           <div style={{ fontFamily: 'var(--ui-font)', fontSize: 11, color: 'var(--c-text-faint)', textAlign: 'center', padding: 20 }}>
             まだ記録がありません

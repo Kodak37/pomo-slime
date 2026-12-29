@@ -21,6 +21,8 @@ const SCREENS = [
   // 端末の「動きを減らす」設定（#215）: スライムは歩きまわらず、床の真ん中あたりで止まっている
   { id: 'home-reduced-motion', label: 'ホーム（動きを減らす設定）', tab: 'ホーム', reducedMotion: true },
   { id: 'log',      label: 'きろく',       tab: 'きろく' },
+  // 記録が1000回より多いとき（#253）: 全期間の回数はサーバーで数えた合計。グラフと履歴は新しい分だけと一言そえる
+  { id: 'log-all',  label: 'きろく（全期間・記録が1000回より多いとき）', query: '?older=1200', tab: 'きろく', click: '全期間', fullPage: true },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
   // ひとこと送る（#154）: 送ったあと・管理者に出る「とどいた声」
   { id: 'feedback-sent',  label: 'ひとこと送る（送ったあと）', tab: 'せってい', fill: [['.fb-text', 'ずかんの絵がかわいい！']], click: '送る' },

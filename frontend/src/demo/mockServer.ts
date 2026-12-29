@@ -64,6 +64,19 @@ const state = {
   })),
 }
 
+// きろくの合計（#253）。本物のサーバーと同じく、一覧（新しい1000件まで）とは別に全部を数える。
+// ?older=1200 のように指定すると、一覧に入らない古い記録（25分・世話なし）がそれだけあることにする
+const olderLogs = Number(new URLSearchParams(location.search).get('older') ?? 0)
+function logSummary() {
+  const care = { food: 0, play: 0, train: 0 }
+  for (const l of state.logs) if (l.care === 'food' || l.care === 'play' || l.care === 'train') care[l.care]++
+  return {
+    count: state.logs.length + olderLogs,
+    minutes: state.logs.reduce((s, l) => s + l.durationMin, 0) + olderLogs * 25,
+    care,
+  }
+}
+
 // ?form=melted のように指定すると、その姿で始まる（姿ごとの絵をスクショで見るため）
 // 様子（とけた・はらぺこ・しょんぼり）は、おなか・ごきげんで決まる
 const CONDITION_STATE: Record<string, [number, number]> = { melted: [8, 50], hungry: [25, 50], sulky: [60, 15] }
@@ -188,6 +201,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/config')  return ok({ supabaseUrl: 'https://demo.invalid', supabaseKey: 'demo' })
   if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); visitGuest(); return ok(s) }
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
+  if (method === 'GET'  && path === '/api/logs/summary') return ok(logSummary())
   if (method === 'GET'  && path === '/api/outfits') return ok(state.outfits)
   if (method === 'GET'  && path === '/api/look')    return ok(lookOut())
   if (method === 'PUT'  && path === '/api/look') {
