@@ -76,7 +76,7 @@ export function TryPanel({ clock }: { clock: Clock }) {
       </label>
 
       <div className="try-row">
-        <span>今日の集中 {s.todayCount}回</span>
+        <span>今日の集中 {s.todayCount}回（{s.todayMin}分）</span>
         <div className="try-btns">
           <button className="try-btn" onClick={act(() => tryControls.setToday(s.todayCount - 1))} aria-label="今日の集中を1回へらす">−</button>
           <button className="try-btn" onClick={act(() => tryControls.setToday(s.todayCount + 1))} aria-label="今日の集中を1回ふやす">＋</button>

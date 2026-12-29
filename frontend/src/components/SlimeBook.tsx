@@ -4,7 +4,7 @@ import { mergeSeen, seenForms } from '../lib/formBook'
 import { cheekColorFilter, slimeColorFilter, starColorFilter } from '../lib/slimeColor'
 import { SlimeFigure } from './SlimeFigure'
 import { PixelArt } from '../art/PixelArt'
-import { GUESTS, GUEST_THRESHOLD } from '../art/guests'
+import { GUESTS, GUEST_MINUTES } from '../art/guests'
 import { useDialog } from '../lib/useDialog'
 
 // イラスト帳（#87）: これまでに見たスライムの姿を集める。まだ見ていない姿は影だけ見せ、どうするとなるかのヒントを出す。
@@ -45,7 +45,7 @@ export function SlimeBook({ bodyColor, starColor = '', serverSeen, serverGuests 
             <div key={g.id} className={`pixel-box book-card${met ? '' : ' is-unknown'}`} data-testid="book-guest">
               <PixelArt art={g.art} className="book-guest-art" style={met ? undefined : { filter: SILHOUETTE }} />
               <div className="book-name">{met ? g.name : '？？？'}</div>
-              <div className="book-how">{met ? `「${g.line}」` : `1日に${GUEST_THRESHOLD}回 集中した日に 来るかも`}</div>
+              <div className="book-how">{met ? `「${g.line}」` : `1日に合わせて${GUEST_MINUTES}分 集中した日に 来るかも`}</div>
             </div>
           )
         })}

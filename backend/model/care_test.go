@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -47,22 +48,25 @@ func TestCalcForm(t *testing.T) {
 
 // 育ち（#139）: 重みつきの点数の量で段階、内訳で枝分かれ
 func TestCalcGrowth(t *testing.T) {
+	// 点数は「分×日の重み」（#265）。今日の25分は 25×7=175点
+	const u = focusUnitMin
 	cases := []struct {
 		name              string
 		food, play, train int
 		want              string
 	}{
 		{"何もしていない", 0, 0, 0, GrowthNonbiri},
-		{"少しだけ（今日2回）", 7, 7, 0, GrowthNonbiri},
-		{"今日3回トレーニング", 0, 0, 21, GrowthMuscle},
-		{"ごはんが半分", 14, 7, 7, GrowthChubby},
-		{"あそぶが多い", 7, 21, 0, GrowthBouncy},
-		{"ばらばら", 10, 10, 10, GrowthRound},
-		{"ごはんとトレーニングが同点", 14, 0, 14, GrowthRound},
-		{"たくさんトレーニング", 10, 10, 60, GrowthGorigori},
-		{"たくさんごはん", 50, 10, 10, GrowthDossiri},
-		{"たくさんあそぶ", 10, 50, 10, GrowthKirakira},
-		{"たくさん、ばらばら", 25, 25, 25, GrowthKing},
+		{"少しだけ（今日25分を2回）", 7 * u, 7 * u, 0, GrowthNonbiri},
+		{"今日25分を3回トレーニング", 0, 0, 21 * u, GrowthMuscle},
+		{"今日5分を3回トレーニング", 0, 0, 7 * 15, GrowthNonbiri},
+		{"ごはんが半分", 14 * u, 7 * u, 7 * u, GrowthChubby},
+		{"あそぶが多い", 7 * u, 21 * u, 0, GrowthBouncy},
+		{"ばらばら", 10 * u, 10 * u, 10 * u, GrowthRound},
+		{"ごはんとトレーニングが同点", 14 * u, 0, 14 * u, GrowthRound},
+		{"たくさんトレーニング", 10 * u, 10 * u, 60 * u, GrowthGorigori},
+		{"たくさんごはん", 50 * u, 10 * u, 10 * u, GrowthDossiri},
+		{"たくさんあそぶ", 10 * u, 50 * u, 10 * u, GrowthKirakira},
+		{"たくさん、ばらばら", 25 * u, 25 * u, 25 * u, GrowthKing},
 	}
 	for _, c := range cases {
 		if got := calcGrowth(c.food, c.play, c.train); got != c.want {
@@ -71,46 +75,82 @@ func TestCalcGrowth(t *testing.T) {
 	}
 }
 
-// 育ち（#139）: 記録から直近7日を、古い日ほど軽く数える。7日前の記録は数えない
+// 育ち（#139）: 記録から直近7日を、古い日ほど軽く数える。7日前の記録は数えない。
+// 1回の重さは集中した分に比例する（#265）。5分を何回くり返しても、同じ分だけ集中しないと育たない
 func TestGrowthFromLogs(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	add := func(daysAgo int, care string, n int) {
+	add := func(daysAgo int, care string, n, min int) {
 		for i := 0; i < n; i++ {
 			if _, err := db.DB.Exec(`INSERT INTO pomodoro_logs (user_id, duration_min, coins_earned, care, completed_at)
-				VALUES ($1, 25, 0, $2, (date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') + INTERVAL '12 hours'
-					- make_interval(days => $3)) AT TIME ZONE 'Asia/Tokyo')`, uid, care, daysAgo); err != nil {
+				VALUES ($1, $4, 0, $2, (date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') + INTERVAL '12 hours'
+					- make_interval(days => $3)) AT TIME ZONE 'Asia/Tokyo')`, uid, care, daysAgo, min); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
-	add(0, CareTrain, 1) // 7点
-	add(1, CareTrain, 1) // 6点
-	add(6, CareFood, 1)  // 1点
-	add(7, CareFood, 5)  // 数えない
+	add(0, CareTrain, 1, 25) // 25×7=175点
+	add(1, CareTrain, 1, 50) // 50×6=300点
+	add(6, CareFood, 1, 25)  // 25×1=25点
+	add(7, CareFood, 5, 25)  // 数えない
 	s, err := GetSlime(uid)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Week != (CareCount{Food: 1, Play: 0, Train: 13}) {
+	if s.Week != (CareCount{Food: 25, Play: 0, Train: 475}) {
 		t.Fatalf("重みつきの点数がちがう: %+v", s.Week)
 	}
-	if s.WeekCount != (CareCount{Food: 1, Play: 0, Train: 2}) {
-		t.Fatalf("回数がちがう: %+v", s.WeekCount)
+	if s.WeekMin != (CareCount{Food: 25, Play: 0, Train: 75}) {
+		t.Fatalf("分がちがう: %+v", s.WeekMin)
 	}
 	if s.Growth != GrowthNonbiri {
-		t.Fatalf("21点未満はのんびりのはず: %s", s.Growth)
+		t.Fatalf("525点未満はのんびりのはず: %s", s.Growth)
 	}
-	add(0, CareTrain, 1) // 合わせて21点
+	// 今日5分を4回（20分×7=140点。合わせて615点で1段目）。
+	// 以前の数え方なら4回で、25分を4回したのと同じだけ数えられ、短く刻むほど得をしていた
+	add(0, CareTrain, 4, 5)
 	if s, err = GetSlime(uid); err != nil {
 		t.Fatal(err)
+	}
+	if s.Week.Train != 475+4*5*7 {
+		t.Fatalf("5分の回は5分ぶんだけ数えるはず: %+v", s.Week)
 	}
 	if s.Growth != GrowthMuscle {
 		t.Fatalf("トレーニングが多いのでムキムキのはず: %s (%+v)", s.Growth, s.Week)
 	}
 }
 
-// 選んだ世話が、最後まで集中したときに実行される
+// 解放（#265）: 25分で1回分。#265 より前からの人（focus_min が NULL）は、それまでの回数×25分から始めるので、
+// 数え方を変えても、以前の数え方で解放されていたものは消えない
+func TestFocusMinForUnlocks(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_count = 6, focus_min = NULL WHERE user_id = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	s, err := GetSlime(uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.FocusMin != 150 || !slices.Contains(s.Unlocks.Furniture, 1) {
+		t.Fatalf("以前の6回は150分として数え、6回目の家具（木の机）は残るはず: %d %v", s.FocusMin, s.Unlocks.Furniture)
+	}
+	// 5分を1回やると、155分になる（回数は7回）
+	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_started_at = NOW() - INTERVAL '6 minutes', pomodoro_planned_min = 5, pomodoro_care = 'food'
+		WHERE user_id = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	if s, err = AddPomodoroCoins(uid); err != nil {
+		t.Fatal(err)
+	}
+	if s.FocusMin != 155 || s.PomodoroCount != 7 {
+		t.Fatalf("5分の回は5分だけ足すはず: %d分 %d回", s.FocusMin, s.PomodoroCount)
+	}
+	if s.Unlocks.Next == nil || s.Unlocks.Next.At != 8 {
+		t.Fatalf("155分＝6回分なので、次は8回分のサンゴのはず: %+v", s.Unlocks.Next)
+	}
+}
+
 func TestCompletingPomodoroDoesChosenCare(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)

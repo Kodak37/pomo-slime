@@ -33,7 +33,7 @@ const tabs = { ctx: null, pages: [] }
 // ほかの端末で集中しているときの確かめ（#242）で使う
 const other = { ctx: null, page: null }
 try {
-  // ムキムキの姿で、今日2回集中したところから始める（あと1回でおきゃくさんが来る）
+  // ムキムキの姿で、今日2回（50分）集中したところから始める（あと25分でおきゃくさんが来る、#265）
   await page.goto(`${base}/?try=1&form=muscle&today=2`, { waitUntil: 'networkidle' })
 
   await step('ホームが開く', () => startButton().waitFor())
@@ -72,7 +72,7 @@ try {
   await step('休憩中は「話しかける」が出る', () =>
     page.getByRole('button', { name: '話しかける' }).waitFor({ timeout: 10_000 }))
 
-  await step('今日3回目なので、おきゃくさんが来る', () =>
+  await step('今日の集中が75分になったので、おきゃくさんが来る', () =>
     page.locator('.guest').first().waitFor({ timeout: 10_000 }))
 
   await step('話しかけても、今の姿（ムキムキ）の絵のまま跳ねる（#182）', async () => {

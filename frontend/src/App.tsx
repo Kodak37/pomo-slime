@@ -20,7 +20,7 @@ import type { IconName } from './art/icons'
 import { UNLOCK_RULES, type Unlocks } from './lib/unlocks'
 import { guestById } from './art/guests'
 import { startVisiblePolling } from './lib/visiblePoll'
-import { CARES, careMessage, carePromise, growthHint, growthStage, petOpenUntil, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
+import { CARES, FOCUS_UNIT_MIN, careMessage, carePromise, growthHint, growthStage, petOpenUntil, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
 import { reloadOnFail } from './lib/reloadOnFail'
 
@@ -41,16 +41,21 @@ type Tab = 'home' | 'log' | 'settings'
 
 interface SlimeData {
   id: string; name: string; hunger: number; coins: number
-  pomodoroCount: number; todayCount: number; streak: number; status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
+  pomodoroCount: number; todayCount: number; streak: number
+  /** 今日集中した分（#265）。おきゃくさんはこれで決まる */
+  todayMin?: number
+  /** 家具・着せ替え・テーマの解放に数える、これまでの集中の分（25分で1回分、#265） */
+  focusMin?: number
+  status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
   updatedAt: string; happinessBonus: number
   unlocks: Unlocks
   mood: number; weight: number; form: Form
   /** 育ちの姿（#139）。直近7日間の世話で決まる */
   growth?: Growth
-  /** 直近7日間の世話の点数（今日=7点…6日前=1点） */
+  /** 直近7日間の世話の点数（1分あたり 今日=7点…6日前=1点） */
   week?: Record<Care, number>
-  /** 直近7日間の世話の回数（重みなし） */
-  weekCount?: Record<Care, number>
+  /** 直近7日間の世話の分（重みなし、#265） */
+  weekMin?: Record<Care, number>
   care: Record<Care, number>; lastCare: Care; petsLeft: number
   seenForms?: string[]
   /** 今日来ているおきゃくさん（#136）と、これまでに会ったおきゃくさん */
@@ -66,12 +71,21 @@ interface SlimeData {
 
 // 前に見た育ちの姿（#139）。変わっていたら知らせる
 const GROWTH_KEY = 'pomo-slime:last-growth'
+// 数え方を「25分で1回分」にそろえた（#265）のを、この端末で知らせたか。
+// そろえた直後に開くと、短い集中で育っていた姿が戻ることがあるので、そのときだけ理由を変えて知らせる
+const COUNT_RULE_KEY = 'pomo-slime:count-rule'
+const COUNT_RULE = 'minutes'
+
+/** 解放に数える「回分」（25分で1回分）。focusMin がない古い返事のときは回数で数える */
+function unlockUnits(s: Pick<SlimeData, 'focusMin' | 'pomodoroCount'>): number {
+  return s.focusMin != null ? Math.floor(s.focusMin / FOCUS_UNIT_MIN) : s.pomodoroCount
+}
 
 // これより長く間が空いてから開いたら「おかえり」と迎える（#106）。毎日使う人には出ない長さ
 const WELCOME_BACK_MS = 20 * 60 * 60 * 1000
 
 
-// 集中を終えて回数が prev から next に増えたときに、新しく増えたものの名前
+// 集中を終えて回分が prev から next に増えたときに、新しく増えたものの名前
 function newlyUnlocked(prev: number, next: number): string[] {
   return UNLOCK_RULES.filter(r => r.at > prev && r.at <= next).map(r => r.name)
 }
@@ -224,13 +238,17 @@ export default function App() {
     if (!growth) return
     const prev = localStorage.getItem(GROWTH_KEY) as Growth | null
     localStorage.setItem(GROWTH_KEY, growth)
+    const ruleChanged = localStorage.getItem(COUNT_RULE_KEY) !== COUNT_RULE
+    localStorage.setItem(COUNT_RULE_KEY, COUNT_RULE)
     if (!prev || prev === growth) return
     const name = FORM_BOOK.find(f => f.form === growth)?.name
     if (!name) return
     const up = growthStage(growth) >= growthStage(prev)
     setTimeout(() => showNotif(up
       ? `この1週間の世話で、${slimeName}は「${name}」になった！`
-      : `最近は集中が少なめなので、${slimeName}は「${name}」にもどった。また世話をすると育つよ`, 5000), 1200)
+      : ruleChanged
+        ? `集中は「25分で1回分」と数えるようにしたので、${slimeName}は「${name}」になった。集中した時間の分だけ育つよ`
+        : `最近は集中が少なめなので、${slimeName}は「${name}」にもどった。また世話をすると育つよ`, 5000), 1200)
   }, [growth, slimeName])
 
   // イラスト帳: 今の姿を「見た」として記録する。初めて見た姿なら知らせる
@@ -336,7 +354,7 @@ export default function App() {
     const grew = next.growth && prev?.growth && next.growth !== prev.growth ? FORM_BOOK.find(f => f.form === next.growth)?.name : undefined
     if (next.growth) localStorage.setItem(GROWTH_KEY, next.growth)
     setSlime(next)
-    const added  = prev ? newlyUnlocked(prev.pomodoroCount, next.pomodoroCount) : []
+    const added  = prev ? newlyUnlocked(unlockUnits(prev), unlockUnits(next)) : []
     const msg = next.result ? careMessage(next.name, next.result) : `おつかれさま！${next.name}が元気になった`
     const parts = [msg]
     if (grew) parts.push(`${next.name}は「${grew}」に育った！`)
@@ -448,7 +466,7 @@ export default function App() {
         <Suspense fallback={<Loading />}>
         <Wardrobe
           initialTab={wardrobe}
-          count={slime.pomodoroCount}
+          focusMin={slime.focusMin ?? slime.pomodoroCount * FOCUS_UNIT_MIN}
           furniture={slime.unlocks?.furniture ?? []}
           themeId={theme}
           onThemeChange={setTheme}
@@ -481,8 +499,8 @@ export default function App() {
             reaction={reaction}
             onOpenWardrobe={setWardrobe}
             onOpenBook={() => setShowBook(true)}
-            growthHint={slime.week && slime.weekCount
-              ? growthHint(slime.week, slime.weekCount, care ?? slime.lastCare ?? 'food', slime.todayCount ?? 0)
+            growthHint={slime.week && slime.weekMin
+              ? growthHint(slime.week, slime.weekMin, care ?? slime.lastCare ?? 'food', slime.todayCount ?? 0)
               : undefined}
           />
           </Suspense>
@@ -543,7 +561,7 @@ export default function App() {
           {/* 次に増えるもの。続ける理由が1つ先に見えるようにする */}
           {!timerRunning && slime.unlocks?.next && (
             <div className="pixel-box home-next">
-              あと<strong>{slime.unlocks.next.at - slime.pomodoroCount}回</strong>で{KIND_LABEL[slime.unlocks.next.kind]}「{slime.unlocks.next.name}」がふえる
+              あと<strong>{slime.unlocks.next.at * FOCUS_UNIT_MIN - (slime.focusMin ?? slime.pomodoroCount * FOCUS_UNIT_MIN)}分</strong>の集中で{KIND_LABEL[slime.unlocks.next.kind]}「{slime.unlocks.next.name}」がふえる
             </div>
           )}
         </div>

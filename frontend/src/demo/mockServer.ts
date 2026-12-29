@@ -2,7 +2,7 @@
 // バックエンドとSupabaseなしで全画面を表示するため、/api/* を手元の仮データで返す。
 // CIのスクリーンショット撮影（.github/workflows/pr-screenshots.yml）で使う。
 import { unlocksFor } from '../lib/unlocks'
-import { calcGrowth } from '../lib/care'
+import { calcGrowth, FOCUS_UNIT_MIN as U } from '../lib/care'
 import { GUESTS } from '../art/guests'
 
 type Json = Record<string, unknown> | unknown[]
@@ -14,10 +14,12 @@ const state = {
   slime: {
     id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
     // ?count=30 のように指定すると、その回数集中した状態で始まる（部屋の育ち方をスクショで見るため）
-    pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: Number(new URLSearchParams(location.search).get('today') ?? 2), streak: 2, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
+    pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: Number(new URLSearchParams(location.search).get('today') ?? 2), streak: 2,
+    // 集中の量は分で数える（#265）。仮データは1回25分として始める
+    focusMin: Number(new URLSearchParams(location.search).get('count') ?? 7) * U, todayMin: Number(new URLSearchParams(location.search).get('today') ?? 2) * U, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
     mood: 64, weight: 50, form: 'round', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
-    // 育ち（#139）: 直近7日間の世話の点数（今日=7点…6日前=1点）と、そこから決まる姿
-    week: { food: 12, play: 10, train: 9 }, weekCount: { food: 2, play: 2, train: 2 }, growth: 'round',
+    // 育ち（#139）: 直近7日間の世話の点数（1分あたり 今日=7点…6日前=1点）と、重みなしの分、そこから決まる姿
+    week: { food: 12 * U, play: 10 * U, train: 9 * U }, weekMin: { food: 2 * U, play: 2 * U, train: 2 * U }, growth: 'round',
     // ?pet=1 で休憩中（触れ合える）状態から始まる
     petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
     // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり、#106）
@@ -92,17 +94,17 @@ function setForm(form: string) {
   }
   if (GROWTH_WEEK[form]) {
     const [food, play, train] = GROWTH_WEEK[form]
-    const n = (v: number) => Math.round(v / 5)
+    const n = (v: number) => Math.round(v / 5) * U
     // 育ちの姿にするときは、おなか・ごきげんも元気な値にもどす（でないと、はらぺこのまま見えない）
     if (state.slime.hunger < 35 || state.slime.mood < 30) Object.assign(state.slime, { hunger: 72, mood: 64 })
-    Object.assign(state.slime, { week: { food, play, train }, weekCount: { food: n(food), play: n(play), train: n(train) }, growth: form, form })
+    Object.assign(state.slime, { week: { food: food * U, play: play * U, train: train * U }, weekMin: { food: n(food), play: n(play), train: n(train) }, growth: form, form })
   }
 }
 const formParam = new URLSearchParams(location.search).get('form')
 if (formParam) setForm(formParam)
 // ?decline=1 で、今日まだ集中しておらず、明日は手前の姿にもどりそうな状態にする（#137）
 if (new URLSearchParams(location.search).get('decline')) {
-  Object.assign(state.slime, { week: { food: 0, play: 0, train: 22 }, weekCount: { food: 0, play: 0, train: 4 }, growth: 'muscle', form: 'muscle', todayCount: 0, lastCare: 'train' })
+  Object.assign(state.slime, { week: { food: 0, play: 0, train: 22 * U }, weekMin: { food: 0, play: 0, train: 4 * U }, growth: 'muscle', form: 'muscle', todayCount: 0, todayMin: 0, lastCare: 'train' })
 }
 // ?seen=all でずかんを全部見た状態にする
 if (new URLSearchParams(location.search).get('seen') === 'all') {
@@ -133,10 +135,10 @@ function applyCare(care: string, h: number, m: number, w: number, a = 25): [numb
   if (care === 'train') { w -= Math.floor(a / 2); h -= Math.floor(a / 3); m += Math.floor(a / 5) }
   return [clamp(h), clamp(m), clamp(w)]
 }
-// 今日3回集中したら、おきゃくさん（デモではいつも「ねこ」）が来る
+// 今日合わせて75分集中したら、おきゃくさん（デモではいつも「ねこ」）が来る（#265）
 function visitGuest() {
   const s = state.slime
-  if (s.todayCount >= 3) { s.guest = 'cat'; if (!s.seenGuests.includes('cat')) s.seenGuests.push('cat') }
+  if (s.todayMin >= 3 * U) { s.guest = 'cat'; if (!s.seenGuests.includes('cat')) s.seenGuests.push('cat') }
 }
 
 function calcForm(h: number, m: number, growth: string) {
@@ -194,7 +196,7 @@ async function takeStarted(): Promise<boolean> {
 
 function route(method: string, path: string, body: Record<string, unknown>): Response {
   decay()
-  const s = Object.assign(state.slime, { unlocks: unlocksFor(state.slime.pomodoroCount) })
+  const s = Object.assign(state.slime, { unlocks: unlocksFor(Math.floor(state.slime.focusMin / U)) })
   let m: RegExpMatchArray | null
   if (method === 'GET'  && path === '/api/config'  && failLoad('config')) return ok({ error: 'internal' }, 503)
   if (method === 'GET'  && path === '/api/slime'   && failLoad('slime'))  return ok({ error: 'internal' }, 503)
@@ -246,15 +248,18 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'POST' && path === '/api/pomodoro/done' && startedElsewhere && s.pomodoroStartedAt && s.pomodoroPlannedMin
     && Date.now() - Date.parse(s.pomodoroStartedAt) < s.pomodoroPlannedMin * 60_000 - 30_000) return ok({ error: 'pomodoro_too_early' }, 400)
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; startedElsewhere = false; Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null }); s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
-    const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
+    const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight, pendingDuration)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
-    s.week[pendingCare as 'food'] += 7
-    s.weekCount[pendingCare as 'food'] += 1
+    // 集中した分だけ数える（#265）。サーバーと同じく60分で頭打ち
+    const min = Math.min(pendingDuration, 60)
+    s.week[pendingCare as 'food'] += 7 * min
+    s.weekMin[pendingCare as 'food'] += min
+    s.todayMin += min; s.focusMin += min
     s.growth = calcGrowth(s.week.food, s.week.play, s.week.train)
     Object.assign(s, { hunger: h, mood: mo, weight: w, form: calcForm(h, mo, s.growth), lastCare: pendingCare, petsLeft: 3, lastDoneAt: new Date().toISOString() })
     touch()
     s.care[pendingCare as 'food'] += 1
-    s.unlocks = unlocksFor(s.pomodoroCount); visitGuest()
+    s.unlocks = unlocksFor(Math.floor(s.focusMin / U)); visitGuest()
     // 本物のサーバーと同じく、きろく（/api/logs）にも今回分を足す（#207）。
     // 時刻は new Date()（ためし用ページでは早送りした時計）で作り、きろくの「今日」の判定とそろえる
     state.logs.unshift({ id: Math.max(0, ...state.logs.map(l => l.id)) + 1, durationMin: pendingDuration, coinsEarned: 10, completedAt: new Date().toISOString(), care: pendingCare as typeof state.logs[number]['care'] })
@@ -284,7 +289,8 @@ export const tryControls = {
   setToday(n: number) {
     const s = state.slime
     s.todayCount = Math.max(0, n)
-    if (s.todayCount < 3) s.guest = ''
+    s.todayMin = s.todayCount * U
+    if (s.todayMin < 3 * U) s.guest = ''
     visitGuest()
   },
   /** ほかの端末（スマホなど）で、今から25分の集中を始めたことにする（#242） */
@@ -297,17 +303,17 @@ export const tryControls = {
   /** 次の日になったことにする（今日の回数とおきゃくさんを0から） */
   /**
    * 次の日になったことにする（今日の回数とおきゃくさんを0から）。
-   * 育ちの点数は「今日の1回=7点、1日前=6点…」なので、1日たつと1回につき1点ずつ減る（#199）。
-   * 仮データは日ごとの記録を持っていないので、回数の分だけ減らす近い計算にしている（7日たてばほぼ0）
+   * 育ちの点数は「今日の1分=7点、1日前=6点…」なので、1日たつと1分につき1点ずつ減る（#199）。
+   * 仮データは日ごとの記録を持っていないので、分の数だけ減らす近い計算にしている（7日たてばほぼ0）
    */
   nextDay() {
     const s = state.slime
     for (const c of ['food', 'play', 'train'] as const) {
-      s.week[c] = Math.max(0, s.week[c] - s.weekCount[c])
-      if (s.week[c] === 0) s.weekCount[c] = 0
+      s.week[c] = Math.max(0, s.week[c] - s.weekMin[c])
+      if (s.week[c] === 0) s.weekMin[c] = 0
     }
     s.growth = calcGrowth(s.week.food, s.week.play, s.week.train)
-    Object.assign(s, { todayCount: 0, guest: '', form: calcForm(s.hunger, s.mood, s.growth) })
+    Object.assign(s, { todayCount: 0, todayMin: 0, guest: '', form: calcForm(s.hunger, s.mood, s.growth) })
   },
   seeAllForms() {
     state.slime.seenForms = [...Object.keys(CONDITION_STATE), ...Object.keys(GROWTH_WEEK)]
