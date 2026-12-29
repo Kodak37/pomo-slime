@@ -5,15 +5,43 @@ export function setAuthToken(token: string) {
   _token = token
 }
 
-export function apiFetch(url: string, options?: RequestInit): Promise<Response> {
+// ─── ログインの合言葉（トークン）の取り直し（#256） ───
+// トークンは1時間で切れ、supabase-js が裏で取り替える。ただ、ノートPCのスリープやスマホでアプリを裏に回している間は
+// 取り替えのタイマーも止まるので、戻った直後の送信が切れたトークンのまま届き、401 になることがある。
+// 集中の終わりの送信がそれに当たると、その回が数えられなかった。
+// そこで 401 が返ったら、1回だけ新しいトークンを取り直して同じ送信をやり直す。
+
+/** 送ったトークン（used）では断られたときに、新しいトークンを返す。取れなければ null。lib/supabase.ts が渡す */
+export type TokenRefresher = (used: string) => Promise<string | null>
+let _refresher: TokenRefresher | null = null
+let _refreshing: Promise<string | null> | null = null
+
+export function setTokenRefresher(fn: TokenRefresher | null) {
+  _refresher = fn
+}
+
+/** 同時にいくつかの送信が 401 になっても、取り直しは1回にまとめる */
+function refreshToken(used: string): Promise<string | null> {
+  if (!_refresher) return Promise.resolve(null)
+  if (!_refreshing) {
+    _refreshing = _refresher(used).catch(() => null).finally(() => { _refreshing = null })
+  }
+  return _refreshing
+}
+
+function send(url: string, options: RequestInit | undefined, token: string): Promise<Response> {
   return fetch(url, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      ...(_token ? { Authorization: `Bearer ${_token}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options?.headers,
     },
   })
+}
+
+export function apiFetch(url: string, options?: RequestInit): Promise<Response> {
+  return send(url, options, _token)
 }
 
 // サーバーが返すエラーコード（backend/handler/errors.go）→ 画面に出す理由
@@ -50,9 +78,19 @@ export class ApiError extends Error {
  * エラー文字列が画面のデータとして入ったりしていた。
  */
 export async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {
+  const used = _token
   let res: Response
   try {
-    res = await apiFetch(url, options)
+    res = await send(url, options, used)
+    // 401 はサーバーが中身を見る前に断ったもの（数えてはいない）ので、同じ送信をやり直してよい（#256）。
+    // トークンなし（ログイン前）や、取り直しても同じトークンしかないときは、今までどおり「ログインし直してください」
+    if (res.status === 401 && used) {
+      const fresh = await refreshToken(used)
+      if (fresh && fresh !== used) {
+        if (_token === used) setAuthToken(fresh)
+        res = await send(url, options, fresh)
+      }
+    }
   } catch {
     throw new ApiError(0, 'network')
   }

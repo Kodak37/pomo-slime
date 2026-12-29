@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { ApiError, isRetryable, withRetry, START_RETRY } from './api'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, apiJson, isRetryable, setAuthToken, setTokenRefresher, withRetry, START_RETRY } from './api'
 
 const noSleep = () => Promise.resolve()
 
@@ -66,5 +66,77 @@ describe('withRetry（#205）', () => {
     await expect(withRetry(fn, { ...START_RETRY, now: () => t, sleep: async ms => { waits.push(ms); t += ms } })).rejects.toBeInstanceOf(ApiError)
     // 15+2=17 は送る。17+15(2回目)=32 秒たったので、5秒待つのはやめる
     expect(waits).toEqual([2_000])
+  })
+})
+
+describe('apiJson の 401 の取り直し（#256）', () => {
+  afterEach(() => { vi.unstubAllGlobals(); setTokenRefresher(null); setAuthToken('') })
+
+  /** 返事を順に返す fetch。送られたトークンを覚える */
+  function fakeFetch(statuses: number[]) {
+    const tokens: (string | null)[] = []
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      tokens.push(new Headers(init?.headers).get('Authorization'))
+      const status = statuses.shift() ?? 200
+      return status === 200 ? Response.json({ ok: true }) : Response.json({ error: 'unauthorized' }, { status })
+    })
+    vi.stubGlobal('fetch', fetch)
+    return { fetch, tokens }
+  }
+
+  it('スリープ明けで1回目が 401 でも、トークンを取り直して送り直し、通る', async () => {
+    const f = fakeFetch([401, 200])
+    setAuthToken('old')
+    const refresher = vi.fn(async () => 'new')
+    setTokenRefresher(refresher)
+    await expect(apiJson('/api/pomodoro/done', { method: 'POST' })).resolves.toEqual({ ok: true })
+    expect(f.tokens).toEqual(['Bearer old', 'Bearer new'])
+    expect(refresher).toHaveBeenCalledWith('old')
+    // 次からは新しいトークンで送る
+    await apiJson('/api/slime')
+    expect(f.tokens[2]).toBe('Bearer new')
+  })
+
+  it('取り直しても 401 なら、今までどおり「ログインし直してください」（送るのは2回まで）', async () => {
+    const f = fakeFetch([401, 401, 401])
+    setAuthToken('old')
+    setTokenRefresher(async () => 'new')
+    await expect(apiJson('/api/pomodoro/done', { method: 'POST' })).rejects.toMatchObject({ status: 401, code: 'unauthorized', message: 'ログインし直してください' })
+    expect(f.fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('ログインが切れていて新しいトークンが取れないときは、送り直さない', async () => {
+    for (const result of [null, 'old']) {
+      const f = fakeFetch([401])
+      setAuthToken('old')
+      setTokenRefresher(async () => result)
+      await expect(apiJson('/api/pomodoro/done', { method: 'POST' })).rejects.toMatchObject({ code: 'unauthorized' })
+      expect(f.fetch).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('取り直しそのものが失敗しても、「ログインし直してください」になる', async () => {
+    fakeFetch([401])
+    setAuthToken('old')
+    setTokenRefresher(async () => { throw new Error('offline') })
+    await expect(apiJson('/api/slime')).rejects.toMatchObject({ code: 'unauthorized' })
+  })
+
+  it('トークンなし（ログイン前）の 401 は取り直さない', async () => {
+    const f = fakeFetch([401])
+    const refresher = vi.fn(async () => 'new')
+    setTokenRefresher(refresher)
+    await expect(apiJson('/api/slime')).rejects.toMatchObject({ code: 'unauthorized' })
+    expect(refresher).not.toHaveBeenCalled()
+    expect(f.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('同時にいくつか 401 になっても、取り直しは1回にまとめる', async () => {
+    fakeFetch([401, 401, 200, 200])
+    setAuthToken('old')
+    const refresher = vi.fn(async () => 'new')
+    setTokenRefresher(refresher)
+    await Promise.all([apiJson('/api/slime'), apiJson('/api/logs')])
+    expect(refresher).toHaveBeenCalledTimes(1)
   })
 })
