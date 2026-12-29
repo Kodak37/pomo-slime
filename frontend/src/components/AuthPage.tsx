@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { getSupabase } from '../lib/supabase'
 import { Icon } from '../art/Icon'
 import { formArt } from '../art/slimeArt'
-import { GUEST_THRESHOLD } from '../art/guests'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { SlimeFigure } from './SlimeFigure'
 
@@ -32,9 +31,9 @@ export function AuthPage() {
           真ん中がさいしょの姿（のんびり）、左右が世話で育った姿。以前は最初の素材の GIF で、中に入ると絵が変わっていた */}
       <div className="auth-hero">
         <div className="auth-slimes" aria-hidden="true">
-          <SlimeFigure art={formArt('muscle', true)} size={56} filter={BASE_FILTER} className="auth-slime-side" />
+          <SlimeFigure art={formArt('muscle', true)} size={72} filter={BASE_FILTER} className="auth-slime-side" />
           <SlimeFigure art={formArt('nonbiri', true)} size={96} filter={BASE_FILTER} className="auth-slime" />
-          <SlimeFigure art={formArt('chubby', true)} size={56} filter={BASE_FILTER} className="auth-slime-side" />
+          <SlimeFigure art={formArt('chubby', true)} size={72} filter={BASE_FILTER} className="auth-slime-side" />
         </div>
         <h1 className="auth-title">ポモスライム</h1>
         <p className="auth-tagline">集中すると、スライムが育つ。</p>
@@ -44,7 +43,7 @@ export function AuthPage() {
       <ol className="auth-steps">
         <li><Icon name="timer" />世話を選んで、25分集中する</li>
         <li><Icon name="dumbbell" />最近7日の世話で、ムキムキ・ぽっちゃりなどに育つ</li>
-        <li><Icon name="log" />見た姿はずかんに残る。{GUEST_THRESHOLD}回集中した日は、おきゃくさんも</li>
+        <li><Icon name="log" />見た姿はずかんに集まる。おきゃくさんも来る</li>
         <li><Icon name="sleep" />放っておくと弱るけど、世話ですぐ戻る</li>
       </ol>
 
