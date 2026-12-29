@@ -9,12 +9,20 @@ export function createFakeSupabase(): SupabaseClient {
     user: { id: 'demo-user', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' },
   } as Session)
   const listeners: Array<(event: string, s: Session | null) => void> = []
+  let refreshed = 0
 
   const auth = {
     getSession: async () => ({ data: { session }, error: null }),
     onAuthStateChange: (cb: (event: string, s: Session | null) => void) => {
       listeners.push(cb)
       return { data: { subscription: { unsubscribe() {} } } }
+    },
+    // トークンの取り直し（#256）。仮サーバーの ?fail=done-401 は、はじめのトークン（demo-token）だけを断る
+    refreshSession: async () => {
+      if (!session) return { data: { session: null, user: null }, error: { message: 'ログインしていません' } }
+      session = { ...session, access_token: `demo-token-${++refreshed}` }
+      listeners.forEach(cb => cb('TOKEN_REFRESHED', session))
+      return { data: { session, user: session.user }, error: null }
     },
     signInWithOAuth: async () => ({ data: {}, error: { message: 'デモモードではログインできません' } }),
     signOut: async () => { session = null; listeners.forEach(cb => cb('SIGNED_OUT', null)); return { error: null } },

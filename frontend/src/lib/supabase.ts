@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
-import { ApiError } from './api'
+import { ApiError, setTokenRefresher } from './api'
 
 let _client: SupabaseClient | null = null
 
@@ -21,6 +21,22 @@ async function loadConfig(): Promise<{ supabaseUrl: string; supabaseKey: string 
   return { supabaseUrl: config.supabaseUrl, supabaseKey: config.supabaseKey }
 }
 
+/**
+ * 送ったトークン（used）がサーバーに断られたとき（401）に、新しいトークンを取る（#256）。
+ * getSession() は、トークンが切れている（切れかけている）と取り替えてから返す。
+ * 返ってきたのが送ったものと同じなら、こちらの時計ではまだ切れていないことになっているので、強く取り替える。
+ * ログインそのものが切れていれば null（「ログインし直してください」を出す）
+ */
+export async function freshAccessToken(sb: Pick<SupabaseClient, 'auth'>, used: string): Promise<string | null> {
+  const { data } = await sb.auth.getSession()
+  const s = data.session
+  if (!s) return null
+  if (s.access_token !== used) return s.access_token
+  const { data: refreshed, error } = await sb.auth.refreshSession()
+  if (error) return null
+  return refreshed.session?.access_token ?? null
+}
+
 /** 失敗したら投げる。成功するまで結果は覚えないので、もう一度呼べばやりなおす */
 export async function initSupabase(): Promise<SupabaseClient> {
   if (_client) return _client
@@ -29,10 +45,14 @@ export async function initSupabase(): Promise<SupabaseClient> {
   // 本番ビルドではこの分岐ごと消える。
   if (import.meta.env.VITE_DEMO === '1') {
     const { createFakeSupabase } = await import('../demo/fakeSupabase')
-    _client = createFakeSupabase()
+    const fake = createFakeSupabase()
+    _client = fake
+    setTokenRefresher(used => freshAccessToken(fake, used))
     return _client
   }
-  _client = createClient(config.supabaseUrl, config.supabaseKey)
+  const client = createClient(config.supabaseUrl, config.supabaseKey)
+  _client = client
+  setTokenRefresher(used => freshAccessToken(client, used))
   return _client
 }
 
