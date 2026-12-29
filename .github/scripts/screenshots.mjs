@@ -14,7 +14,10 @@ const SCREENS = [
   // 描画で失敗したとき（#150）。画面全体が消えずに知らせが出る
   { id: 'crash',    label: '表示に失敗したとき', query: '?crash=1' },
   { id: 'onboarding', label: '初めての案内', fresh: true },
-  { id: 'onboarding-3', label: '初めての案内（3枚目）', fresh: true, click: ['つぎへ', 'つぎへ'] },
+  // 使い方は4枚（#259）: 世話を選んで集中 → 姿が育つ → ずかん・おきゃくさん → 弱るけどすぐ戻る
+  { id: 'onboarding-2', label: '初めての案内（2枚目・姿が育つ）', fresh: true, click: ['つぎへ'] },
+  { id: 'onboarding-3', label: '初めての案内（3枚目・ずかん）', fresh: true, click: ['つぎへ', 'つぎへ'] },
+  { id: 'onboarding-4', label: '初めての案内（4枚目・弱るけどすぐ戻る）', fresh: true, click: ['つぎへ', 'つぎへ', 'つぎへ'] },
   { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },
   // 開いた直後の1画面。「はじめる」が画面の外なら下に帯が出る（#133）
   { id: 'home-first', label: 'ホーム（開いた直後の1画面）', tab: 'ホーム' },
