@@ -5,6 +5,7 @@ import { useEffect, useRef } from 'react'
 // Tab で隠れたタイマーや部屋のボタンに進んでいた。閉じたあとはページの先頭に戻っていた。
 // このフックを窓のいちばん外の要素に付けると、次の4つが効く:
 //   - 開いたとき、窓の中の最初のボタン（data-autofocus があればそれ、ボタンがなければ窓そのもの）にフォーカスを移す
+//     （ボタンを押さずに自動で開いたときは窓そのもの）
 //   - Tab / Shift+Tab を窓の中で回す
 //   - Escape で閉じる（onClose を渡したとき）
 //   - 閉じたら、開く前にフォーカスがあった要素に戻す
@@ -43,7 +44,10 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose?: () =
     const root = ref.current
     if (!root) return
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const first = root.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(root)[0] ?? root
+    // ボタンを押して開いたときは、窓の中のボタンへ。開いた直後に自動で出たとき（初めての案内など、フォーカスがページ全体）は、
+    // 窓そのものへ移す。ボタンへ移すと、まだ何も操作していないのにフォーカスの枠が出てしまうため（Tab を押せば最初のボタンに進む）
+    const byUser = !!opener && opener !== document.body && !root.contains(opener)
+    const first = byUser ? (root.querySelector<HTMLElement>('[data-autofocus]') ?? focusables(root)[0] ?? root) : root
     first.focus({ preventScroll: true })
 
     function onKey(e: KeyboardEvent) {
@@ -52,6 +56,8 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose?: () =
         if (closeRef.current) { e.preventDefault(); closeRef.current() }
         return
       }
+      // 窓そのものにフォーカスがあるときの Space は、後ろのタイマー（window で Space を聞いている）に届かないようにする
+      if (e.code === 'Space' && e.target === root) { e.preventDefault(); e.stopPropagation(); return }
       if (e.key !== 'Tab') return
       const list = focusables(root)
       if (list.length === 0) { e.preventDefault(); root.focus({ preventScroll: true }); return }
@@ -62,7 +68,8 @@ export function useDialog<T extends HTMLElement = HTMLDivElement>(onClose?: () =
     return () => {
       document.removeEventListener('keydown', onKey)
       // 開いたボタンがまだ画面にあれば、そこへ戻す（キーボードで続きの操作ができるように）
-      if (opener && opener.isConnected) opener.focus({ preventScroll: true })
+      if (byUser && opener.isConnected) opener.focus({ preventScroll: true })
+      else if (document.activeElement instanceof HTMLElement && root.contains(document.activeElement)) document.activeElement.blur()
     }
   }, [])
 
