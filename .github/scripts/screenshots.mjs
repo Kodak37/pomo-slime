@@ -1,12 +1,33 @@
 // デモモードのビルドを開いて、主要画面のスクリーンショットを撮る。
 // 使い方: node screenshots.mjs <URL> <保存先フォルダ>
 // 撮った画面の一覧を JSON で標準出力に出す（PRコメント作成で使う）。
+// README の絵だけを撮るとき（#268）: node screenshots.mjs --readme <URL> <保存先フォルダ>
+//   下の README_SHOTS の画面を、スマホの幅で <名前>.png として書き出す（ふつうは scripts/readme-images.sh から呼ぶ）
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 import path from 'node:path'
 
-const [base, outDir] = process.argv.slice(2)
+const args = process.argv.slice(2)
+const readme = args[0] === '--readme'
+const [base, outDir] = readme ? args.slice(1) : args
 fs.mkdirSync(outDir, { recursive: true })
+
+// README（docs/images/）に載せる絵。ファイル名 → 撮る画面（下の SCREENS の id）。
+// 画面を変えたら scripts/readme-images.sh で撮り直す
+const README_SHOTS = {
+  'home':          'home-first',
+  'focus':         'running',
+  'book':          'book',
+  'log':           'log',
+  'onboarding':    'onboarding',
+  'login':         'login',
+  'form-muscle':   'form-muscle',
+  'form-gorigori': 'form-gorigori',
+  'form-king':     'form-king',
+  'guest':         'guest',
+  'break':         'break-pet',
+}
+const readmeName = Object.fromEntries(Object.entries(README_SHOTS).map(([name, id]) => [id, name]))
 
 // 画面ごとの開き方。tab はヘッダーのタブボタンの文字の一部。
 const SCREENS = [
@@ -108,7 +129,7 @@ const SCREENS = [
 const VIEWPORTS = [
   { id: 'desktop', width: 1280, height: 800 },
   { id: 'mobile',  width: 390,  height: 844 },
-]
+].filter(vp => !readme || vp.id === 'mobile')
 
 // 動きの撮影: 絵（と帽子）のまわりを30回続けて撮り、コマごとの PNG を <id>/ に置く（id は motion- で始める）。
 // GIF にまとめるのは pr-screenshots.yml の次の手順（motion_gif.py）。
@@ -156,6 +177,8 @@ for (const vp of VIEWPORTS) {
   })
   for (const s of SCREENS) {
     if (s.motion && vp.id !== 'desktop') continue
+    // README の絵だけ撮るときは、それ以外の画面をとばす（撮る順番は SCREENS のまま。集中中は最後）
+    if (readme && !readmeName[s.id]) continue
     const page = await ctx.newPage()
     if (s.clearSeen) {
       await page.addInitScript(() => localStorage.removeItem('pomo-slime:seen-forms'))
@@ -169,7 +192,7 @@ for (const vp of VIEWPORTS) {
         localStorage.removeItem('pomo-slime:onboarded')
       })
     }
-    const file = `${s.id}-${vp.id}.png`
+    const file = readme ? `${readmeName[s.id]}.png` : `${s.id}-${vp.id}.png`
     try {
       if (s.reducedMotion) await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto(base + (s.query ?? ''), { waitUntil: 'networkidle' })
@@ -236,3 +259,11 @@ for (const vp of VIEWPORTS) {
 }
 await browser.close()
 console.log(JSON.stringify(shots))
+// README の絵が1枚でも撮れなかったら失敗にする（古い絵が残ったまま気づかないのを防ぐ）
+if (readme) {
+  const missing = Object.keys(README_SHOTS).filter(name => !shots.some(t => t.file === `${name}.png`))
+  if (missing.length) {
+    console.error(`README の絵を撮れなかった: ${missing.join(', ')}`)
+    process.exit(1)
+  }
+}

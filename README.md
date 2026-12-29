@@ -11,11 +11,15 @@
 |---|---|---|---|
 | ![ホーム](docs/images/home.png) | ![集中中](docs/images/focus.png) | ![ずかん](docs/images/book.png) | ![きろく](docs/images/log.png) |
 
-<details><summary>育った姿・おきゃくさん・休憩中</summary>
+<details><summary>育った姿・おきゃくさん・休憩中・使い方・ログイン</summary>
 
 | ムキムキ | ゴリゴリ | まんまるキング | おきゃくさん | 休憩中 |
 |---|---|---|---|---|
 | ![ムキムキ](docs/images/form-muscle.png) | ![ゴリゴリ](docs/images/form-gorigori.png) | ![まんまるキング](docs/images/form-king.png) | ![おきゃくさん](docs/images/guest.png) | ![休憩中](docs/images/break.png) |
+
+| はじめての使い方 | ログイン |
+|---|---|
+| ![はじめての使い方](docs/images/onboarding.png) | ![ログイン](docs/images/login.png) |
 
 </details>
 
