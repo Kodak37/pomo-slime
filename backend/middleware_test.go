@@ -12,6 +12,7 @@ import (
 
 // 全部の返事に守りのヘッダーが付く（#226）
 func TestSecurityHeaders(t *testing.T) {
+	t.Setenv("SUPABASE_URL", "https://abc.supabase.co")
 	h := securityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -21,7 +22,7 @@ func TestSecurityHeaders(t *testing.T) {
 		want := map[string]string{
 			"X-Content-Type-Options":  "nosniff",
 			"X-Frame-Options":         "DENY",
-			"Content-Security-Policy": "frame-ancestors 'none'",
+			"Content-Security-Policy": contentSecurityPolicy("https://abc.supabase.co"),
 			"Referrer-Policy":         "strict-origin-when-cross-origin",
 		}
 		for k, v := range want {
@@ -29,6 +30,53 @@ func TestSecurityHeaders(t *testing.T) {
 				t.Errorf("%s の %s = %q（ほしいのは %q）", p, k, got, v)
 			}
 		}
+	}
+}
+
+// CSP で読み込んでよい場所が決まっている。Supabase の場所は SUPABASE_URL から足す（#273）
+func TestContentSecurityPolicy(t *testing.T) {
+	got := contentSecurityPolicy("https://abc.supabase.co/")
+	for _, want := range []string{
+		"default-src 'self'",
+		"script-src 'self'",
+		"style-src 'self' https://fonts.googleapis.com",
+		"font-src 'self' https://fonts.gstatic.com",
+		"img-src 'self'",
+		"connect-src 'self' https://abc.supabase.co wss://abc.supabase.co",
+		"frame-ancestors 'none'",
+		"base-uri 'self'",
+		"object-src 'none'",
+		"form-action 'self'",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("CSP に %q がない: %q", want, got)
+		}
+	}
+	// スクリプトを HTML の中に書く・文字から作る、は許さない
+	for _, bad := range []string{"'unsafe-inline'", "'unsafe-eval'", "*;", " * "} {
+		if strings.Contains(got, bad) {
+			t.Errorf("CSP に %q が入っている: %q", bad, got)
+		}
+	}
+	// 決まりは「; 」でつながり、同じ決まりが2回出ない（2回目はブラウザに無視される）
+	seen := map[string]bool{}
+	for _, d := range strings.Split(got, "; ") {
+		name := strings.Fields(d)[0]
+		if seen[name] {
+			t.Errorf("%s が2回ある: %q", name, got)
+		}
+		seen[name] = true
+	}
+
+	// Supabase の場所が空・読めないときは、自分のサイトとだけ通信する
+	for _, in := range []string{"", "not a url", "ftp://x.example"} {
+		if c := contentSecurityPolicy(in); !strings.Contains(c, "connect-src 'self';") {
+			t.Errorf("SUPABASE_URL=%q のとき connect-src が自分だけになっていない: %q", in, c)
+		}
+	}
+	// 手元（http）のときは ws も
+	if c := contentSecurityPolicy("http://localhost:54321"); !strings.Contains(c, "connect-src 'self' http://localhost:54321 ws://localhost:54321;") {
+		t.Errorf("手元の Supabase が connect-src にない: %q", c)
 	}
 }
 
