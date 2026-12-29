@@ -17,11 +17,16 @@ COPY backend/ backend/
 RUN cd backend && CGO_ENABLED=0 GOOS=linux go build -o /app/server .
 
 # Stage 3: 実行環境
-FROM alpine:latest
-RUN apk add --no-cache ca-certificates tzdata
+# 土台の版は決めておく（latest だとビルドのたびに変わりうる、#280）。上げるときはここを直す
+FROM alpine:3.25
+RUN apk add --no-cache ca-certificates tzdata \
+    && adduser -D -H -u 10001 app
 WORKDIR /app
+# ファイルの持ち主は root のまま（サーバーは読むだけで、ファイルを書かない）
 COPY --from=backend-build /app/server ./
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 COPY --from=frontend-build /app/frontend/dist-try ./frontend/try
+# root では動かさない（#280）
+USER app
 EXPOSE 8080
 CMD ["./server"]
