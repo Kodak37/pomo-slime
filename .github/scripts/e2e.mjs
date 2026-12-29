@@ -2,6 +2,7 @@
 // 本物のブラウザで「集中を始める → 25分たつ → 休憩で話しかける → 休憩が終わる」を通す。
 // 止まった画面のスクショでは、押したあとや時間がたったあとの動きを確かめられない（#182 の見落とし）ため。
 // そのあと同じページのまま、きせかえ・へや・ずかん・きろく・せっていを開いて閉じる（#206）。キーボードでの窓の開け閉めも見る（#230）。
+// 最後に、同じブラウザの2つのタブで開いて、終わったときに片方で「数えられませんでした」が出ないかも見る（#239）。
 // 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
 // 使い方: デモをビルドして vite preview で開いてから `BASE_URL=http://localhost:4173 node e2e.mjs`
@@ -25,6 +26,8 @@ async function step(name, fn) {
 const startButton = () => page.getByRole('button', { name: /はじめる/ }).first()
 
 let failed = false
+// 2つのタブで開いたときの確かめ（#239）で使う
+const tabs = { ctx: null, pages: [] }
 try {
   // ムキムキの姿で、今日2回集中したところから始める（あと1回でおきゃくさんが来る）
   await page.goto(`${base}/?try=1&form=muscle&today=2`, { waitUntil: 'networkidle' })
@@ -184,6 +187,55 @@ try {
       await p.getByRole('button', { name: /はじめる/ }).first().waitFor({ timeout: 10_000 })
       await p.close()
     }))
+  })
+
+  // 同じブラウザの2つのタブで開いているとき（#239）。以前は両方のタブが「終わった」を送り、
+  // 2つ目が「開始が記録されていないため、今回は数えられませんでした」になっていた。
+  // 仮サーバーは「始めた」印を localStorage で共有し、本物と同じく2つ目の「終わった」を断る。
+  // 時間は Playwright の時計で、2つのタブを同時に25分進める
+  await step('2つのタブで開いて、片方で始めると、もう片方も動き出す（#239）', async () => {
+    tabs.ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+    await tabs.ctx.addInitScript(() => {
+      localStorage.setItem('pomo-slime:onboarded', '1')
+      // 出たお知らせを全部覚えておく（3秒で消えるので）
+      window.__notes = []
+      new MutationObserver(() => {
+        const t = document.querySelector('[role=status]')?.textContent
+        if (t && window.__notes.at(-1) !== t) window.__notes.push(t)
+      }).observe(document, { subtree: true, childList: true, characterData: true })
+    })
+    await tabs.ctx.clock.install()
+    tabs.pages = [await tabs.ctx.newPage(), await tabs.ctx.newPage()]
+    for (const [i, p] of tabs.pages.entries()) {
+      p.on('pageerror', e => pageErrors.push(`タブ${i + 1}: ${e.message}`))
+      await p.goto(`${base}/`, { waitUntil: 'networkidle' })
+      await p.getByRole('button', { name: /はじめる/ }).first().waitFor({ timeout: 10_000 })
+    }
+    const [a, b] = tabs.pages
+    await a.getByRole('button', { name: /はじめる/ }).first().click()
+    await a.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    await b.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+      .catch(() => { throw new Error('片方で始めても、もう片方のタイマーが動き出さない') })
+    await b.getByRole('button', { name: /一時停止/ }).first().waitFor({ timeout: 5_000 })
+  })
+
+  await step('25分たつと、両方のタブに結果が出て、「数えられませんでした」は出ない（#239）', async () => {
+    await tabs.ctx.clock.fastForward('25:00')
+    for (const [i, p] of tabs.pages.entries()) {
+      await p.waitForFunction(() => document.title.includes('休憩'), null, { timeout: 10_000 })
+        .catch(() => { throw new Error(`タブ${i + 1}が休憩にならない`) })
+      // 仮データは今日2回から始まる
+      await p.getByLabel('今日 3 回完了').waitFor({ timeout: 30_000 })
+        .catch(() => { throw new Error(`タブ${i + 1}の今日の回数が増えていない`) })
+    }
+    // 送り直し（断られたあとの取り直し）まで待ってから、出たお知らせを見る
+    await tabs.pages[0].waitForTimeout(3_000)
+    for (const [i, p] of tabs.pages.entries()) {
+      const notes = await p.evaluate(() => window.__notes)
+      if (notes.some(n => n.includes('数えられませんでした'))) throw new Error(`タブ${i + 1}に「数えられませんでした」が出た: ${notes.join(' / ')}`)
+      if (!notes.some(n => /ごはん|おなかいっぱい|元気になった/.test(n))) throw new Error(`タブ${i + 1}に終わったときのお知らせが出ていない: ${notes.join(' / ')}`)
+    }
+    await tabs.ctx.close()
   })
 
   await step('画面のエラーが出ていない', async () => {

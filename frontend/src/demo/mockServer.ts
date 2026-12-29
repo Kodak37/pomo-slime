@@ -155,6 +155,13 @@ const LOAD_FAILS = 5
 let loadFailed = 0
 const failLoad = (what: string) => failParam === what && loadFailed++ < LOAD_FAILS
 
+const STARTED_KEY = 'pomo-slime:demo-started'
+function takeStarted() {
+  if (!localStorage.getItem(STARTED_KEY)) return false
+  localStorage.removeItem(STARTED_KEY)
+  return true
+}
+
 function route(method: string, path: string, body: Record<string, unknown>): Response {
   decay()
   const s = Object.assign(state.slime, { unlocks: unlocksFor(state.slime.pomodoroCount) })
@@ -197,7 +204,10 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'POST' && path === '/api/pomodoro/start' && failParam === 'start') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done-lost' && doneLost) return ok({ error: 'pomodoro_not_started' }, 400)
-  if (method === 'POST' && path === '/api/pomodoro/start') { pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
+  // 本物のサーバーと同じく「始めた」がないと数えない。始めた印は localStorage に置き、同じブラウザのタブで共有する。
+  // 2つのタブで開いて両方が「終わった」を送ると、2つ目は断られる（#239 を e2e で確かめるため）
+  if (method === 'POST' && path === '/api/pomodoro/done' && failParam !== 'done-lost' && !takeStarted()) return ok({ error: 'pomodoro_not_started' }, 400)
+  if (method === 'POST' && path === '/api/pomodoro/start') { localStorage.setItem(STARTED_KEY, '1'); pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25); return ok({ startedAt: new Date().toISOString(), durationMin: Number(body.durationMin ?? 25) }) }
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
