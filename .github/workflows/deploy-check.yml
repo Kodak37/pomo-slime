@@ -58,4 +58,11 @@ jobs:
           # ためし用ページの中のファイルも届く（/try/assets/… を本番の画面のファイルとまちがえていない）
           js=$(curl -s --max-time 60 "$SITE/try/" | grep -oE '/try/assets/[^"]+\.js' | head -1)
           if [ -n "$js" ]; then check "$js" 200 || ok=false; else echo "/try/ の中に /try/assets/ のファイルがない"; ok=false; fi
+          # 入口の守りのヘッダーが付いている（#226）
+          for path in / /api/version; do
+            h=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE$path" | tr -d '\r')
+            for want in "x-content-type-options: nosniff" "x-frame-options: DENY" "content-security-policy: frame-ancestors 'none'" "referrer-policy: strict-origin-when-cross-origin"; do
+              if echo "$h" | grep -qiF "$want"; then echo "$path に「$want」がある"; else echo "$path に「$want」がない"; ok=false; fi
+            done
+          done
           $ok || { echo "::error::本番の確認に失敗しました"; exit 1; }
