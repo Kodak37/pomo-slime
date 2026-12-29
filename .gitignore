@@ -4,3 +4,6 @@ backend/*.exe
 backend/*.exe~
 frontend/node_modules/
 frontend/dist/
+
+# README の絵を撮るときの Playwright（scripts/readme-images.sh）
+.cache/

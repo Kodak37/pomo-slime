@@ -1,0 +1,74 @@
+# README の絵（docs/images/*.png）を、いまのデモの画面から撮り直してコミットする（#268）。
+# 手元に Playwright のブラウザを入れられないとき用。手元で撮れるなら bash scripts/readme-images.sh でよい。
+#
+# 動かし方: PR に「readme-images」ラベルを付ける（そのPRのブランチに絵のコミットが1つ増える）。
+# Actions の画面からブランチを選んで動かしてもよい（workflow_dispatch。main・dev にはコミットしない）。
+# GITHUB_TOKEN での push では CI が動かないので、コミットしたあとそのブランチで CI を動かす
+name: README images
+
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+  pull-requests: write
+
+concurrency:
+  group: readme-images-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  readme-images:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && github.ref != 'refs/heads/dev') ||
+      (github.event.label.name == 'readme-images' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BRANCH }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - name: Pillow を用意（絵を小さくする）
+        run: python3 -m pip install --quiet pillow
+
+      - name: 撮り直す
+        env:
+          PLAYWRIGHT_INSTALL_ARGS: --with-deps
+        run: bash scripts/readme-images.sh
+
+      - name: 変わった絵をコミットする
+        id: commit
+        run: |
+          git add docs/images
+          if git diff --cached --quiet; then
+            echo "絵は変わっていない"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "docs: README の絵を撮り直す（scripts/readme-images.sh）"
+          git push origin "HEAD:$BRANCH"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: コミットしたブランチで CI を動かす
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ci.yml --ref "$BRANCH"
+
+      - name: ラベルを外す（もう一度付ければまた撮る）
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr edit "${{ github.event.pull_request.number }}" --remove-label readme-images || true

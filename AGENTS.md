@@ -25,6 +25,8 @@ Claude Code・Codex など、どのエージェントでも読む前提で書い
 
 PR ごとに `.github/workflows/pr-screenshots.yml` が全画面を before / after で撮る（しくみは [`docs/pr-screenshots.md`](docs/pr-screenshots.md)）。マージする前に、変えた画面の after を実際に開いて見る。
 
+- **画面を変えたら README の絵も撮り直す。** `bash scripts/readme-images.sh`（`docs/images/` に同じ名前で書き出す。撮る画面は `.github/scripts/screenshots.mjs` の `README_SHOTS`）。手元にブラウザを入れられないときは、PR に `readme-images` ラベルを付けると Actions が撮ってそのブランチにコミットする（#268）
+  - 失敗例（#268）: 12/26 に撮った絵のまま、画面の変更が11回入り、README の絵が本番と違っていた
 - **止まった画面だけで終わらせない。** 押したあと・反応している間・休憩中など、動いている瞬間の見た目も撮る（`click`・`clickSelector`・`motion` を使う）
   - 失敗例（#182）: 話しかけた反応の3.5秒だけ、育った姿が元のスライムの絵に戻っていた。スクショが止まった画面だけだったので見落とし、本番に出してから Kodak に見つけてもらった
 - **姿・帽子・状態の組み合わせで見る。** 見た目を変えたときは、育ちの姿（ムキムキなど）・様子の姿（はらぺこなど）・帽子ありで、それぞれ1枚は確認する（`?form=`・`?outfit=`・`?look=`）
