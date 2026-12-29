@@ -14,8 +14,9 @@ import (
 type contextKey string
 
 const (
-	userIDKey contextKey = "userID"
-	emailKey  contextKey = "email"
+	userIDKey        contextKey = "userID"
+	emailKey         contextKey = "email"
+	emailVerifiedKey contextKey = "emailVerified"
 )
 
 var jwks keyfunc.Keyfunc
@@ -53,6 +54,8 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		if email, ok := claims["email"].(string); ok {
 			ctx = context.WithValue(ctx, emailKey, email)
 		}
+		// そのメールアドレスを本人が持っていると確かめられたかも持っておく（#262）
+		ctx = context.WithValue(ctx, emailVerifiedKey, emailVerifiedFromClaims(claims))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -60,6 +63,48 @@ func AuthMiddleware(next http.Handler) http.Handler {
 func GetUserID(r *http.Request) string {
 	id, _ := r.Context().Value(userIDKey).(string)
 	return id
+}
+
+// verifiedProviders は、メールアドレスを本人のものと確かめてから渡してくるログインのしかた。
+// アプリのログイン画面にあるのはこの2つだけ
+var verifiedProviders = map[string]bool{"google": true, "github": true}
+
+// emailVerifiedFromClaims は、トークンのメールアドレスが本人のものと確かめ済みか（#262）。
+//
+// user_metadata（email_verified など）は、ログインした本人が supabase.auth.updateUser で
+// 書きかえられるので、それだけでは信じない。本人が書きかえられない app_metadata で、
+// Google か GitHub でログインした人かを見る。そのうえで user_metadata.email_verified が
+// false と書かれていれば、確かめ済みとはしない。
+func emailVerifiedFromClaims(claims jwt.MapClaims) bool {
+	app, _ := claims["app_metadata"].(map[string]any)
+	if app == nil {
+		return false
+	}
+	viaVerified := false
+	if list, ok := app["providers"].([]any); ok {
+		for _, p := range list {
+			if s, _ := p.(string); verifiedProviders[s] {
+				viaVerified = true
+			}
+		}
+	} else if s, _ := app["provider"].(string); verifiedProviders[s] {
+		viaVerified = true
+	}
+	if !viaVerified {
+		return false
+	}
+	if meta, ok := claims["user_metadata"].(map[string]any); ok {
+		if v, ok := meta["email_verified"].(bool); ok && !v {
+			return false
+		}
+	}
+	return true
+}
+
+// IsEmailVerified はログインのメールアドレスが確かめ済みか（emailVerifiedFromClaims）
+func IsEmailVerified(r *http.Request) bool {
+	v, _ := r.Context().Value(emailVerifiedKey).(bool)
+	return v
 }
 
 // GetEmail はログインのメールアドレス（トークンになければ空）
