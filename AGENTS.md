@@ -61,6 +61,7 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 - `backend/go.mod` の `go`・`Dockerfile` の `golang:…-alpine`・CI（backend と audit。どちらも go.mod を読む）は同じ版にする。上げるときは go.mod と Dockerfile を同じ PR で変える
   - 失敗例（#224）: 本番の Docker が `golang:alpine`（最新）で、CI は go.mod の古い版だったので、CI で通ったのと違う Go で本番が作られていた
+- 本番の実行用の土台（`Dockerfile` の Stage 3 の `alpine:3.xx`）も版を決めておく。`latest` にしない。上げるときは Dockerfile のその行を直す。サーバーは root ではなく `app` ユーザーで動くので、`/app` の下にファイルを書く作りにしない（#280）
 
 ## バックエンドの書き方
 
