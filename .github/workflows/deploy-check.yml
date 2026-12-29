@@ -65,4 +65,9 @@ jobs:
               if echo "$h" | grep -qiF "$want"; then echo "$path に「$want」がある"; else echo "$path に「$want」がない"; ok=false; fi
             done
           done
+          # API の返事が JSON と名乗っている（#248）
+          for path in /api/version /api/config /api/health /api/slime; do
+            ct=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE$path" | tr -d '\r' | grep -i '^content-type:' | head -1)
+            if echo "$ct" | grep -qi 'application/json'; then echo "$path は JSON と名乗っている"; else echo "$path の種類が JSON でない: $ct"; ok=false; fi
+          done
           $ok || { echo "::error::本番の確認に失敗しました"; exit 1; }
