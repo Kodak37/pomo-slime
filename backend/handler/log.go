@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"net/http"
 	"pomodoro-slime/model"
 )
@@ -13,5 +12,5 @@ func GetLogs(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(logs)
+	WriteJSON(w, http.StatusOK, logs)
 }

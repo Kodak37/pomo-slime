@@ -108,7 +108,7 @@ jobs:
           path: tools/e2e-result/
 
   backend:
-    name: バックエンド（build・vet・gofmt・test）
+    name: バックエンド（build・vet・staticcheck・gofmt・test）
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # DBを使うテスト（同時リクエストなど）用のPostgreSQL
@@ -136,6 +136,9 @@ jobs:
         run: go build ./...
       - name: go vet
         run: go vet ./...
+      # go vet より細かい見落とし（使っていない値・古い書き方など）を見る。12/29 時点で0件（#248）
+      - name: staticcheck
+        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - name: gofmt チェック
         run: |
           unformatted=$(gofmt -l .)

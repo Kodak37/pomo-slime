@@ -2,7 +2,6 @@ package handler
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -39,7 +38,5 @@ func writeError(w http.ResponseWriter, err error) {
 }
 
 func writeErrorCode(w http.ResponseWriter, status int, code string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"error": code})
+	WriteJSON(w, status, map[string]string{"error": code})
 }

@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"log"
 	"mime"
@@ -41,35 +40,17 @@ func main() {
 	}))
 
 	// フロントエンドに渡すSupabase設定（認証不要）
-	r.Get("/api/config", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]string{
-			"supabaseUrl": os.Getenv("SUPABASE_URL"),
-			"supabaseKey": os.Getenv("SUPABASE_ANON_KEY"),
-		})
-	})
+	r.Get("/api/config", configHandler)
 
 	// 今動いている版のコミット（Renderが RENDER_GIT_COMMIT を自動で設定する）。
 	// mainマージ後のデプロイ確認（.github/workflows/deploy-check.yml）で使う。認証不要
-	r.Get("/api/version", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]string{"commit": os.Getenv("RENDER_GIT_COMMIT")})
-	})
+	r.Get("/api/version", versionHandler)
 
 	// DBまで届くかの確認（認証不要）。
 	// Supabaseの無料プロジェクトは7日ほど使われないと一時停止し、本番が起動できなくなる
 	// （2026-12-24に実際に起きた）。.github/workflows/keep-alive.yml が毎日これを呼んで
 	// DBに軽いクエリを流し、一時停止を防ぐ。
-	r.Get("/api/health", func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancel()
-		var one int
-		if err := db.DB.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
-			log.Println("health: DBに届かない:", err)
-			w.WriteHeader(http.StatusServiceUnavailable)
-			json.NewEncoder(w).Encode(map[string]string{"status": "db_unreachable"})
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-	})
+	r.Get("/api/health", healthHandler)
 
 	// 認証が必要なAPIルート
 	r.Group(func(r chi.Router) {
@@ -125,6 +106,32 @@ func main() {
 		log.Fatal(err)
 	}
 	log.Println("サーバーを閉じた")
+}
+
+// configHandler はフロントエンドに渡す Supabase の設定を返す（認証不要）
+func configHandler(w http.ResponseWriter, r *http.Request) {
+	handler.WriteJSON(w, http.StatusOK, map[string]string{
+		"supabaseUrl": os.Getenv("SUPABASE_URL"),
+		"supabaseKey": os.Getenv("SUPABASE_ANON_KEY"),
+	})
+}
+
+// versionHandler は今動いている版のコミットを返す（認証不要）
+func versionHandler(w http.ResponseWriter, r *http.Request) {
+	handler.WriteJSON(w, http.StatusOK, map[string]string{"commit": os.Getenv("RENDER_GIT_COMMIT")})
+}
+
+// healthHandler は DB まで届くかを確かめて返す（認証不要）
+func healthHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	var one int
+	if err := db.DB.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
+		log.Println("health: DBに届かない:", err)
+		handler.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "db_unreachable"})
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 // newServer は待ち時間の上限つきのサーバーを作る（#226）。

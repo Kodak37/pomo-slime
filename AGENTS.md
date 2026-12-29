@@ -47,7 +47,7 @@ CI の `e2e` は、本物のブラウザでデモを開き、ためすパネル�
 # フロント
 cd frontend && npm ci && npm run lint && npm test && npm run build
 # バックエンド（DB を使うテストは TEST_DATABASE_URL があるときだけ動く）
-cd backend && go vet ./... && gofmt -l . && go test ./...
+cd backend && go vet ./... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./... && gofmt -l . && go test ./...
 # 依存ライブラリの穴（脆弱性）チェック（CI の audit と同じ、#216）
 cd frontend && npm audit --omit=dev --audit-level=high
 cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
@@ -57,6 +57,11 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 - `backend/go.mod` の `go`・`Dockerfile` の `golang:…-alpine`・CI（backend と audit。どちらも go.mod を読む）は同じ版にする。上げるときは go.mod と Dockerfile を同じ PR で変える
   - 失敗例（#224）: 本番の Docker が `golang:alpine`（最新）で、CI は go.mod の古い版だったので、CI で通ったのと違う Go で本番が作られていた
+
+## バックエンドの書き方
+
+- API の返事は `handler.WriteJSON` で書く（`Content-Type: application/json` が付き、書けなかったときはログに残る）。`json.NewEncoder(w).Encode` を直接使わない（#248）
+- DB から一覧を読んだら、`rows.Next()` のあとに `rows.Err()` を確かめる（#248）
 
 ## 書かないもの
 

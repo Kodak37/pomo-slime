@@ -13,7 +13,7 @@ func GetRoom(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(room)
+	WriteJSON(w, http.StatusOK, room)
 }
 
 func UpdateRoom(w http.ResponseWriter, r *http.Request) {
@@ -30,5 +30,5 @@ func UpdateRoom(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	json.NewEncoder(w).Encode(room)
+	WriteJSON(w, http.StatusOK, room)
 }
