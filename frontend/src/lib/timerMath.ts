@@ -16,3 +16,11 @@ export function remainingSec(endAt: number, now: number = Date.now()): number {
 export function streakBonus(streak: number): number {
   return Math.min(10, Math.max(0, (streak - 1) * 2))
 }
+
+/**
+ * 休憩の終了時刻。作業の終了時刻から数えて、2つのタブで開いていても同じ値になるようにする（#239）。
+ * 閉じていて大きく遅れて気づいたときだけ、今から数える
+ */
+export function breakEndFor(workEndAt: number, now: number, breakSec: number): number {
+  return (now - workEndAt < 60_000 ? workEndAt : now) + breakSec * 1000
+}
