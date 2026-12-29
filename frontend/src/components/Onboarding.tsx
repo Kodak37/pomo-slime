@@ -3,6 +3,7 @@ import { Icon } from '../art/Icon'
 import type { IconName } from '../art/icons'
 import { slimeColorFilter } from '../lib/slimeColor'
 import { playSE } from '../lib/se'
+import { useDialog } from '../lib/useDialog'
 
 // はじめのスライムの色（デフォルトの着せ替えと同じ緑）
 const BASE_FILTER = slimeColorFilter('#4ade80')
@@ -20,8 +21,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [i, setI] = useState(0)
   const page = PAGES[i]
   const last = i === PAGES.length - 1
+  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる（「とばす」と同じ）・閉じたら元の場所に戻る（#230）
+  const dialogRef = useDialog(onDone)
   return (
-    <div className="onb-overlay" role="dialog" aria-modal="true" aria-label="ポモスライムの使い方">
+    <div ref={dialogRef} tabIndex={-1} className="onb-overlay" role="dialog" aria-modal="true" aria-label="ポモスライムの使い方">
       <div className="pixel-box onb-box">
         <div className="onb-step">{i + 1} / {PAGES.length}</div>
         <img src={page.slime === 'dying' ? '/slime/idle.gif' : `/slime/${page.slime}.gif`} alt=""

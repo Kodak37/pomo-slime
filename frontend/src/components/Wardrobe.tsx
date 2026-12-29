@@ -8,6 +8,7 @@ import { RoomDecorations, RoomFurniture } from './SlimeRoom'
 import { SlimeFigure } from './SlimeFigure'
 import { originalArt } from '../art/slimeArt'
 import { THEMES } from './RoomSettings'
+import { useDialog } from '../lib/useDialog'
 
 // きせかえ・部屋のテーマを選ぶ画面（#93）。
 // 以前は部屋の下半分に開くパネルの中を縦にスクロールして選んでいて、横長で縦が狭い画面では一覧も結果も見えにくかった（Kodak の指摘）。
@@ -65,11 +66,8 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
     apiJson<Look>('/api/look').then(l => { setSaved(l); setPick({ body: l.body, star: l.star, hat: l.hat }) }).catch(notifyError)
   }, [])
 
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  // 開いたら選んでいるタブにフォーカス・Tab は窓の中で回る・Escape で閉じる・閉じたら開いたボタンに戻る（#230）
+  const dialogRef = useDialog(onClose)
 
   // 「からだ・ほし・あたま」や「きせかえ・へや」を切り替えたとき、一覧の横スクロールが前の位置のまま残り、
   // 先頭（いま選んでいるもの）が画面の外に隠れることがあった（#127）。切り替えたら、選んでいるカードが見える位置に戻す
@@ -106,11 +104,11 @@ export function Wardrobe({ initialTab, count, furniture, themeId, onThemeChange,
   }
 
   return (
-    <div className="wd" role="dialog" aria-modal="true" aria-label="きせかえとへや">
+    <div ref={dialogRef} tabIndex={-1} className="wd" role="dialog" aria-modal="true" aria-label="きせかえとへや">
       <div className="wd-head">
         <div className="wd-tabs" role="tablist">
           {(['outfit', 'room'] as const).map(t => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => { playSE('tab'); setTab(t) }}
+            <button key={t} role="tab" aria-selected={tab === t} data-autofocus={t === initialTab || undefined} onClick={() => { playSE('tab'); setTab(t) }}
               className={`pixel-btn wd-tab${tab === t ? ' is-on' : ''}`}>
               {t === 'outfit' ? 'きせかえ' : 'へや'}
             </button>

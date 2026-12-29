@@ -623,6 +623,8 @@ body {
 }
 
 /* ── 初めての人向けの案内 ── */
+/* 窓そのものにフォーカスを移したとき（#230）は枠を出さない。中のボタンには今までどおり枠が出る */
+[role="dialog"]:focus { outline: none; }
 .onb-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
 .onb-box { --phase: var(--c-accent); width: 100%; max-width: 360px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
 .onb-step { align-self: flex-end; font-family: var(--num-font); font-size: var(--fs-xs); color: var(--c-text-faint); }
