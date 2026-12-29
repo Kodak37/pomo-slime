@@ -12,8 +12,18 @@ import fs from 'node:fs'
 import { chromium } from 'playwright'
 
 const base = process.env.BASE_URL ?? 'http://localhost:4173'
+// ブラウザの時計は、いつ動かしても同じ「平日の昼」から始める（#270）。
+// ためすパネルの時計（×60）で25分すすめるので、前は夜23時35分すぎに動かすとアプリの中で日付が変わり、
+// 「今日」の回数が数え直しになって落ちていた。時計は始めた時刻からふつうに進む（Playwright の clock.install）。
+// E2E_START に時刻を入れると、その時刻から始められる（例: E2E_START=2026-12-16T23:50:00+09:00 で夜の動きを見る）
+const START = process.env.E2E_START ?? '2026-12-16T12:00:00+09:00' // 水曜日の12時（日本時間）
 const browser = await chromium.launch()
-const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+const newContext = async () => {
+  const c = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+  await c.clock.install({ time: START })
+  return c
+}
+const ctx = await newContext()
 // 初めての案内（#69）は出さない
 await ctx.addInitScript(() => localStorage.setItem('pomo-slime:onboarded', '1'))
 const page = await ctx.newPage()
@@ -224,7 +234,7 @@ try {
   // 仮サーバーは「始めた」印を localStorage で共有し、本物と同じく2つ目の「終わった」を断る。
   // 時間は Playwright の時計で、2つのタブを同時に25分進める
   await step('2つのタブで開いて、片方で始めると、もう片方も動き出す（#239）', async () => {
-    tabs.ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+    tabs.ctx = await newContext()
     await tabs.ctx.addInitScript(() => {
       localStorage.setItem('pomo-slime:onboarded', '1')
       // 出たお知らせを全部覚えておく（3秒で消えるので）
@@ -234,7 +244,6 @@ try {
         if (t && window.__notes.at(-1) !== t) window.__notes.push(t)
       }).observe(document, { subtree: true, childList: true, characterData: true })
     })
-    await tabs.ctx.clock.install()
     tabs.pages = [await tabs.ctx.newPage(), await tabs.ctx.newPage()]
     for (const [i, p] of tabs.pages.entries()) {
       p.on('pageerror', e => pageErrors.push(`タブ${i + 1}: ${e.message}`))
@@ -275,7 +284,7 @@ try {
   const confirmBox = () => other.page.getByRole('dialog', { name: 'ほかの画面で集中しています' })
   const working = () => other.page.evaluate(() => document.title.includes('作業'))
   await step('ほかの端末で集中中に「はじめる」を押すと確かめる窓が出て、「いいえ」なら始まらない（#242）', async () => {
-    other.ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+    other.ctx = await newContext()
     await other.ctx.addInitScript(() => {
       localStorage.setItem('pomo-slime:onboarded', '1')
       window.__notes = []
@@ -285,7 +294,6 @@ try {
       }).observe(document, { subtree: true, childList: true, characterData: true })
     })
     fs.mkdirSync('e2e-result', { recursive: true })
-    await other.ctx.clock.install()
     other.page = await other.ctx.newPage()
     other.page.on('pageerror', e => pageErrors.push(`ほかの端末: ${e.message}`))
     await other.page.goto(`${base}/?try=1&other=10`, { waitUntil: 'networkidle' })
@@ -326,7 +334,7 @@ try {
   // 以前は「ログインし直してください」でその回が数えられなかった。仮サーバーの ?fail=done-401 は、はじめのトークンで
   // 送った終わりだけを断る。取り直して送り直し、数えられるかを見る。?fail=done-401-always は本当にログインが切れたとき
   const authCase = async (fail) => {
-    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
+    const c = await newContext()
     await c.addInitScript(() => {
       localStorage.setItem('pomo-slime:onboarded', '1')
       window.__notes = []
@@ -335,7 +343,6 @@ try {
         if (t && window.__notes.at(-1) !== t) window.__notes.push(t)
       }).observe(document, { subtree: true, childList: true, characterData: true })
     })
-    await c.clock.install()
     const p = await c.newPage()
     p.on('pageerror', e => pageErrors.push(`${fail}: ${e.message}`))
     await p.goto(`${base}/?fail=${fail}`, { waitUntil: 'networkidle' })
