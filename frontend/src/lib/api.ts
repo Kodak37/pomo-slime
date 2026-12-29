@@ -22,6 +22,8 @@ const ERROR_MESSAGES: Record<string, string> = {
   pet_not_now:          '触れ合えるのは、集中を終えたあとの休憩中です',
   pomodoro_not_started: '開始が記録されていないため、今回は数えられませんでした',
   pomodoro_too_early:   'まだ時間が経っていないため、今回は数えられませんでした',
+  // サーバーが返すコードではなく、pomodoro_too_early の理由が分かったときに画面側で使う（#242）
+  pomodoro_restarted_elsewhere: 'ほかの画面で始めなおしたため、この回は数えられませんでした',
   invalid_input:        '入力が正しくありません',
   too_many:             '送れる数を超えました。少し時間をおいてから送ってください',
   forbidden:            'この画面は管理者だけが見られます',

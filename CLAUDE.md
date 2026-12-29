@@ -101,9 +101,9 @@ main / dev への push と PR で CI（GitHub Actions）が自動実行される
 ## APIエンドポイント（実装済み）
 
 ```
-GET  /api/slime              スライムの状態取得（姿 form・育ち growth・おきゃくさん guest・ずかん seenForms/seenGuests など）
+GET  /api/slime              スライムの状態取得（姿 form・育ち growth・おきゃくさん guest・ずかん seenForms/seenGuests・進行中の回 pomodoroStartedAt/pomodoroPlannedMin など）
 PUT  /api/slime/name         名前変更
-POST /api/pomodoro/start     ポモドーロ開始（サーバーが開始時刻を記録）
+POST /api/pomodoro/start     ポモドーロ開始（サーバーが開始時刻を記録。進行中でも上書きするので、ほかの端末で集中中なら画面側で確かめる、#242）
 POST /api/pomodoro/done      ポモドーロ完了→選んだ世話がされる・回数+1（解放は GET /api/slime の unlocks）
 POST /api/pet                休憩中の触れ合い（休憩中だけ・数回まで）
 GET  /api/logs               ポモドーロ履歴

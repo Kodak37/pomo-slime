@@ -67,6 +67,11 @@ type Slime struct {
 	Guest          string      `json:"guest"`            // 今日来ているおきゃくさん（#136）。今日の集中が GuestThreshold 回に届いていなければ空
 	SeenGuests     []string    `json:"seenGuests"`       // これまでに会ったおきゃくさん（ずかんに残る）
 	LastDoneAt     *time.Time  `json:"lastDoneAt"`       // 最後に集中を終えた時刻（まだなければ null）。久しぶりに開いたときの「おかえり」に使う（#106）
+	// 進行中の集中の開始時刻と予定の分数（#242）。進行中でなければ null。
+	// 別の端末で「はじめる」を押すと開始が上書きされ、こちらの回が数えられなくなるので、
+	// フロントはこれを見て「ほかの画面で集中しています」と確かめる
+	PomodoroStartedAt  *time.Time `json:"pomodoroStartedAt"`
+	PomodoroPlannedMin *int       `json:"pomodoroPlannedMin"`
 }
 
 type CareCount struct {
@@ -114,17 +119,21 @@ func GetSlime(userID string) (*Slime, error) {
 				THEN pomodoro_streak ELSE 0 END,
 			ld.last_done,
 			array_to_string(seen_forms, ','), array_to_string(seen_guests, ','),
-			g.g_food, g.g_play, g.g_train, g.c_food, g.c_play, g.c_train
+			g.g_food, g.g_play, g.g_train, g.c_food, g.c_play, g.c_train,
+			s.pomodoro_started_at, s.pomodoro_planned_min
 		FROM slimes s `+lastDoneSQL+` `+growthSQL+` WHERE s.user_id = $1
 	`, userID)
 	s := &Slime{}
 	var seen, seenGuests string
+	var startedAt sql.NullTime
+	var plannedMin sql.NullInt64
 	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
 		&s.Mood, &s.Weight, &s.Care.Food, &s.Care.Play, &s.Care.Train, &s.LastCare, &s.PetsLeft,
 		&s.TodayCount, &s.Streak, &s.LastDoneAt, &seen, &seenGuests, &s.Week.Food, &s.Week.Play, &s.Week.Train,
-		&s.WeekCount.Food, &s.WeekCount.Play, &s.WeekCount.Train); err != nil {
+		&s.WeekCount.Food, &s.WeekCount.Play, &s.WeekCount.Train, &startedAt, &plannedMin); err != nil {
 		return nil, err
 	}
+	s.PomodoroStartedAt, s.PomodoroPlannedMin = inProgress(startedAt, plannedMin)
 	s.Status = calcStatus(s.Hunger)
 	s.Unlocks = unlocksFor(s.PomodoroCount)
 	s.Growth = calcGrowth(s.Week.Food, s.Week.Play, s.Week.Train)
@@ -232,6 +241,17 @@ func StartPomodoro(userID string, durationMin int, care string) (time.Time, int,
 		RETURNING pomodoro_started_at
 	`, durationMin, userID, care).Scan(&startedAt)
 	return startedAt, durationMin, err
+}
+
+// inProgress は、進行中の集中の開始時刻と予定の分数を返す純粋関数（#242）。
+// どちらかが欠けていれば、進行中ではないとして両方 nil にする
+func inProgress(startedAt sql.NullTime, plannedMin sql.NullInt64) (*time.Time, *int) {
+	if !startedAt.Valid || !plannedMin.Valid {
+		return nil, nil
+	}
+	t := startedAt.Time
+	m := int(plannedMin.Int64)
+	return &t, &m
 }
 
 // canComplete は「開始済みで、設定時間が経っている」かを判定する純粋関数。
