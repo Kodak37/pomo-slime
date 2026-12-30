@@ -8,9 +8,9 @@ import (
 
 func GetSlime(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	s, err := model.GetOrCreateSlime(uid)
+	s, err := model.GetOrCreateSlime(r.Context(), uid)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, s)
@@ -28,12 +28,12 @@ func UpdateName(w http.ResponseWriter, r *http.Request) {
 	// 空白だけ・見えない文字・向きを変える記号などは受け付けない（#277）
 	name, err := model.CleanName(body.Name)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
-	s, err := model.UpdateName(uid, name)
+	s, err := model.UpdateName(r.Context(), uid, name)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, s)
@@ -50,9 +50,9 @@ func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	startedAt, durationMin, err := model.StartPomodoro(uid, body.DurationMin, body.Care)
+	startedAt, durationMin, err := model.StartPomodoro(r.Context(), uid, body.DurationMin, body.Care)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"startedAt": startedAt, "durationMin": durationMin})
@@ -62,9 +62,9 @@ func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 // 作業時間はクライアントから受け取らず、開始時にサーバーが記録した値を使う。
 func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	s, err := model.AddPomodoroCoins(uid)
+	s, err := model.AddPomodoroCoins(r.Context(), uid)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, s)
@@ -72,9 +72,9 @@ func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
 
 // Pet は休憩中の触れ合い（なでる・話しかける）
 func Pet(w http.ResponseWriter, r *http.Request) {
-	s, err := model.Pet(GetUserID(r))
+	s, err := model.Pet(r.Context(), GetUserID(r))
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, s)

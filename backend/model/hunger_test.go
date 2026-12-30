@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"testing"
 
 	"pomodoro-slime/db"
@@ -31,7 +32,7 @@ func TestHungerDecaysWhileServerIsAsleep(t *testing.T) {
 	}
 	for _, c := range cases {
 		setHunger(t, uid, c.value, c.ago)
-		s, err := GetSlime(uid)
+		s, err := GetSlime(context.Background(), uid)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,7 +49,7 @@ func TestCompletingPomodoroFeedsSlime(t *testing.T) {
 	setHunger(t, uid, 80, "1 day") // 今は30
 	startedLongAgo(t, uid, 25)
 
-	s, err := AddPomodoroCoins(uid)
+	s, err := AddPomodoroCoins(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestCompletingPomodoroFeedsSlime(t *testing.T) {
 
 	setHunger(t, uid, 90, "0 seconds")
 	startedLongAgo(t, uid, 25)
-	if s, err = AddPomodoroCoins(uid); err != nil {
+	if s, err = AddPomodoroCoins(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.Hunger != 100 {

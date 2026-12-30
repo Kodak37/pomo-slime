@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 
@@ -29,10 +30,10 @@ var ErrUnknownLook = errors.New("unknown look")
 
 // GetLook は今の見た目を返す。まだ部位ごとに選んだことがなければ、これまで着ていた着せ替えから決める
 // （着ていた着せ替えの色をからだに、帽子があればあたまに。星はもとのまま）
-func GetLook(userID string) (*Look, error) {
+func GetLook(ctx context.Context, userID string) (*Look, error) {
 	l := &Look{}
 	var hat sql.NullString
-	err := db.DB.QueryRow(`
+	err := db.DB.QueryRowContext(ctx, `
 		WITH eq AS (
 			SELECT o.id, o.hat_type FROM user_outfits uo JOIN outfits o ON o.id = uo.outfit_id
 			WHERE uo.user_id = $1 AND uo.equipped LIMIT 1
@@ -46,17 +47,17 @@ func GetLook(userID string) (*Look, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := db.DB.QueryRow(`SELECT body_color FROM outfits WHERE id = $1`, l.Body).Scan(&l.BodyColor); err != nil {
+	if err := db.DB.QueryRowContext(ctx, `SELECT body_color FROM outfits WHERE id = $1`, l.Body).Scan(&l.BodyColor); err != nil {
 		return nil, err
 	}
 	if l.Star != 0 {
-		if err := db.DB.QueryRow(`SELECT body_color FROM outfits WHERE id = $1`, l.Star).Scan(&l.StarColor); err != nil {
+		if err := db.DB.QueryRowContext(ctx, `SELECT body_color FROM outfits WHERE id = $1`, l.Star).Scan(&l.StarColor); err != nil {
 			return nil, err
 		}
 	}
 	l.HatType = "none"
 	if l.Hat != 0 {
-		if err := db.DB.QueryRow(`SELECT hat_type FROM outfits WHERE id = $1`, l.Hat).Scan(&hat); err != nil {
+		if err := db.DB.QueryRowContext(ctx, `SELECT hat_type FROM outfits WHERE id = $1`, l.Hat).Scan(&hat); err != nil {
 			return nil, err
 		}
 		l.HatType = hat.String
@@ -65,22 +66,22 @@ func GetLook(userID string) (*Look, error) {
 }
 
 // SetLook は部位ごとの見た目を決める。1つでも選べないものがあれば何も変えずにエラーを返す
-func SetLook(userID string, body, star, hat int) (*Look, error) {
-	tx, err := db.DB.Begin()
+func SetLook(ctx context.Context, userID string, body, star, hat int) (*Look, error) {
+	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 
 	var focusMin int // 解放に数える集中の分（#265）
-	if err := tx.QueryRow(`SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1 FOR UPDATE`, userID).Scan(&focusMin); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1 FOR UPDATE`, userID).Scan(&focusMin); err != nil {
 		return nil, err
 	}
 	// usable は、その着せ替えがあって、持っているか解放されているか。hatOnly なら帽子のあるものだけ
 	usable := func(id int, hatOnly bool) error {
 		var hatType string
 		var owned bool
-		err := tx.QueryRow(`
+		err := tx.QueryRowContext(ctx, `
 			SELECT o.hat_type, EXISTS (SELECT 1 FROM user_outfits WHERE user_id = $1 AND outfit_id = o.id)
 			FROM outfits o WHERE o.id = $2
 		`, userID, id).Scan(&hatType, &owned)
@@ -108,12 +109,12 @@ func SetLook(userID string, body, star, hat int) (*Look, error) {
 			return nil, err
 		}
 	}
-	if _, err := tx.Exec(`UPDATE slimes SET look_body = $2, look_star = $3, look_hat = $4, updated_at = NOW() WHERE user_id = $1`,
+	if _, err := tx.ExecContext(ctx, `UPDATE slimes SET look_body = $2, look_star = $3, look_hat = $4, updated_at = NOW() WHERE user_id = $1`,
 		userID, body, star, hat); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return GetLook(userID)
+	return GetLook(ctx, userID)
 }

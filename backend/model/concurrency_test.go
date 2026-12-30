@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"sync"
@@ -28,7 +29,7 @@ func setupDB(t *testing.T) {
 func newTestUser(t *testing.T) string {
 	t.Helper()
 	uid := fmt.Sprintf("test-%s-%d", t.Name(), time.Now().UnixNano())
-	if _, err := GetOrCreateSlime(uid); err != nil {
+	if _, err := GetOrCreateSlime(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
@@ -80,11 +81,11 @@ func TestPomodoroRewardIsGrantedOnceUnderConcurrency(t *testing.T) {
 	uid := newTestUser(t)
 
 	startedLongAgo(t, uid, 25)
-	ok := concurrently(10, func() error { _, err := AddPomodoroCoins(uid); return err })
+	ok := concurrently(10, func() error { _, err := AddPomodoroCoins(context.Background(), uid); return err })
 	if ok != 1 {
 		t.Fatalf("成功回数 = %d, want 1", ok)
 	}
-	s, _ := GetSlime(uid)
+	s, _ := GetSlime(context.Background(), uid)
 	if s.Coins != 10 || s.PomodoroCount != 1 {
 		t.Fatalf("coins=%d count=%d, want 10 / 1", s.Coins, s.PomodoroCount)
 	}

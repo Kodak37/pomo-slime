@@ -160,5 +160,15 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
+      # DB の読み書きには、リクエストの取り消しと時間の上限（context）を渡す（#313）。
+      # context を受け取らない Query・QueryRow・Exec・Begin が1か所でもあれば落とす（テストは除く）
+      - name: DB 呼び出しに context を渡しているか
+        run: |
+          found=$(grep -rnE '\.(Query|QueryRow|Exec|Begin)\(' . --include=*.go | grep -v '_test\.go:' || true)
+          if [ -n "$found" ]; then
+            echo "context を受け取らない DB 呼び出しがあります。QueryContext・QueryRowContext・ExecContext・BeginTx(ctx, nil) にしてください:"
+            echo "$found"
+            exit 1
+          fi
       - name: テスト
         run: go test ./...

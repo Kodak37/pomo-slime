@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"strconv"
 
@@ -173,8 +174,8 @@ var (
 
 // Pet は休憩中の触れ合い（なでる・話しかける）。集中を終えてから petWindowMin 分の間に、petLimit 回まで。
 // 休憩が延びないよう、回数と時間を絞っている。ごきげんが少しだけ増える
-func Pet(userID string) (*Slime, error) {
-	res, err := db.DB.Exec(`
+func Pet(ctx context.Context, userID string) (*Slime, error) {
+	res, err := db.DB.ExecContext(ctx, `
 		UPDATE slimes SET
 			mood = LEAST(100, `+moodSQL+` + $2), mood_updated_at = NOW(),
 			pets_since_done = pets_since_done + 1
@@ -187,5 +188,5 @@ func Pet(userID string) (*Slime, error) {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, ErrPetNotNow
 	}
-	return GetSlime(userID)
+	return GetSlime(ctx, userID)
 }

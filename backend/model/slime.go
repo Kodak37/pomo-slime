@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"pomodoro-slime/db"
@@ -83,21 +84,21 @@ type CareCount struct {
 }
 
 // GetOrCreateSlime は初回ログイン時にスライムを作成する
-func GetOrCreateSlime(userID string) (*Slime, error) {
-	if _, err := db.DB.Exec(`
+func GetOrCreateSlime(ctx context.Context, userID string) (*Slime, error) {
+	if _, err := db.DB.ExecContext(ctx, `
 		INSERT INTO slimes (user_id) VALUES ($1)
 		ON CONFLICT DO NOTHING
 	`, userID); err != nil {
 		return nil, err
 	}
 	// デフォルト衣装（id=1）を付与
-	if _, err := db.DB.Exec(`
+	if _, err := db.DB.ExecContext(ctx, `
 		INSERT INTO user_outfits (user_id, outfit_id, equipped) VALUES ($1, 1, TRUE)
 		ON CONFLICT DO NOTHING
 	`, userID); err != nil {
 		return nil, err
 	}
-	return GetSlime(userID)
+	return GetSlime(ctx, userID)
 }
 
 // lastDoneSQL は、最後に集中を終えた時刻を1回だけ引く（GetSlime の FROM に LATERAL で付ける、#231）。
@@ -121,8 +122,8 @@ const todaySQL = `LEFT JOIN LATERAL (
 		AND l.completed_at >= date_trunc('day', NOW() AT TIME ZONE 'Asia/Tokyo') AT TIME ZONE 'Asia/Tokyo'
 ) td ON TRUE`
 
-func GetSlime(userID string) (*Slime, error) {
-	row := db.DB.QueryRow(`
+func GetSlime(ctx context.Context, userID string) (*Slime, error) {
+	row := db.DB.QueryRowContext(ctx, `
 		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW(),
 			`+moodSQL+`, weight, care_food, care_play, care_train,
 			COALESCE((SELECT care FROM pomodoro_logs l WHERE l.user_id = s.user_id AND care IS NOT NULL ORDER BY completed_at DESC LIMIT 1), 'food'),
@@ -157,7 +158,7 @@ func GetSlime(userID string) (*Slime, error) {
 	s.SeenForms = splitSeen(seen)
 	if !slices.Contains(s.SeenForms, s.Form) {
 		// 今の姿を初めて見た。同時に開いていても二重に入らないよう、まだないときだけ足す
-		if _, err := db.DB.Exec(`UPDATE slimes SET seen_forms = array_append(seen_forms, $2)
+		if _, err := db.DB.ExecContext(ctx, `UPDATE slimes SET seen_forms = array_append(seen_forms, $2)
 			WHERE user_id = $1 AND NOT ($2 = ANY(seen_forms))`, userID, s.Form); err != nil {
 			return nil, err
 		}
@@ -166,7 +167,7 @@ func GetSlime(userID string) (*Slime, error) {
 	s.SeenGuests = splitSeen(seenGuests)
 	s.Guest = guestFor(userID, time.Now(), s.TodayMin)
 	if s.Guest != "" && !slices.Contains(s.SeenGuests, s.Guest) {
-		if _, err := db.DB.Exec(`UPDATE slimes SET seen_guests = array_append(seen_guests, $2)
+		if _, err := db.DB.ExecContext(ctx, `UPDATE slimes SET seen_guests = array_append(seen_guests, $2)
 			WHERE user_id = $1 AND NOT ($2 = ANY(seen_guests))`, userID, s.Guest); err != nil {
 			return nil, err
 		}
@@ -183,11 +184,11 @@ func splitSeen(v string) []string {
 	return strings.Split(v, ",")
 }
 
-func UpdateName(userID, name string) (*Slime, error) {
-	if _, err := db.DB.Exec(`UPDATE slimes SET name = $1, updated_at = NOW() WHERE user_id = $2`, name, userID); err != nil {
+func UpdateName(ctx context.Context, userID, name string) (*Slime, error) {
+	if _, err := db.DB.ExecContext(ctx, `UPDATE slimes SET name = $1, updated_at = NOW() WHERE user_id = $2`, name, userID); err != nil {
 		return nil, err
 	}
-	return GetSlime(userID)
+	return GetSlime(ctx, userID)
 }
 
 // streakGap は「連続」とみなす、前回の完了から次の開始までの最大の間。
@@ -242,7 +243,7 @@ func pomodoroReward(streak, durationMin, happinessBonus int) int {
 // StartPomodoro はポモドーロの開始をサーバーに記録する。
 // 完了の請求はこの記録から設定時間が経っていないと通らない。
 // すでに進行中でも上書きする（リセットしてやり直したときなど）。
-func StartPomodoro(userID string, durationMin int, care string) (time.Time, int, error) {
+func StartPomodoro(ctx context.Context, userID string, durationMin int, care string) (time.Time, int, error) {
 	durationMin = ClampDuration(durationMin)
 	if care == "" {
 		care = CareFood
@@ -251,7 +252,7 @@ func StartPomodoro(userID string, durationMin int, care string) (time.Time, int,
 		return time.Time{}, 0, ErrUnknownCare
 	}
 	var startedAt time.Time
-	err := db.DB.QueryRow(`
+	err := db.DB.QueryRowContext(ctx, `
 		UPDATE slimes SET pomodoro_started_at = NOW(), pomodoro_planned_min = $1, pomodoro_care = $3
 		WHERE user_id = $2
 		RETURNING pomodoro_started_at
@@ -286,8 +287,8 @@ func canComplete(startedAt sql.NullTime, plannedMin sql.NullInt64, now time.Time
 // AddPomodoroCoins はポモドーロ完了報酬を付与する。
 // 報酬計算に使う pomodoro_count / happiness_bonus はサーバー保持の値のみを信用し、
 // レートリミット判定・コイン加算・ログ挿入を1トランザクションで原子的に行う。
-func AddPomodoroCoins(userID string) (*Slime, error) {
-	tx, err := db.DB.Begin()
+func AddPomodoroCoins(ctx context.Context, userID string) (*Slime, error) {
+	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +301,7 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 	var startedAt sql.NullTime
 	var plannedMin sql.NullInt64
 	var care sql.NullString
-	if err := tx.QueryRow(`
+	if err := tx.QueryRowContext(ctx, `
 		SELECT pomodoro_streak, happiness_bonus, pomodoro_started_at, pomodoro_planned_min, pomodoro_care,
 			`+effectiveHungerSQL+`, `+moodSQL+`, weight
 		FROM slimes WHERE user_id = $1 FOR UPDATE
@@ -317,7 +318,7 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 
 	// 前回の完了時刻から、今回が何回目の連続かを決める
 	var lastCompleted sql.NullTime
-	if err := tx.QueryRow(`
+	if err := tx.QueryRowContext(ctx, `
 		SELECT MAX(completed_at) FROM pomodoro_logs WHERE user_id = $1
 	`, userID).Scan(&lastCompleted); err != nil {
 		return nil, err
@@ -334,7 +335,7 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 	nh, nm, nw := applyCare(careKind, hunger, mood, weight, focusFeed(durationMin))
 	result := &CareResult{Care: careKind, Hunger: nh - hunger, Mood: nm - mood, Weight: nw - weight}
 
-	if _, err := tx.Exec(`
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE slimes SET coins = coins + $1, pomodoro_count = pomodoro_count + 1, pomodoro_streak = $2,
 			pomodoro_started_at = NULL, pomodoro_planned_min = NULL, pomodoro_care = NULL, updated_at = NOW(),
 			hunger = $4, hunger_updated_at = NOW(), mood = $5, mood_updated_at = NOW(), weight = $6,
@@ -347,7 +348,7 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 	`, coins, streak, userID, nh, nm, nw, careKind, ClampDuration(durationMin)); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(`
+	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO pomodoro_logs (user_id, duration_min, coins_earned, care) VALUES ($1, $2, $3, $4)
 	`, userID, durationMin, coins, careKind); err != nil {
 		return nil, err
@@ -355,7 +356,7 @@ func AddPomodoroCoins(userID string) (*Slime, error) {
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	s, err := GetSlime(userID)
+	s, err := GetSlime(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
