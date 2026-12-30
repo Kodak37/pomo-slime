@@ -74,7 +74,8 @@ try {
     const got = first?.headers()['content-security-policy']
     if (got !== CSP) throw new Error(`CSP が付いていない: ${got}`)
     // Google Fonts の文字が止められずに読み込めている
-    await page.waitForFunction(() => [...document.fonts].some(f => f.status === 'loaded'), null, { timeout: 15_000 })
+    // 3つの文字の形がどれも読み込まれる（index.html の <link> から、#296）
+    await page.waitForFunction(() => ['Noto Sans JP', 'Press Start 2P', 'DotGothic16'].every(n => [...document.fonts].some(f => f.family.replace(/["']/g, '') === n && f.status === 'loaded')), null, { timeout: 15_000 })
     // 違反を拾うしくみが動いているかも見る: 許していないサイトの絵を置くと止められ、1件拾える。確かめたら数から外す
     await page.evaluate(() => { const i = document.createElement('img'); i.id = 'csp-probe'; i.src = 'https://example.com/csp-probe.png'; document.body.append(i) })
     const deadline = Date.now() + 5_000
