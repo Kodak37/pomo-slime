@@ -55,8 +55,12 @@ cd frontend && npm ci && npm run lint && npm test && npm run build
 cd backend && go vet ./... && go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./... && gofmt -l . && go test ./...
 # 依存ライブラリの穴（脆弱性）チェック（CI の audit と同じ、#216）
 cd frontend && npm audit --omit=dev --audit-level=high
+cd frontend && npm audit --audit-level=critical   # 開発用（vite・vitest など）も含む。critical で落ちる（#286）
 cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 ```
+
+- 本番用は high、開発用も含めると critical で CI が落ちる。開発用の穴は手元の `npm run dev` やテストのサーバーがねらわれる種類なので、本番に入らないからと放っておかない（#286）
+- vitest 5 からは node の型が自動で入らない。テストで `node:fs` などを使うときは、ファイルの頭に `/// <reference types="node" />` を書く（#286）
 
 ## Go の版
 
