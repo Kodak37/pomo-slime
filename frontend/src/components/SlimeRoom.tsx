@@ -509,7 +509,7 @@ export function SlimeRoom({
 
       {/* ────── HUD: 下部 ──────
           5つを1列に並べる。狭い画面でも折り返さないよう、アイコンの下に文字を置く */}
-      <nav className="room-dock">
+      <nav className="room-dock" aria-label="きせかえ・へや・ずかん">
         <button onClick={() => { playSE('tap'); onOpenWardrobe?.('outfit') }} className="pixel-btn room-dock-btn">
           <span className="room-dock-icon"><Icon name="shirt" /></span>きせかえ
         </button>
