@@ -61,6 +61,10 @@ jobs:
       - name: フロント（npm audit）
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
+      # 開発用の道具（vite・vitest など）も含めて見る。手元の開発サーバーがねらわれる穴があるので critical で落とす（#286）
+      - name: フロント・開発用も含む（npm audit）
+        working-directory: frontend
+        run: npm audit --audit-level=critical
       # 本番の Docker（golang:1.27.5-alpine）と同じ、go.mod の版の Go で調べる（#224）
       - uses: actions/setup-go@v6
         with:
