@@ -5,6 +5,7 @@ import { Icon } from '../art/Icon'
 import { getDailyGoal, onPrefsChange } from '../lib/prefs'
 import { playSE } from '../lib/se'
 import { useDialog } from '../lib/useDialog'
+import { notifySupport, showNotification } from '../lib/notify'
 
 type Phase = 'work' | 'break'
 
@@ -61,12 +62,13 @@ function parseTimer(raw: string | null): SavedTimer | null {
   }
 }
 
-/** フェーズ終了をブラウザ通知と短い音で知らせる（別タブで作業していても気づけるように） */
+/**
+ * フェーズ終了をブラウザ通知と短い音で知らせる（別タブで作業していても気づけるように）。
+ * 通知が出せない端末（Android の Chrome など）でも例外は外に出さず、音だけ鳴らす（#316）
+ */
 function announce(message: string) {
-  if ('Notification' in window && Notification.permission === 'granted') {
-    // 2つのタブで開いていても、通知が2つ並ばないよう同じ tag にする（あとのものが前のものに置きかわる、#239）
-    new Notification('ポモスライム', { body: message, icon: '/slime/idle.gif', tag: 'pomo-slime-phase' })
-  }
+  // 2つのタブで開いていても、通知が2つ並ばないよう同じ tag にする（あとのものが前のものに置きかわる、#239）
+  showNotification('ポモスライム', { body: message, icon: '/slime/idle.gif', tag: 'pomo-slime-phase' })
   if (isSoundOn()) playBeep()
 }
 
@@ -195,19 +197,21 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   useEffect(() => { finishWorkRef.current = finishWork })
 
   function handlePhaseEnd() {
+    // 記録と画面の切りかえを先に、知らせる（通知・音）のは最後にする。
+    // 通知や音で何が起きても、集中した回は必ず記録する（#316）
     if (phase === 'work') {
-      announce('おつかれさま！休憩タイムです')
       const doneEndAt = endAt ?? Date.now()
       finishWork(doneEndAt)
       const breakEnd = breakEndFor(doneEndAt, Date.now(), BREAK_SEC)
       setPhase('break')
       setSeconds(remainingSec(breakEnd))
       setEndAt(breakEnd)
+      announce('おつかれさま！休憩タイムです')
     } else {
-      announce('休憩おわり。次のポモドーロをはじめよう')
       setPhase('work')
       setSeconds(workSec)
       setEndAt(null)
+      announce('休憩おわり。次のポモドーロをはじめよう')
     }
   }
 
@@ -233,8 +237,11 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   /** 作業フェーズを最初から始める */
   function startFresh() {
     onWorkStart?.(durationMin)
-    // 終了の通知を出せるよう、最初のスタート時に許可をたずねる（ボタンを押した流れでないと聞けない）
-    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission()
+    // 終了の通知を出せるよう、最初のスタート時に許可をたずねる（ボタンを押した流れでないと聞けない）。
+    // 通知が出せない端末では、許可しても意味がないので聞かない（#316）
+    if ('Notification' in window && Notification.permission === 'default' && notifySupport() === 'ok') {
+      Promise.resolve(Notification.requestPermission()).catch(() => { /* 聞けなくても始める */ })
+    }
     setEndAt(Date.now() + workSec * 1000)
   }
   const [askRestart, setAskRestart] = useState(false)

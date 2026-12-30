@@ -419,6 +419,96 @@ try {
     await c.close()
   })
 
+  // Android の Chrome（#316）。通知の許可は「許可」にできるのに、ページから new Notification を呼ぶと例外になる。
+  // 以前はこの例外で終わりの処理が止まり、休憩にならず、その回も記録されなかった。
+  // window.Notification を「作ると例外」にすりかえ、終わりの送信（POST /api/pomodoro/done）が何回出たかも数える
+  // throws: false にすると、パソコンの Chrome のように作れる通知になる（出した通知と鳴らした音を数える）
+  const androidCase = async (permission, throws = true) => {
+    const c = await newContext()
+    await c.addInitScript(([perm, throwsOnNew]) => {
+      localStorage.setItem('pomo-slime:onboarded', '1')
+      window.__notified = []
+      class AndroidNotification {
+        static permission = perm
+        static requestPermission = async () => AndroidNotification.permission
+        constructor(title, options) {
+          if (throwsOnNew) throw new TypeError("Failed to construct 'Notification': Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead.")
+          window.__notified.push(`${title}: ${options?.body ?? ''}`)
+        }
+        close() {}
+      }
+      window.Notification = AndroidNotification
+      // 終わりの音（playBeep は AudioContext を作る）を数える
+      window.__beeps = 0
+      const RealAudio = window.AudioContext
+      window.AudioContext = class extends RealAudio { constructor(...a) { super(...a); window.__beeps++ } }
+      // デモの仮サーバーは window.fetch を置きかえるので、置きかえたものを包んで終わりの送信を数える
+      window.__doneCalls = 0
+      let current = window.fetch
+      Object.defineProperty(window, 'fetch', {
+        configurable: true,
+        get: () => current,
+        set: f => {
+          current = (input, init) => {
+            const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+            if ((init?.method ?? 'GET').toUpperCase() === 'POST' && url.includes('/api/pomodoro/done')) window.__doneCalls++
+            return f(input, init)
+          }
+        },
+      })
+    }, [permission, throws])
+    const p = await c.newPage()
+    p.on('pageerror', e => pageErrors.push(`通知（${permission}・${throws ? '作れない' : '作れる'}）: ${e.message}`))
+    await p.goto(`${base}/`, { waitUntil: 'networkidle' })
+    return { c, p }
+  }
+  await step('通知が作れない端末（Android の Chrome）で許可していても、25分たつと休憩になり、終わりの送信が1回出る（#316）', async () => {
+    const { c, p } = await androidCase('granted')
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    // 始めたときの効果音は数えない（効果音は1つの AudioContext を使い回すので、ここから先に増えるのは終わりの音）
+    await p.evaluate(() => { window.__beeps = 0 })
+    await c.clock.fastForward('25:00')
+    await p.waitForFunction(() => document.title.includes('休憩'), null, { timeout: 10_000 })
+      .catch(async () => { throw new Error(`休憩にならない（タブの名前: ${await p.title()}）`) })
+    // 仮データは今日2回から始まる
+    await p.getByLabel('今日 3 回完了').waitFor({ timeout: 10_000 })
+      .catch(() => { throw new Error('今日の回数が増えていない（その回が記録されていない）') })
+    await p.waitForTimeout(1_000)
+    const calls = await p.evaluate(() => window.__doneCalls)
+    if (calls !== 1) throw new Error(`終わりの送信が ${calls} 回出た（1回のはず）`)
+    // 通知はあきらめても、音は鳴る
+    if (!(await p.evaluate(() => window.__beeps))) throw new Error('終わりの音が鳴っていない')
+    // 一度失敗したので、せっていでは「この端末では通知が出せません」と出る
+    await p.locator('.app-tab', { hasText: 'せってい' }).click()
+    await p.getByText('この端末では通知が出せません', { exact: false }).waitFor({ timeout: 5_000 })
+    await p.screenshot({ path: 'e2e-result/316-settings-granted.png' }).catch(() => {})
+    await c.close()
+  })
+  await step('通知が作れない端末では、許可を聞く前から、せっていに「許可する」を出さず理由を書く（#316）', async () => {
+    const { c, p } = await androidCase('default')
+    await p.locator('.app-tab', { hasText: 'せってい' }).click()
+    await p.getByText('この端末では通知が出せません', { exact: false }).waitFor({ timeout: 5_000 })
+    if (await p.getByRole('button', { name: '許可する' }).count()) throw new Error('通知が出せない端末なのに「許可する」が出ている')
+    await p.screenshot({ path: 'e2e-result/316-settings-default.png' }).catch(() => {})
+    await c.close()
+  })
+
+  await step('通知が作れる端末（パソコンの Chrome）では、今までどおり終わりに通知が出て音が鳴る（#316）', async () => {
+    const { c, p } = await androidCase('granted', false)
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    await p.evaluate(() => { window.__beeps = 0 })
+    await c.clock.fastForward('25:00')
+    await p.waitForFunction(() => document.title.includes('休憩'), null, { timeout: 10_000 })
+    const notified = await p.evaluate(() => window.__notified)
+    if (!notified.includes('ポモスライム: おつかれさま！休憩タイムです')) throw new Error(`終わりの通知が出ていない: ${notified.join(' / ')}`)
+    if (!(await p.evaluate(() => window.__beeps))) throw new Error('終わりの音が鳴っていない')
+    await p.locator('.app-tab', { hasText: 'せってい' }).click()
+    await p.getByText('✓ オン').waitFor({ timeout: 5_000 })
+    await c.close()
+  })
+
   await step('画面のエラーが出ていない', async () => {
     if (pageErrors.length) throw new Error(pageErrors.join('\n'))
   })
