@@ -573,6 +573,13 @@ try {
     await p.getByText('5 回', { exact: true }).waitFor({ timeout: 5_000 })
     await p.locator('.settings-switch[aria-pressed]').click()
     await p.locator('.settings-switch[aria-pressed="false"]').waitFor({ timeout: 5_000 })
+    await p.reload({ waitUntil: 'networkidle' })
+    // 集中している間は ほかのタブに移れないので、目標と音は始める前に見る
+    await p.locator('.app-tab', { hasText: 'せってい' }).click()
+    await p.getByText('5 回', { exact: true }).waitFor({ timeout: 5_000 })
+      .catch(() => { throw new Error('再読み込みで1日の目標が4回にもどった') })
+    if (!(await p.locator('.settings-switch[aria-pressed="false"]').count())) throw new Error('再読み込みで音が ON にもどった')
+    await p.screenshot({ path: 'e2e-result/347-kept-after-reload.png' }).catch(() => {})
     await p.locator('.app-tab', { hasText: 'ホーム' }).click()
     await p.getByRole('button', { name: /はじめる/ }).first().click()
     await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
@@ -580,11 +587,6 @@ try {
     // 進めているタイマーが続いている
     await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 10_000 })
       .catch(async () => { throw new Error(`再読み込みでタイマーの続きが消えた（タブの名前: ${await p.title()}）`) })
-    await p.locator('.app-tab', { hasText: 'せってい' }).click()
-    await p.getByText('5 回', { exact: true }).waitFor({ timeout: 5_000 })
-      .catch(() => { throw new Error('再読み込みで1日の目標が4回にもどった') })
-    if (!(await p.locator('.settings-switch[aria-pressed="false"]').count())) throw new Error('再読み込みで音が ON にもどった')
-    await p.screenshot({ path: 'e2e-result/347-kept-after-reload.png' }).catch(() => {})
     await c.close()
   })
 
