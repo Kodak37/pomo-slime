@@ -429,7 +429,7 @@ export function SlimeRoom({
             <button
               type="button"
               className="name-btn"
-              aria-label={`名前を変える（今は「${slime.name}」）`}
+              aria-label={`${slime.name}（名前を変える）`} /* 見えている名前を読み上げの名前の頭に入れる（声で操作する人が「○○」と言って押せるように、#283） */
               onClick={() => { setNameInput(slime.name); setEditing(true) }}
             >
               {slime.name} <Icon name="pencil" size="1em" className="icon-inline" />
