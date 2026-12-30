@@ -78,6 +78,8 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - DB を使う `model` の関数は最初の引数に `ctx context.Context` を受け取り、`QueryContext`・`QueryRowContext`・`ExecContext`・`BeginTx(ctx, nil)` で呼ぶ。ハンドラーは `r.Context()` を渡し、エラーは `writeError(w, r, err)` で返す（#313）。`context` を受け取らない呼び出しがあると CI の backend が落とす
   - `/api/` のリクエストには10秒の上限がつく（`middleware.go` の `apiDeadline`）。読むだけ（GET）は画面を閉じたら止まり、書く（POST・PUT）は画面を閉じても上限まで続ける。電波が切れても世話やごほうびが消えないようにするため
   - 起動時のテーブル作り・移行は60秒まで（`db.setupTimeout`）
+- サーバーの起動と止め方は `backend/server.go` の `runServer`。SIGTERM（Render の再デプロイ）を受けたら新しい接続を止め、処理中のリクエストの返事が返るまで最大10秒（`shutdownGrace`）待ってから main を終える（#323）。`ListenAndServe` を直接呼んで、`Shutdown` を別の goroutine に任せる形に戻さない
+  - 失敗例（#323）: `Shutdown` を呼ぶと `ListenAndServe` がすぐ戻るので、`Shutdown` が待っている途中で main が終わり、デプロイの瞬間の完了の送信が約1msで切れていた
 - ページで読み込んでよい場所（CSP）は `backend/csp.txt` に1行1つで書く。外のサイト（フォント・絵・通信先など）を新しく使うときは、ここに足さないと本番で止められる。e2e も同じファイルで確かめ、違反が1件でもあれば落ちる（#273）
   - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
 - 画面のファイルのキャッシュは `backend/static.go` で決める（#356）。`index.html`・`sw.js` はキャッシュさせない、`/assets/`（名前に中身の印がある）は1年、`frontend/public` のほかのファイル（スライムの絵・アイコンなど）は1日。すぐ届かないと困るファイルを `public` に足すときは、`no-cache` の側に入れる。圧縮はサーバーではせず、本番は Render の手前（Cloudflare）が brotli でしている。止まっていないかは Deploy check が見る
