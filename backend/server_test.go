@@ -144,3 +144,15 @@ func TestRunServerReturnsServeError(t *testing.T) {
 		t.Fatal("待ち受けの失敗がエラーにならない")
 	}
 }
+
+// 止めるときの待ちは、/api/ の上限（apiTimeout）より長く、Render が待ってくれる30秒より短い（#324）。
+// 上限と同じだと、合図の直前に始まった書き込みが境目で切られうる
+func TestShutdownGraceFitsRender(t *testing.T) {
+	const renderWait = 30 * time.Second // render.yaml に maxShutdownDelaySeconds がないときの初めの値
+	if shutdownGrace <= apiTimeout {
+		t.Errorf("shutdownGrace（%v）が /api/ の上限（%v）より長くない", shutdownGrace, apiTimeout)
+	}
+	if shutdownGrace > renderWait-5*time.Second {
+		t.Errorf("shutdownGrace（%v）が Render の待ち（%v）に近すぎる。DB を閉じる時間が残らない", shutdownGrace, renderWait)
+	}
+}

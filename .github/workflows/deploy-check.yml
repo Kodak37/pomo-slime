@@ -50,11 +50,21 @@ jobs:
           ok=true
           check / 200 || ok=false
           check /api/config 200 || ok=false
-          check /api/health 200 || ok=false   # DBまで届いている
+          # DBまで届いていて、ログインの鍵（Supabase の JWKS）を持っている（#324）。
+          # 鍵は起動のときに取れなくても裏で15秒ごとに取り直すので、一時の失敗で落とさないよう2分まで待つ。
+          # 鍵がないときは 503 auth_keys_missing（SUPABASE_URL の打ちまちがいなど）
+          health_ok=false
+          for i in 1 2 3 4 5 6 7; do
+            hcode=$(curl -s -o /tmp/health -w '%{http_code}' --max-time 60 "$SITE/api/health")
+            echo "/api/health → $hcode $(head -c 120 /tmp/health)（$i回目）"
+            if [ "$hcode" = 200 ] && [ "$(jq -r .status /tmp/health 2>/dev/null)" = ok ]; then health_ok=true; break; fi
+            if [ "$i" -lt 7 ]; then sleep 20; fi
+          done
+          $health_ok || { echo "/api/health が ok にならない（DB かログインの鍵）"; ok=false; }
           check /slime/idle.gif 200 || ok=false
           check /app/favicon-32.png 200 || ok=false   # タブのアイコン（#362）
           check /manifest.webmanifest 200 || ok=false   # ホーム画面に追加するための設定
-          check /api/slime 401 || ok=false   # 未ログインで401＝サーバーと認証が動いている
+          check /api/slime 401 || ok=false   # 未ログインで401。鍵がなくても401なので、ログインが動くかは上の health で見る（#324）
           check /api/logs/summary 401 || ok=false   # きろくの全期間の合計（#253）。道がないと画面のファイルが200で返る
           check /try/ 200 || ok=false   # ためし用ページ（#184）
           # ためし用ページの中のファイルも届く（/try/assets/… を本番の画面のファイルとまちがえていない）
