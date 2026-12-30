@@ -37,16 +37,8 @@ func Init() error {
 	if dsn == "" {
 		dsn = "postgres://localhost/pomo_slime?sslmode=disable"
 	}
-	conn, err := sql.Open("postgres", dsn)
+	conn, err := open(dsn)
 	if err != nil {
-		return fmt.Errorf("DATABASE_URL の形が読めない: %w", err)
-	}
-	conn.SetMaxOpenConns(maxOpenConns)
-	conn.SetMaxIdleConns(maxIdleConns)
-	conn.SetConnMaxIdleTime(connMaxIdleTime)
-	conn.SetConnMaxLifetime(connMaxLifetime)
-	if err := ping(conn); err != nil {
-		conn.Close()
 		return err
 	}
 	DB = conn
@@ -54,6 +46,23 @@ func Init() error {
 		return err
 	}
 	return migrate()
+}
+
+// open は接続の決まりを入れて開き、DB まで届くかを確かめる。届かなければ閉じてエラーを返す
+func open(dsn string) (*sql.DB, error) {
+	conn, err := sql.Open("postgres", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("DATABASE_URL の形が読めない: %w", err)
+	}
+	conn.SetMaxOpenConns(maxOpenConns)
+	conn.SetMaxIdleConns(maxIdleConns)
+	conn.SetConnMaxIdleTime(connMaxIdleTime)
+	conn.SetConnMaxLifetime(connMaxLifetime)
+	if err := ping(conn); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	return conn, nil
 }
 
 // ping は DB まで実際に届くかを確かめる。sql.Open はつながないので、
