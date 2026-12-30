@@ -74,14 +74,15 @@ func SetFeedbackDone(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
+	// done は *bool で読む。bool だと書き忘れた {} が false と同じになり、印が黙って外れる（#338）
 	var body struct {
-		Done bool `json:"done"`
+		Done *bool `json:"done"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Done == nil {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	if err := model.SetFeedbackDone(r.Context(), id, body.Done); err != nil {
+	if err := model.SetFeedbackDone(r.Context(), id, *body.Done); err != nil {
 		writeError(w, r, err)
 		return
 	}

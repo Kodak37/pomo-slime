@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"strings"
 	"time"
@@ -110,14 +111,19 @@ func ListFeedback(ctx context.Context, limit int) ([]Feedback, error) {
 	return list, rows.Err()
 }
 
-// SetFeedbackDone は対応したかどうかの印を付ける（管理者用）
+// SetFeedbackDone は対応したかどうかの印を付ける（管理者用）。
+// その番号の声がないときは sql.ErrNoRows を返す（ハンドラーで 404 not_found になる、#338）
 func SetFeedbackDone(ctx context.Context, id int64, done bool) error {
 	res, err := db.DB.ExecContext(ctx, `UPDATE feedback SET done = $2 WHERE id = $1`, id, done)
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return ErrInvalidFeedback
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
 	}
 	return nil
 }
