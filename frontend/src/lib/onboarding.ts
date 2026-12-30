@@ -1,10 +1,11 @@
 // 初めての人向けの案内（#69）を見たかどうか。この端末に保存する
+import { readLocal, writeLocal } from './storage'
 const KEY = 'pomo-slime:onboarded'
 
 export function hasSeenOnboarding(): boolean {
-  return localStorage.getItem(KEY) === '1'
+  return readLocal(KEY) === '1'
 }
 
 export function markOnboardingSeen() {
-  localStorage.setItem(KEY, '1')
+  writeLocal(KEY, '1')
 }

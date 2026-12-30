@@ -6,6 +6,7 @@ import { getDailyGoal, onPrefsChange } from '../lib/prefs'
 import { playSE } from '../lib/se'
 import { useDialog } from '../lib/useDialog'
 import { notifySupport, showNotification } from '../lib/notify'
+import { readLocal, writeLocal } from '../lib/storage'
 
 type Phase = 'work' | 'break'
 
@@ -49,7 +50,7 @@ interface SavedTimer {
 }
 
 function loadTimer(): SavedTimer | null {
-  return parseTimer(localStorage.getItem(STORAGE_KEY))
+  return parseTimer(readLocal(STORAGE_KEY))
 }
 
 function parseTimer(raw: string | null): SavedTimer | null {
@@ -108,7 +109,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   // 1秒ごとに書くと、ほかのタブにも1秒ごとに「変わった」が届いて、タブどうしで書き合ってしまう（#239）
   const pausedSeconds = endAt === null ? seconds : 0
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ phase, durationMin, endAt, seconds: pausedSeconds } satisfies SavedTimer))
+    writeLocal(STORAGE_KEY, JSON.stringify({ phase, durationMin, endAt, seconds: pausedSeconds } satisfies SavedTimer))
   }, [phase, durationMin, endAt, pausedSeconds])
 
   // 同じ終了時刻で2回フェーズ終了しないための印（再描画の前に次のtickが来ても二重に完了しない）

@@ -1,12 +1,13 @@
 // タイマー終了の音。設定タブでON/OFFでき、選んだ値はこの端末に保存する
+import { readLocal, writeLocal } from './storage'
 const SOUND_KEY = 'pomo-slime:sound'
 
 export function isSoundOn(): boolean {
-  return localStorage.getItem(SOUND_KEY) !== 'off'
+  return readLocal(SOUND_KEY) !== 'off'
 }
 
 export function setSoundOn(on: boolean) {
-  localStorage.setItem(SOUND_KEY, on ? 'on' : 'off')
+  writeLocal(SOUND_KEY, on ? 'on' : 'off')
 }
 
 // 音の部品（AudioContext）はページに1つだけ作って使い回す（#319）。

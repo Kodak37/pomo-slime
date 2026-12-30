@@ -12,10 +12,34 @@
       {
         "allowConstantExport": true
       }
+    ],
+    "no-restricted-globals": [
+      "error",
+      { "name": "localStorage", "message": "保存できないブラウザで例外になります。lib/storage.ts の readLocal・writeLocal を使ってください（#347）" },
+      { "name": "sessionStorage", "message": "保存できないブラウザで例外になります。lib/storage.ts の readSession・writeSession を使ってください（#347）" }
+    ],
+    "no-restricted-properties": [
+      "error",
+      { "object": "window", "property": "localStorage", "message": "lib/storage.ts を使ってください（#347）" },
+      { "object": "window", "property": "sessionStorage", "message": "lib/storage.ts を使ってください（#347）" },
+      { "object": "globalThis", "property": "localStorage", "message": "lib/storage.ts を使ってください（#347）" },
+      { "object": "globalThis", "property": "sessionStorage", "message": "lib/storage.ts を使ってください（#347）" },
+      { "object": "self", "property": "localStorage", "message": "lib/storage.ts を使ってください（#347）" },
+      { "object": "self", "property": "sessionStorage", "message": "lib/storage.ts を使ってください（#347）" }
     ]
   },
+  "overrides": [
+    {
+      "files": ["src/lib/storage.ts", "src/demo/**", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "no-restricted-globals": "off",
+        "no-restricted-properties": "off"
+      }
+    }
+  ],
   "ignorePatterns": [
     "dist",
-    "dist-demo"
+    "dist-demo",
+    "dist-try"
   ]
 }
