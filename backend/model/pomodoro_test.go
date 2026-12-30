@@ -96,4 +96,49 @@ func TestStreakAndTodayCount(t *testing.T) {
 	if s.Streak != 0 {
 		t.Fatalf("1時間後: streak=%d, want 0", s.Streak)
 	}
+
+	// 間が空いてから次を始めても、集中しているあいだは0のまま（前の数を出さない、#334）
+	if _, _, err := StartPomodoro(context.Background(), uid, 25, ""); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = GetSlime(context.Background(), uid)
+	if s.Streak != 0 {
+		t.Fatalf("間が空いてから始めた集中中: streak=%d, want 0", s.Streak)
+	}
+}
+
+// 休憩のあと30分以内に始めたときは、集中しているあいだも前の数が出る（#334）
+func TestStreakShownWhileFocusingAfterBreak(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+
+	for i := 0; i < 2; i++ {
+		startedLongAgo(t, uid, 25)
+		if _, err := AddPomodoroCoins(context.Background(), uid); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 終えてから40分たった（表示の区切り30分は過ぎた）が、その20分後、つまり終えてから20分で始めていた
+	if _, err := db.DB.Exec(`UPDATE pomodoro_logs SET completed_at = completed_at - INTERVAL '40 minutes' WHERE user_id = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_started_at = NOW() - INTERVAL '20 minutes', pomodoro_planned_min = 25 WHERE user_id = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	s, err := GetSlime(context.Background(), uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Streak != 2 {
+		t.Fatalf("休憩のあと20分で始めた集中中: streak=%d, want 2", s.Streak)
+	}
+
+	// 終えてから31分あとに始めていたら、もう途切れている
+	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_started_at = NOW() - INTERVAL '9 minutes' WHERE user_id = $1`, uid); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = GetSlime(context.Background(), uid)
+	if s.Streak != 0 {
+		t.Fatalf("終えて31分後に始めた集中中: streak=%d, want 0", s.Streak)
+	}
 }

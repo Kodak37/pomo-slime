@@ -6,6 +6,7 @@ import (
 	"errors"
 	"pomodoro-slime/db"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -130,9 +131,10 @@ func GetSlime(ctx context.Context, userID string) (*Slime, error) {
 			CASE WHEN ld.last_done >= NOW() - make_interval(mins => `+petWindowSQL+`)
 				THEN GREATEST(0, `+petLimitSQL+` - pets_since_done) ELSE 0 END,
 			td.t_count, td.t_min, `+focusMinSQL+`,
-			-- 最後の完了から間が空いていれば連続は途切れている
-			CASE WHEN ld.last_done >= NOW() - INTERVAL '30 minutes'
-					OR s.pomodoro_started_at IS NOT NULL
+			-- 最後の完了から間が空いていれば連続は途切れている。
+			-- 進行中の回は、その開始が最後の完了から streakGap 以内のときだけ前の数を出す（終えたときの nextStreak と同じ区切り、#334）
+			CASE WHEN ld.last_done >= NOW() - make_interval(mins => `+streakGapSQL+`)
+					OR s.pomodoro_started_at <= ld.last_done + make_interval(mins => `+streakGapSQL+`)
 				THEN pomodoro_streak ELSE 0 END,
 			ld.last_done,
 			array_to_string(seen_forms, ','), array_to_string(seen_guests, ','),
@@ -194,6 +196,9 @@ func UpdateName(ctx context.Context, userID, name string) (*Slime, error) {
 // streakGap は「連続」とみなす、前回の完了から次の開始までの最大の間。
 // 5分休憩＋少しの余裕。これより空いたら連続は1からやり直し。
 const streakGap = 30 * time.Minute
+
+// streakGapSQL は GetSlime の SQL に埋める streakGap の分（表示と終えたときの計算で区切りをそろえる、#334）
+var streakGapSQL = strconv.Itoa(int(streakGap / time.Minute))
 
 // nextStreak は今回のポモドーロが何回目の連続かを返す純粋関数。
 // lastCompleted は前回の完了時刻（なければゼロ値）、startedAt は今回の開始時刻。
