@@ -2,6 +2,7 @@
 // Android の Chrome などでは、通知の許可は「許可」にできるのに、ページから new Notification(...) を呼ぶと
 // 「Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead.」の例外になる。
 // 以前はこの例外で集中の終わりの処理が止まり、その回が記録されなかった。ここで包んで、通知だけあきらめる。
+import { readLocal, writeLocal } from './storage'
 
 // この端末では new Notification が使えないと分かったら覚えておく（設定タブで「許可する」を出さないため）
 const UNUSABLE_KEY = 'pomo-slime:notification-unusable'
@@ -9,7 +10,7 @@ const UNUSABLE_KEY = 'pomo-slime:notification-unusable'
 export type NotifySupport = 'ok' | 'unsupported'
 
 function markUnusable() {
-  try { localStorage.setItem(UNUSABLE_KEY, '1') } catch { /* 保存できなくても続ける */ }
+  writeLocal(UNUSABLE_KEY, '1')
 }
 
 /** new Notification が「作れない」ことを示す例外か（Android の Chrome は TypeError を出す） */
@@ -24,9 +25,7 @@ function isConstructorUnusable(e: unknown): boolean {
  */
 export function notifySupport(): NotifySupport {
   if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'
-  try {
-    if (localStorage.getItem(UNUSABLE_KEY) === '1') return 'unsupported'
-  } catch { /* 読めなければ試す */ }
+  if (readLocal(UNUSABLE_KEY) === '1') return 'unsupported'
   if (Notification.permission === 'granted') return 'ok'
   try {
     const probe = new Notification('')
@@ -47,9 +46,7 @@ export function notifySupport(): NotifySupport {
 export function showNotification(title: string, options: NotificationOptions): boolean {
   if (typeof window === 'undefined' || !('Notification' in window)) return false
   if (Notification.permission !== 'granted') return false
-  try {
-    if (localStorage.getItem(UNUSABLE_KEY) === '1') return false
-  } catch { /* 読めなければ試す */ }
+  if (readLocal(UNUSABLE_KEY) === '1') return false
   try {
     new Notification(title, options)
     return true

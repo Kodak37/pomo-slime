@@ -13,7 +13,8 @@ async function start() {
   if (import.meta.env.VITE_TRY === '1' || (import.meta.env.VITE_DEMO === '1' && new URLSearchParams(location.search).has('try'))) {
     const { installTryClock, isolateStorage } = await import('./demo/tryClock')
     // 本番と同じドメインに置く /try だけ、保存する値を分ける（スクショCIのデモは別の場所で動くので分けない）
-    if (import.meta.env.VITE_TRY === '1') isolateStorage()
+    // 保存できないブラウザ（#347）では分けられないが、ページは開く
+    if (import.meta.env.VITE_TRY === '1') { try { isolateStorage() } catch { /* 保存できない */ } }
     const clock = installTryClock()
     const { TryPanel } = await import('./demo/TryPanel')
     tryPanel = <TryPanel clock={clock} />

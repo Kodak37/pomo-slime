@@ -3,6 +3,7 @@
 // 何もしないと全部のタブが「終わった」を送り、2つ目以降は「開始が記録されていない」と断られて、
 // 実際には数えられているのに「数えられませんでした」が出ていた。
 // ここでは、終わったときに送るタブを1つに決め、送ったタブの結果をほかのタブに伝える。
+import { localStore } from './storage'
 
 type LockManagerLike = {
   request(name: string, options: { ifAvailable: boolean }, cb: (lock: unknown) => unknown): Promise<unknown>
@@ -37,7 +38,7 @@ function claimByMark(endAt: number, storage: StorageLike): boolean {
  */
 export function claimDone(endAt: number, opts: { locks?: LockManagerLike; storage?: StorageLike; holdMs?: number } = {}): Promise<boolean> {
   const locks = 'locks' in opts ? opts.locks : defaultLocks()
-  const mark = () => claimByMark(endAt, opts.storage ?? localStorage)
+  const mark = () => claimByMark(endAt, opts.storage ?? localStore)
   if (!locks) return Promise.resolve(mark())
   const holdMs = opts.holdMs ?? HOLD_MS
   return new Promise(resolve => {

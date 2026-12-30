@@ -4,6 +4,7 @@
 import { unlocksFor } from '../lib/unlocks'
 import { calcGrowth, FOCUS_UNIT_MIN as U } from '../lib/care'
 import { GUESTS } from '../art/guests'
+import { writeLocal } from '../lib/storage'
 
 type Json = Record<string, unknown> | unknown[]
 
@@ -108,7 +109,7 @@ if (new URLSearchParams(location.search).get('decline')) {
 }
 // ?seen=all でずかんを全部見た状態にする
 if (new URLSearchParams(location.search).get('seen') === 'all') {
-  localStorage.setItem('pomo-slime:seen-forms', JSON.stringify([...Object.keys(CONDITION_STATE), ...Object.keys(GROWTH_WEEK)]))
+  writeLocal('pomo-slime:seen-forms', JSON.stringify([...Object.keys(CONDITION_STATE), ...Object.keys(GROWTH_WEEK)]))
 }
 
 // ?outfit=5 のように指定すると、その着せ替えを着た状態で始まる（帽子の見え方をスクショで見るため）
@@ -174,6 +175,17 @@ let loadFailed = 0
 const failLoad = (what: string) => failParam === what && loadFailed++ < LOAD_FAILS
 
 const STARTED_KEY = 'pomo-slime:demo-started'
+// 保存できないブラウザ（#347）でも仮サーバーが動くように、保存できないときはこのタブの中だけで覚える
+let startedMem: string | null = null
+function getStarted(): string | null {
+  try { return localStorage.getItem(STARTED_KEY) } catch { return startedMem }
+}
+function setStarted(v: string | null) {
+  try {
+    if (v === null) localStorage.removeItem(STARTED_KEY)
+    else localStorage.setItem(STARTED_KEY, v)
+  } catch { startedMem = v }
+}
 /** 進行中の回を、このブラウザではなく「ほかの端末」が始めたか（#242）。本物のサーバーと同じく、早すぎる終わりを断る */
 let startedElsewhere = !!new URLSearchParams(location.search).get('other')
 /**
@@ -182,9 +194,9 @@ let startedElsewhere = !!new URLSearchParams(location.search).get('other')
  * localStorage だけだと、ほぼ同時に送った2つのタブが両方とも「まだ」と読んでしまうことがあるため
  */
 async function takeStarted(): Promise<boolean> {
-  const id = localStorage.getItem(STARTED_KEY)
+  const id = getStarted()
   if (!id) return false
-  if (!navigator.locks) { localStorage.removeItem(STARTED_KEY); return true }
+  if (!navigator.locks) { setStarted(null); return true }
   return new Promise(resolve => {
     // 数えたタブは、開いている間ずっと印を持つ（同じ回をもう一度数えない）
     navigator.locks.request(`pomo-slime:demo-done:${id}`, { ifAvailable: true }, lock => {
@@ -238,7 +250,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done-lost' && doneLost) return ok({ error: 'pomodoro_not_started' }, 400)
   if (method === 'POST' && path === '/api/pomodoro/start') {
-    localStorage.setItem(STARTED_KEY, String(performance.timeOrigin + performance.now()))
+    setStarted(String(performance.timeOrigin + performance.now()))
     pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25)
     startedElsewhere = false
     Object.assign(s, { pomodoroStartedAt: new Date().toISOString(), pomodoroPlannedMin: pendingDuration })

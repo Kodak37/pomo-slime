@@ -5,6 +5,7 @@
 // 最後に、同じブラウザの2つのタブで開いて、終わったときに片方で「数えられませんでした」が出ないかも見る（#239）。
 // ほかの端末（PCとスマホなど）で集中中のときに「はじめる」を押すと確かめる窓が出るか、始めなおされた側に理由が出るかも見る（#242）。
 // スリープ明けでログインの合言葉が切れたまま終わったときに、取り直して数えられるかも見る（#256）。
+// 端末に保存できないブラウザ（Cookie をブロック）でも、開いて集中と休憩が使えるかも見る（#347）。
 // 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
 // 本番と同じ CSP（読み込んでよい場所の決まり、backend/csp.txt）をデモのページに付けて開き、違反が1件でも出たら落とす（#273）。
@@ -518,6 +519,74 @@ try {
     if (!(await p.evaluate(() => window.__beeps))) throw new Error('終わりの音が鳴っていない')
     await p.locator('.app-tab', { hasText: 'せってい' }).click()
     await p.getByText('✓ オン').waitFor({ timeout: 5_000 })
+    await c.close()
+  })
+
+  // 端末に保存できないブラウザ（#347）。Chrome で「すべての Cookie をブロック」にすると、localStorage・sessionStorage に
+  // 触れるだけで SecurityError になる。以前はこの例外で画面全体がエラーの画面になり、開けても はじめる で止まっていた。
+  // 覚えておけないのは仕方ないので、ホームが開き、集中と休憩が使えることを見る
+  await step('端末に保存できないブラウザでも、ホームが開き、25分たつと休憩になって、その回が数えられる（#347）', async () => {
+    const c = await newContext()
+    await c.addInitScript(() => {
+      for (const name of ['localStorage', 'sessionStorage']) {
+        Object.defineProperty(window, name, {
+          configurable: true,
+          get() { throw new DOMException(`Failed to read the '${name}' property from 'Window': Access is denied for this document.`, 'SecurityError') },
+        })
+      }
+    })
+    const p = await c.newPage()
+    const errors = []
+    p.on('pageerror', e => errors.push(e.message))
+    await p.goto(`${base}/`, { waitUntil: 'networkidle' })
+    // 保存できないので「見た」を覚えられず、初めての案内は毎回出る。とばしてホームへ
+    const skip = p.getByRole('button', { name: 'とばす' })
+    await skip.waitFor({ timeout: 10_000 })
+      .catch(async () => { throw new Error(`初めての案内が出ない（アプリが開けていない）: ${(await p.locator('body').innerText()).slice(0, 200)} / ${errors.join(' / ')}`) })
+    await skip.click()
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+      .catch(async () => { throw new Error(`はじめる で集中にならない（タブの名前: ${await p.title()}） / ${errors.join(' / ')}`) })
+    await c.clock.fastForward('25:00')
+    await p.waitForFunction(() => document.title.includes('休憩'), null, { timeout: 10_000 })
+      .catch(async () => { throw new Error(`休憩にならない（タブの名前: ${await p.title()}） / ${errors.join(' / ')}`) })
+    // 仮データは今日2回から始まる
+    await p.getByLabel('今日 3 回完了').waitFor({ timeout: 10_000 })
+      .catch(() => { throw new Error('今日の回数が増えていない（その回が記録されていない）') })
+    // せっていで目標と音を変えても止まらない（覚えられないだけ）
+    await p.locator('.app-tab', { hasText: 'せってい' }).click()
+    await p.getByRole('button', { name: '1回ふやす' }).click()
+    await p.getByRole('button', { name: '音を鳴らす', exact: false }).or(p.locator('.settings-switch[aria-pressed]')).first().click()
+    await p.screenshot({ path: 'e2e-result/347-no-storage.png' }).catch(() => {})
+    if (errors.length) throw new Error(`画面のエラー: ${errors.join(' / ')}`)
+    await c.close()
+  })
+
+  await step('ふだんのブラウザでは、目標・音・進めているタイマーが、再読み込みしても今までどおり残る（#347）', async () => {
+    const c = await newContext()
+    await c.addInitScript(() => { if (!sessionStorage.getItem('e2e-347')) { sessionStorage.setItem('e2e-347', '1'); localStorage.setItem('pomo-slime:onboarded', '1') } })
+    const p = await c.newPage()
+    p.on('pageerror', e => pageErrors.push(`保存の残り（#347）: ${e.message}`))
+    await p.goto(`${base}/`, { waitUntil: 'networkidle' })
+    await p.locator('.app-tab', { hasText: 'せってい' }).click()
+    await p.getByRole('button', { name: '1回ふやす' }).click()
+    await p.getByText('5 回', { exact: true }).waitFor({ timeout: 5_000 })
+    await p.locator('.settings-switch[aria-pressed]').click()
+    await p.locator('.settings-switch[aria-pressed="false"]').waitFor({ timeout: 5_000 })
+    await p.reload({ waitUntil: 'networkidle' })
+    // 集中している間は ほかのタブに移れないので、目標と音は始める前に見る
+    await p.locator('.app-tab', { hasText: 'せってい' }).click()
+    await p.getByText('5 回', { exact: true }).waitFor({ timeout: 5_000 })
+      .catch(() => { throw new Error('再読み込みで1日の目標が4回にもどった') })
+    if (!(await p.locator('.settings-switch[aria-pressed="false"]').count())) throw new Error('再読み込みで音が ON にもどった')
+    await p.screenshot({ path: 'e2e-result/347-kept-after-reload.png' }).catch(() => {})
+    await p.locator('.app-tab', { hasText: 'ホーム' }).click()
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    await p.reload({ waitUntil: 'networkidle' })
+    // 進めているタイマーが続いている
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 10_000 })
+      .catch(async () => { throw new Error(`再読み込みでタイマーの続きが消えた（タブの名前: ${await p.title()}）`) })
     await c.close()
   })
 
