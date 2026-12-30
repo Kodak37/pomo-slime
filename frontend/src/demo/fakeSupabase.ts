@@ -1,8 +1,9 @@
 // デモモード専用の、Supabase Auth の最小限の偽物。
 // URLに ?demo=logged-out を付けるとログイン前の画面になる。
-import type { Session, SupabaseClient } from '@supabase/supabase-js'
+import type { Session } from '@supabase/auth-js'
+import type { SupabaseAuth } from '../lib/supabase'
 
-export function createFakeSupabase(): SupabaseClient {
+export function createFakeSupabase(): SupabaseAuth {
   const loggedOut = new URLSearchParams(window.location.search).get('demo') === 'logged-out'
   let session: Session | null = loggedOut ? null : ({
     access_token: 'demo-token', refresh_token: 'demo', expires_in: 3600, token_type: 'bearer',
@@ -27,5 +28,5 @@ export function createFakeSupabase(): SupabaseClient {
     signInWithOAuth: async () => ({ data: {}, error: { message: 'デモモードではログインできません' } }),
     signOut: async () => { session = null; listeners.forEach(cb => cb('SIGNED_OUT', null)); return { error: null } },
   }
-  return { auth } as unknown as SupabaseClient
+  return { auth } as unknown as SupabaseAuth
 }

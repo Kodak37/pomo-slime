@@ -66,3 +66,50 @@ describe('freshAccessToken（#256）', () => {
     await expect(freshAccessToken(fakeAuth('old', null).sb, 'old')).resolves.toBeNull()
   })
 })
+
+describe('ログインの部品だけを作る（#353）', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('保存先の名前は、前の createClient と同じ sb-<プロジェクト>-auth-token', async () => {
+    const { authStorageKey } = await import('./supabase')
+    expect(authStorageKey('https://abcdefghijklmnop.supabase.co')).toBe('sb-abcdefghijklmnop-auth-token')
+    expect(authStorageKey('https://abcdefghijklmnop.supabase.co/')).toBe('sb-abcdefghijklmnop-auth-token')
+  })
+
+  it('作ったログインの部品は、その名前・auth/v1・apikey を使う', async () => {
+    const { createAuthClient } = await import('./supabase')
+    const { AuthClient } = await import('@supabase/auth-js')
+    const { auth } = createAuthClient(AuthClient, 'https://abcdefghijklmnop.supabase.co', 'anon-key')
+    const a = auth as unknown as { storageKey: string; url: string; headers: Record<string, string>; persistSession: boolean; autoRefreshToken: boolean; detectSessionInUrl: boolean; flowType: string }
+    expect(a.storageKey).toBe('sb-abcdefghijklmnop-auth-token')
+    expect(a.url).toBe('https://abcdefghijklmnop.supabase.co/auth/v1')
+    expect(a.headers).toMatchObject({ apikey: 'anon-key', Authorization: 'Bearer anon-key' })
+    expect([a.persistSession, a.autoRefreshToken, a.detectSessionInUrl, a.flowType]).toEqual([true, true, true, 'implicit'])
+  })
+
+  it('前から保存されているログインを、そのまま読む（ログアウトにならない）', async () => {
+    // ブラウザの代わり。localStorage に、前の版が保存したのと同じ名前・形でログインを置いておく
+    const store = new Map<string, string>()
+    const localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v) },
+      removeItem: (k: string) => { store.delete(k) },
+    }
+    vi.stubGlobal('localStorage', localStorage)
+    vi.stubGlobal('window', { localStorage, location: { href: 'https://pomo-slime.example/' }, addEventListener() {}, removeEventListener() {} })
+    vi.stubGlobal('document', { visibilityState: 'visible', addEventListener() {}, removeEventListener() {} })
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600
+    store.set('sb-abcdefghijklmnop-auth-token', JSON.stringify({
+      access_token: 'saved-token', refresh_token: 'r', token_type: 'bearer', expires_in: 3600, expires_at: expiresAt,
+      user: { id: 'u1', aud: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '' },
+    }))
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('通信しないはず')))
+
+    const { createAuthClient } = await import('./supabase')
+    const { AuthClient } = await import('@supabase/auth-js')
+    const { auth } = createAuthClient(AuthClient, 'https://abcdefghijklmnop.supabase.co', 'anon-key')
+    const { data } = await auth.getSession()
+    expect(data.session?.access_token).toBe('saved-token')
+    await auth.stopAutoRefresh()
+  })
+})
