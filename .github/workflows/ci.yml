@@ -90,22 +90,31 @@ jobs:
           (npx vite preview --outDir dist-demo --port 4173 --strictPort >/dev/null 2>&1 &)
           for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
       - name: Playwright を用意
+        id: tools
         run: |
           mkdir -p tools
-          cp .github/scripts/e2e.mjs tools/
+          cp .github/scripts/e2e.mjs .github/scripts/a11y.mjs tools/
           cd tools
           npm init -y >/dev/null
-          npm install --no-save playwright@1.63.0
+          npm install --no-save playwright@1.63.0 @axe-core/playwright@4.14.1
           npx playwright install --with-deps chromium
       - name: 集中 → 休憩 → 話しかける → きせかえ・へや・ずかん・きろく・せってい
         working-directory: tools
         run: BASE_URL=http://localhost:4173 CSP_FILE=../backend/csp.txt node e2e.mjs
+      # 主な画面のアクセシビリティ（コントラスト・ボタンの名前など）を axe-core で調べる（#283）
+      # 流れのテストが落ちても、こちらは調べる（どちらの結果も1回で見られるように）
+      - name: アクセシビリティ（serious・critical が0件）
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        working-directory: tools
+        run: BASE_URL=http://localhost:4173 node a11y.mjs
       - name: 失敗したときの画面を残す
         if: failure()
         uses: actions/upload-artifact@v5
         with:
           name: e2e-result
-          path: tools/e2e-result/
+          path: |
+            tools/e2e-result/
+            tools/a11y-result/
 
   backend:
     name: バックエンド（build・vet・staticcheck・gofmt・test）
