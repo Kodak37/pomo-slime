@@ -260,10 +260,24 @@ try {
       } catch {
         throw new Error(`?fail=${what}: 「もう一度」が出ない`)
       }
+      // 開いたときに「もう一度」へフォーカスが来ていて、キーボードですぐ押せるか（#307）
+      if (!await retry.evaluate(b => b === document.activeElement)) throw new Error(`?fail=${what}: 「もう一度」にフォーカスが来ていない`)
       await retry.click()
       await p.getByRole('button', { name: /はじめる/ }).first().waitFor({ timeout: 10_000 })
       await p.close()
     }))
+  })
+
+  // 画面の表示に失敗したとき（#150）。?crash=1 はデモで描画をわざと失敗させる。
+  // 「読み込みなおす」にフォーカスが来ていて、キーボードですぐ押せるか（#307）
+  await step('表示に失敗した画面で「読み込みなおす」にフォーカスが来る（#307）', async () => {
+    const p = await ctx.newPage()
+    await p.goto(`${base}/?crash=1`)
+    const reload = p.getByRole('button', { name: '読み込みなおす' })
+    await reload.waitFor({ timeout: 10_000 })
+    if (!await reload.evaluate(b => b === document.activeElement)) throw new Error('「読み込みなおす」にフォーカスが来ていない')
+    if (await p.locator('main').count() !== 1) throw new Error('「主な中身」（main）が1つではない')
+    await p.close()
   })
 
   // 同じブラウザの2つのタブで開いているとき（#239）。以前は両方のタブが「終わった」を送り、

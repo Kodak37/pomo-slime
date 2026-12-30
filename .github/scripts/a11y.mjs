@@ -62,6 +62,11 @@ const SCREENS = [
     await p.locator('.app-tab', { hasText: 'せってい' }).click()
     await p.getByRole('button', { name: 'ホームへ' }).waitFor({ timeout: 10_000 })
   } },
+  // ホームまで行かない画面（#307）。仮サーバーの ?fail=slime は、開いたときの読み込みを自動の送り直し（約30秒）が全部終わるまで落とす
+  { name: '読み込み中（送り直している間）', query: '?fail=slime', noHome: true, open: p => p.locator('.load-sub').waitFor({ timeout: 10_000 }) },
+  { name: '読み込みに失敗した画面', query: '?fail=slime', noHome: true, open: p => p.getByRole('button', { name: 'もう一度' }).waitFor({ timeout: 60_000 }) },
+  // ?crash=1 はデモで描画をわざと失敗させる（#150）
+  { name: '表示に失敗した画面', query: '?crash=1', noHome: true, open: p => p.getByRole('button', { name: '読み込みなおす' }).waitFor({ timeout: 10_000 }) },
 ]
 
 const failures = []
@@ -71,7 +76,7 @@ for (const s of SCREENS) {
   const page = await newPage({ onboarded: s.onboarded ?? true })
   try {
     await page.goto(`${base}/${s.query ?? ''}`, { waitUntil: 'networkidle' })
-    if (s.name !== 'ログイン画面' && s.name !== '使い方') await startButton(page).waitFor({ timeout: 10_000 })
+    if (s.name !== 'ログイン画面' && s.name !== '使い方' && !s.noHome) await startButton(page).waitFor({ timeout: 10_000 })
     await s.open(page)
     // 出てくる動き（フェードなど）が終わってから調べる。途中だと色が薄く、コントラストを低く測ってしまう
     await page.waitForTimeout(800)
