@@ -92,4 +92,16 @@ jobs:
           cache "$js" immutable
           cache /slime/idle.gif "max-age=86400"
           cache /manifest.webmanifest "max-age=86400"
+          # 検索に出す・出さないの印（#359）。robots.txt は文字のファイルで、本物のページは止めない。
+          # ためし用ページ（/try/）だけ noindex（HTML の印と X-Robots-Tag）。本物（/）には付けない
+          rt=$(curl -sS -D /tmp/rh -o /tmp/robots --max-time 60 -w '%{http_code}' "$SITE/robots.txt")
+          rct=$(tr -d '\r' < /tmp/rh | grep -i '^content-type:' | head -1)
+          if [ "$rt" = 200 ] && echo "$rct" | grep -qi 'text/plain' && grep -q '^User-agent:' /tmp/robots; then echo "/robots.txt は文字のファイルで届く（$rct）"; else echo "/robots.txt がおかしい: $rt $rct"; ok=false; fi
+          if grep -qE '^Disallow: /\s*$' /tmp/robots; then echo "robots.txt が全部を止めている"; ok=false; fi
+          top=$(curl -s --max-time 60 "$SITE/")
+          if echo "$top" | grep -q 'name="robots"'; then echo "本物のページに robots の印がある（検索に出なくなる）"; ok=false; else echo "本物のページに noindex はない"; fi
+          echo "$top" | grep -q 'rel="canonical" href="https://pomo-slime.onrender.com/"' && echo "本物のページに canonical がある" || { echo "本物のページに canonical がない"; ok=false; }
+          if curl -sS -D - -o /dev/null --max-time 60 "$SITE/" | grep -qi '^x-robots-tag:'; then echo "本物のページに X-Robots-Tag が付いている"; ok=false; fi
+          if curl -s --max-time 60 "$SITE/try/" | grep -q 'name="robots" content="noindex"'; then echo "/try/ の HTML に noindex がある"; else echo "/try/ の HTML に noindex がない"; ok=false; fi
+          if curl -sS -D - -o /dev/null --max-time 60 "$SITE/try/" | tr -d '\r' | grep -qi '^x-robots-tag: noindex'; then echo "/try/ に X-Robots-Tag: noindex がある"; else echo "/try/ に X-Robots-Tag: noindex がない"; ok=false; fi
           $ok || { echo "::error::本番の確認に失敗しました"; exit 1; }

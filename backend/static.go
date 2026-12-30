@@ -53,6 +53,17 @@ func spaHandler(dist string) http.Handler {
 	})
 }
 
+// noindex は返事に「検索に出さない」印（X-Robots-Tag）を付ける（#359）。
+// ためし用ページは仮のデータで動くので、本物のページと並んで検索に出ないようにする。
+// HTML の <meta name="robots">（vite.config.ts）と二重にしているのは、HTML でないファイルにも効かせるため。
+// robots.txt で /try/ を止めないのは、止めるとこの印が読まれなくなるから（frontend/public/robots.txt）
+func noindex(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Robots-Tag", "noindex")
+		h.ServeHTTP(w, r)
+	})
+}
+
 // mountStatic は画面のファイルを配る。tryDist があれば /try/ に「ためし用ページ」（#184）を置く。
 // ためし用ページは仮のデータだけで動く別のビルドで、サーバーのAPIもDBも使わない
 func mountStatic(r chi.Router, dist, tryDist string) {
@@ -60,7 +71,7 @@ func mountStatic(r chi.Router, dist, tryDist string) {
 		r.Get("/try", func(w http.ResponseWriter, req *http.Request) {
 			http.Redirect(w, req, "/try/", http.StatusMovedPermanently)
 		})
-		r.Handle("/try/*", http.StripPrefix("/try", spaHandler(tryDist)))
+		r.Handle("/try/*", noindex(http.StripPrefix("/try", spaHandler(tryDist))))
 	}
 	if _, err := os.Stat(dist); err == nil {
 		r.Handle("/*", spaHandler(dist))
