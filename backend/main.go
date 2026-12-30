@@ -2,9 +2,9 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log"
 	"mime"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -89,24 +89,22 @@ func main() {
 		port = "8080"
 	}
 	srv := newServer(":"+port, r)
+	ln, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	// Render は入れ替え（再デプロイ）のとき SIGTERM を送る。受けたら新しい接続を止め、
-	// 処理中のリクエスト（ポモドーロ完了の送信など）が終わるまで少し待ってから閉じる（#226）
+	// 処理中のリクエスト（ポモドーロ完了の送信など）の返事が返るまで待ってから閉じる（#226・#323）
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
-	go func() {
-		<-ctx.Done()
-		log.Println("止める合図を受けた。処理中のリクエストを待って閉じる")
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
-			log.Println("閉じるのに失敗:", err)
-		}
-	}()
 
 	log.Printf("サーバー起動: http://localhost:%s\n", port)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
+	if err := runServer(ctx, srv, ln, shutdownGrace); err != nil {
+		log.Println("閉じるときにエラー:", err)
+	}
+	if err := db.DB.Close(); err != nil {
+		log.Println("DBを閉じるのに失敗:", err)
 	}
 	log.Println("サーバーを閉じた")
 }
