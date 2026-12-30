@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react'
-import type { Session } from '@supabase/supabase-js'
+import type { Session } from '@supabase/auth-js'
 import { PomodoroTimer } from './components/PomodoroTimer'
 import { THEMES } from './components/RoomSettings'
 import { AuthPage } from './components/AuthPage'
