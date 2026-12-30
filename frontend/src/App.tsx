@@ -435,7 +435,7 @@ export default function App() {
       </header>
 
       {/* タブ（スマホでも1列に収まるよう、狭い画面ではアイコンの下に文字を出す） */}
-      <nav className="app-tabs">
+      <nav className="app-tabs" aria-label="画面の切り替え">
         {TABS.map(t => {
           const active = tab === t.id
           const locked = timerRunning && t.id !== 'home'
@@ -452,6 +452,9 @@ export default function App() {
         })}
       </nav>
 
+      {/* 主な中身（#287）。読み上げで「主な中身へ飛ぶ」ができるよう、上の帯・タブの並びと分ける。
+          見た目は変えないため、main には飾りを付けない（中の要素がこれまでどおり並ぶ） */}
+      <main>
       {/* 通知 */}
       {/* 読み上げソフトに伝わるよう、枠は常に置いておき、中身だけ入れ替える（#115） */}
       <div role="status" aria-live="polite">
@@ -574,6 +577,7 @@ export default function App() {
           </Suspense>
         )}
       </div>
+      </main>
     </div>
   )
 }
