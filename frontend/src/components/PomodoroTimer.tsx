@@ -284,7 +284,9 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
       {/* 集中中だけ、終わったら何の世話になるかを小さく出す（#147）。スライムの絵は出さない */}
       {running && isWork && promise && <div className="timer-promise">{promise}</div>}
 
-      <div className="timer-bar" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={elapsed}>
+      {/* 読み上げでも何の進み具合か分かるよう、名前と残り時間を付ける（#283） */}
+      <div className="timer-bar" role="progressbar" aria-label={isWork ? '作業の進み具合' : '休憩の進み具合'}
+        aria-valuemin={0} aria-valuemax={total} aria-valuenow={elapsed} aria-valuetext={`のこり ${minutes}分${secs}秒`}>
         {Array.from({ length: segments }).map((_, i) => (
           <div key={i} className={`pixel-seg ${i < filled ? 'is-on' : ''}`} />
         ))}
@@ -309,7 +311,8 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
 
       <div className="timer-today">
         <span className="timer-label">今日</span>
-        <span className="tomatoes" aria-label={`今日 ${todayCount} 回完了`}>
+        {/* 名前（aria-label）は役割のある要素にしか付けられないので、絵としてまとめる（#283） */}
+        <span className="tomatoes" role="img" aria-label={`今日 ${todayCount} 回完了`}>
           {Array.from({ length: slots }).map((_, i) => (
             <span key={i} className={i < todayCount ? 'tomato is-done' : 'tomato'}><Icon name="tomato" size={16} /></span>
           ))}

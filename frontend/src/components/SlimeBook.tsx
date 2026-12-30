@@ -25,7 +25,8 @@ export function SlimeBook({ bodyColor, starColor = '', serverSeen, serverGuests 
         <div className="book-title">スライムずかん <span className="book-count">{count} / {FORM_BOOK.length}</span></div>
         <button onClick={onClose} className="pixel-btn btn-ghost wd-close">✕ とじる</button>
       </div>
-      <div className="book-grid">
+      {/* 一覧はスクロールするので、キーボードでも入って矢印キーで動かせるようにする（#283） */}
+      <div className="book-grid" tabIndex={0} role="region" aria-label="ずかんの一覧">
         {FORM_BOOK.map(f => {
           const known = seen.has(f.form)
           const art = formArt(f.form, true)
