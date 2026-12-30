@@ -14,6 +14,7 @@ import { apiJson, setAuthToken, notifyError, onNotify, withRetry, ApiError, STAR
 import type { Look } from './lib/look'
 import { claimDone, announceDone, waitForDone, listenForDone } from './lib/tabSync'
 import { rememberStart, lastStart, runningElsewhere, restartedElsewhere } from './lib/otherDevice'
+import { switchOwner } from './lib/accountSwitch'
 import './index.css'
 import { Icon } from './art/Icon'
 import type { IconName } from './art/icons'
@@ -126,6 +127,24 @@ export default function App() {
   // 「もう一度」で設定の読み込みからやりなおすための番号
   const [initTry,      setInitTry]      = useState(0)
 
+  // ログインの状態が変わった。別の人が入ったら、前の人の値（タイマー・ずかんなど）を消してから画面に出す（#340）。
+  // タイマーは画面に出たときにこの端末の値を読むので、setSession より前に消す
+  function acceptSession(s: Session | null) {
+    if (s) {
+      setAuthToken(s.access_token)
+      if (switchOwner(s.user.id)) {
+        setSlime(null)
+        setLook(null)
+        setTab('home')
+        welcomed.current = false
+      }
+    } else {
+      setAuthToken('')
+    }
+    setSession(s)
+    setAuthReady(true)
+  }
+
   // Supabase初期化 + 認証状態の監視。失敗したら少し待って送り直す（#213）
   useEffect(() => {
     let cancelled = false
@@ -135,17 +154,9 @@ export default function App() {
       setLoadSlow(false)
       sb.auth.getSession().then(({ data }) => {
         if (cancelled) return
-        const s = data.session
-        if (s) setAuthToken(s.access_token)
-        setSession(s)
-        setAuthReady(true)
+        acceptSession(data.session)
       })
-      const { data } = sb.auth.onAuthStateChange((_event, s) => {
-        if (s) setAuthToken(s.access_token)
-        else setAuthToken('')
-        setSession(s)
-        setAuthReady(true)
-      })
+      const { data } = sb.auth.onAuthStateChange((_event, s) => acceptSession(s))
       unsubscribe = () => data.subscription.unsubscribe()
     }, e => {
       if (cancelled) return

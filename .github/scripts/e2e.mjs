@@ -630,6 +630,43 @@ try {
     await c.close()
   })
 
+  // 同じブラウザで別のアカウントに入ったとき（#340）。以前は前の人のタイマーが続きから動き、ずかんにも前の人の姿が並んでいた。
+  // デモの人（demo-user）とはちがう人が最後に入っていた端末にして開き、前の人の値が消えていることを見る。
+  // 同じ人が入り直したときに残ることは、上の「再読み込みしても残る（#347）」で見ている
+  await step('前に別の人が入っていた端末では、前の人のタイマーとずかんが残っていない（#340）', async () => {
+    const c = await newContext()
+    await c.addInitScript(() => {
+      if (sessionStorage.getItem('e2e-340')) return
+      sessionStorage.setItem('e2e-340', '1')
+      localStorage.setItem('pomo-slime:onboarded', '1')
+      localStorage.setItem('pomo-slime:owner', 'someone-else')
+      localStorage.setItem('pomo-slime:timer', JSON.stringify({ phase: 'work', durationMin: 25, endAt: Date.now() + 20 * 60_000, seconds: 0 }))
+      localStorage.setItem('pomo-slime:seen-forms', JSON.stringify(['nonbiri', 'zzz-prev-person']))
+    })
+    const p = await c.newPage()
+    p.on('pageerror', e => pageErrors.push(`別の人（#340）: ${e.message}`))
+    await p.goto(`${base}/`, { waitUntil: 'networkidle' })
+    await p.getByRole('button', { name: /はじめる/ }).first().waitFor({ timeout: 10_000 })
+    if ((await p.title()).includes('作業')) throw new Error('前の人のタイマーが続きから動いている')
+    const left = await p.evaluate(() => ({
+      owner: localStorage.getItem('pomo-slime:owner'),
+      timer: localStorage.getItem('pomo-slime:timer'),
+      seen: localStorage.getItem('pomo-slime:seen-forms') ?? '',
+      onboarded: localStorage.getItem('pomo-slime:onboarded'),
+    }))
+    if (left.owner !== 'demo-user') throw new Error(`入った人が覚えられていない: ${left.owner}`)
+    if (left.seen.includes('zzz-prev-person')) throw new Error('前の人のずかんが残っている')
+    if (left.timer && JSON.parse(left.timer).endAt) throw new Error(`前の人のタイマーが残っている: ${left.timer}`)
+    if (left.onboarded !== '1') throw new Error('端末の設定（初めての案内を見たか）まで消えた')
+    // 入ったあとは自分の値として残る
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    await p.reload({ waitUntil: 'networkidle' })
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 10_000 })
+      .catch(async () => { throw new Error(`入り直したら自分のタイマーが消えた（タブの名前: ${await p.title()}）`) })
+    await c.close()
+  })
+
   await step('画面のエラーが出ていない', async () => {
     if (pageErrors.length) throw new Error(pageErrors.join('\n'))
   })

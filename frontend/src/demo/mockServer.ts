@@ -25,7 +25,8 @@ const state = {
     petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
     // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり、#106）
     // ?pet=1 のときは2分前に終えたことにする（触れ合える10分の中、#176）
-    lastDoneAt: minutesAgo(new URLSearchParams(location.search).get('pet') ? 2 : Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 40) as string | null,
+    // ふつうは20分前に終えたことにする（連続2回がまだ続いている30分の中、#334）
+    lastDoneAt: minutesAgo(new URLSearchParams(location.search).get('pet') ? 2 : Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 20) as string | null,
     // ずかん（#118）: アカウントに残っている、これまでに見た姿
     seenForms: ['nonbiri', 'round', 'hungry'] as string[],
     // おきゃくさん（#136）: 今日3回集中すると来る。?today=3 で来ている状態から始まる
@@ -206,6 +207,21 @@ async function takeStarted(): Promise<boolean> {
   })
 }
 
+// 連続は、前に終えてから30分より空けて始めると途切れる（サーバーの streakGap・nextStreak と同じ、backend/model/slime.go、#334）
+const STREAK_GAP_MS = 30 * 60_000
+function nextStreak(prev: number, lastDoneAt: string | null, startedAt: string | null): number {
+  if (!lastDoneAt || !startedAt || Date.parse(startedAt) - Date.parse(lastDoneAt) > STREAK_GAP_MS) return 1
+  return prev + 1
+}
+// 画面に出す連続（サーバーの GetSlime と同じ）。終えて30分以内か、進行中の回がその30分以内に始まっていれば前の数、ほかは0
+function shownStreak(s: { streak: number; lastDoneAt: string | null; pomodoroStartedAt: string | null }): number {
+  if (!s.lastDoneAt) return 0
+  const last = Date.parse(s.lastDoneAt)
+  if (Date.now() - last <= STREAK_GAP_MS) return s.streak
+  if (s.pomodoroStartedAt && Date.parse(s.pomodoroStartedAt) - last <= STREAK_GAP_MS) return s.streak
+  return 0
+}
+
 function route(method: string, path: string, body: Record<string, unknown>): Response {
   decay()
   const s = Object.assign(state.slime, { unlocks: unlocksFor(Math.floor(state.slime.focusMin / U)) })
@@ -213,7 +229,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/config'  && failLoad('config')) return ok({ error: 'internal' }, 503)
   if (method === 'GET'  && path === '/api/slime'   && failLoad('slime'))  return ok({ error: 'internal' }, 503)
   if (method === 'GET'  && path === '/api/config')  return ok({ supabaseUrl: 'https://demo.invalid', supabaseKey: 'demo' })
-  if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); visitGuest(); return ok(s) }
+  if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); visitGuest(); return ok({ ...s, streak: shownStreak(s) }) }
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
   if (method === 'GET'  && path === '/api/logs/summary') return ok(logSummary())
   if (method === 'GET'  && path === '/api/outfits') return ok(state.outfits)
@@ -243,7 +259,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   }
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
-  if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(s) }
+  if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok({ ...s, streak: shownStreak(s) }) }
   // 送信の失敗を試す（#205）。?fail=start: 始めがずっと失敗 / ?fail=done: 終わりがずっと失敗 /
   // ?fail=done-lost: 終わりの1回目はサーバーで数えたのに返事が届かない（送り直すと「開始記録がない」）
   if (method === 'POST' && path === '/api/pomodoro/start' && failParam === 'start') return ok({ error: 'internal' }, 503)
@@ -259,7 +275,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   // ほかの端末で始めなおされたあとに、こちらの回が終わった（#242）。本物のサーバーは開始からの時間で断る
   if (method === 'POST' && path === '/api/pomodoro/done' && startedElsewhere && s.pomodoroStartedAt && s.pomodoroPlannedMin
     && Date.now() - Date.parse(s.pomodoroStartedAt) < s.pomodoroPlannedMin * 60_000 - 30_000) return ok({ error: 'pomodoro_too_early' }, 400)
-  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; startedElsewhere = false; Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null }); s.pomodoroCount += 1; s.todayCount += 1; s.streak += 1; 
+  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; startedElsewhere = false; s.streak = nextStreak(s.streak, s.lastDoneAt, s.pomodoroStartedAt); Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null }); s.pomodoroCount += 1; s.todayCount += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight, pendingDuration)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
     // 集中した分だけ数える（#265）。サーバーと同じく60分で頭打ち
@@ -276,10 +292,10 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     // 時刻は new Date()（ためし用ページでは早送りした時計）で作り、きろくの「今日」の判定とそろえる
     state.logs.unshift({ id: Math.max(0, ...state.logs.map(l => l.id)) + 1, durationMin: pendingDuration, coinsEarned: 10, completedAt: new Date().toISOString(), care: pendingCare as typeof state.logs[number]['care'] })
     if (failParam === 'done-lost' && !doneLost) { doneLost = true; return ok({ error: 'internal' }, 503) }
-    return ok(s) }
+    return ok({ ...s, streak: shownStreak(s) }) }
   if (method === 'POST' && path === '/api/pet') {
     if (s.petsLeft <= 0) return ok({ error: 'pet_not_now' }, 409)
-    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); touch(); return ok(s)
+    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); touch(); return ok({ ...s, streak: shownStreak(s) })
   }
   if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/equip$/))) {
     const id = Number(m[1])

@@ -48,7 +48,7 @@ func main() {
 	// mainマージ後のデプロイ確認（.github/workflows/deploy-check.yml）で使う。認証不要
 	r.Get("/api/version", versionHandler)
 
-	// DBまで届くかの確認（認証不要）。
+	// DBまで届くかと、ログインの鍵を持っているかの確認（認証不要、鍵は #324）。
 	// Supabaseの無料プロジェクトは7日ほど使われないと一時停止し、本番が起動できなくなる
 	// （2026-12-24に実際に起きた）。.github/workflows/keep-alive.yml が毎日これを呼んで
 	// DBに軽いクエリを流し、一時停止を防ぐ。
@@ -122,17 +122,31 @@ func versionHandler(w http.ResponseWriter, r *http.Request) {
 	handler.WriteJSON(w, http.StatusOK, map[string]string{"commit": os.Getenv("RENDER_GIT_COMMIT")})
 }
 
-// healthHandler は DB まで届くかを確かめて返す（認証不要）
+// healthHandler は DB まで届くかと、ログインの鍵を持っているかを確かめて返す（認証不要）
 func healthHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
 	var one int
-	if err := db.DB.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
-		log.Println("health: DBに届かない:", err)
-		handler.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "db_unreachable"})
-		return
+	dbErr := db.DB.QueryRowContext(ctx, "SELECT 1").Scan(&one)
+	if dbErr != nil {
+		log.Println("health: DBに届かない:", dbErr)
 	}
-	handler.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	status, body := healthStatus(dbErr, handler.AuthReady())
+	handler.WriteJSON(w, status, map[string]string{"status": body})
+}
+
+// healthStatus は health の返事を決める。
+//   - DB に届かない → 503 db_unreachable
+//   - ログインの鍵がない → 503 auth_keys_missing（#324）。未ログインの 401 は鍵がなくても返るので、
+//     本番確認（deploy-check.yml）はこちらで「ログインが動く」ことを確かめる
+func healthStatus(dbErr error, authReady bool) (int, string) {
+	if dbErr != nil {
+		return http.StatusServiceUnavailable, "db_unreachable"
+	}
+	if !authReady {
+		return http.StatusServiceUnavailable, "auth_keys_missing"
+	}
+	return http.StatusOK, "ok"
 }
 
 // newServer は待ち時間の上限つきのサーバーを作る（#226）。
