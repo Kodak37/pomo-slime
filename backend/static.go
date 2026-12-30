@@ -11,6 +11,9 @@ import (
 // swPath は通知用の Service Worker の場所（frontend/public/sw.js、#350）
 const swPath = "/sw.js"
 
+// publicFileCache は名前に中身の印がないファイル（frontend/public の絵・アイコンなど）のキャッシュの指定（#356）
+const publicFileCache = "public, max-age=86400"
+
 // spaHandler はフロントエンドのビルド結果を配信する。
 //   - ないパスには index.html を返す（画面の行き先はフロント側で決めるため）
 //   - ただし /assets/ の下でないファイルには 404 を返す（#150）。
@@ -19,6 +22,10 @@ const swPath = "/sw.js"
 //   - index.html はキャッシュさせない（毎回、今の版のファイル名を知るため）。/assets/ は名前が中身で変わるので長くキャッシュしてよい
 //   - /sw.js（通知用の Service Worker、#350）もキャッシュさせない（新しい版がすぐ使われるように）。
 //     ないときは index.html ではなく 404 を返す（HTML を Service Worker として読ませない）
+//   - それ以外のファイル（/slime/ のスライムの絵、/app/ のアイコン、og.png・favicon.svg・manifest.webmanifest など）は
+//     1日キャッシュさせる（#356）。指定がないとブラウザの勝手な判断になり、開くたびに約1.9MBの絵を取り直すことがある。
+//     名前に中身の印がないので immutable にはしない（絵を変えたら1日以内に届く）
+//   - 圧縮（br・gzip）はサーバーではしない。本番は Render の手前（Cloudflare）が文字のファイルを brotli で圧縮して送っている（#356 で確かめた）
 func spaHandler(dist string) http.Handler {
 	fileServer := http.FileServer(http.Dir(dist))
 	index := filepath.Join(dist, "index.html")
@@ -39,6 +46,8 @@ func spaHandler(dist string) http.Handler {
 			w.Header().Set("Cache-Control", "no-cache")
 		} else if strings.HasPrefix(clean, "/assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else {
+			w.Header().Set("Cache-Control", publicFileCache)
 		}
 		fileServer.ServeHTTP(w, r)
 	})
