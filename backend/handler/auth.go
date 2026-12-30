@@ -33,13 +33,15 @@ func InitAuth() error {
 
 func AuthMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		tokenStr := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if tokenStr == "" {
+		tokenStr, ok := bearerToken(r.Header.Get("Authorization"))
+		if !ok {
 			writeErrorCode(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
 		claims := jwt.MapClaims{}
-		_, err := jwt.ParseWithClaims(tokenStr, claims, jwks.Keyfunc)
+		// 期限（exp）のないトークンは断る。golang-jwt は指定しないと exp を必須にしない（#337）。
+		// Supabase のログインのトークンにはいつも期限が付いているので、ふつうのログインは困らない
+		_, err := jwt.ParseWithClaims(tokenStr, claims, jwks.Keyfunc, jwt.WithExpirationRequired())
 		if err != nil {
 			writeErrorCode(w, http.StatusUnauthorized, "unauthorized")
 			return
@@ -58,6 +60,18 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		ctx = context.WithValue(ctx, emailVerifiedKey, emailVerifiedFromClaims(claims))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+// bearerToken は Authorization の「Bearer トークン」からトークンを取り出す。
+// 「Bearer 」が付いていない・中身が空なら ok=false（#337）。
+// Bearer の字の大きさは問わない（RFC 6750 / 9110 で大文字小文字を区別しないため）
+func bearerToken(header string) (token string, ok bool) {
+	scheme, token, found := strings.Cut(header, " ")
+	if !found || !strings.EqualFold(scheme, "Bearer") {
+		return "", false
+	}
+	token = strings.TrimSpace(token)
+	return token, token != ""
 }
 
 func GetUserID(r *http.Request) string {

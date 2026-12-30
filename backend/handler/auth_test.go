@@ -83,6 +83,14 @@ func TestAuthMiddleware(t *testing.T) {
 		{"期限切れ", "Bearer " + sign(key, jwt.MapClaims{"sub": "user-1", "exp": past}), http.StatusUnauthorized},
 		{"sub なし", "Bearer " + sign(key, jwt.MapClaims{"exp": future}), http.StatusUnauthorized},
 		{"こわれた文字列", "Bearer not-a-jwt", http.StatusUnauthorized},
+		// 期限（exp）がないトークンは、正しく署名されていても断る（#337）
+		{"期限なし", "Bearer " + sign(key, jwt.MapClaims{"sub": "user-1", "email": "a@example.com"}), http.StatusUnauthorized},
+		// 「Bearer 」を付けずにトークンだけ送ってきたら断る（#337）
+		{"Bearer なし", sign(key, jwt.MapClaims{"sub": "user-1", "email": "a@example.com", "exp": future}), http.StatusUnauthorized},
+		{"Bearer だけ", "Bearer ", http.StatusUnauthorized},
+		{"ちがう方式（Basic）", "Basic dXNlcjpwYXNz", http.StatusUnauthorized},
+		// 方式の名前は大文字小文字を区別しない（RFC 9110）。小文字の bearer でも通す
+		{"小文字の bearer", "bearer " + sign(key, jwt.MapClaims{"sub": "user-1", "email": "a@example.com", "exp": future}), http.StatusOK},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
