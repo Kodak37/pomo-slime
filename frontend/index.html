@@ -24,6 +24,13 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="ポモスライム" />
+    <!-- 文字の形（Google Fonts、#296）。CSS の @import だと「アプリの CSS → Google の CSS → フォント本体」と3回順番に待つので、HTML で先に読み始める。
+         Press Start 2P は数字と記号にしか使わないので、使う文字だけに絞る（12KB → 4KB）。ここにない文字は DotGothic16 で出る。
+         読み込む場所を変えたら backend/csp.txt の style-src・font-src も合わせる -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&amp;family=Noto+Sans+JP:wght@400;700&amp;display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&amp;text=0123456789%20%3A%2F.%25&amp;display=swap" />
     <title>ポモスライム</title>
   </head>
   <body>
