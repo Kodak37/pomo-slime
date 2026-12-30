@@ -48,6 +48,8 @@ const SCREENS = [
   // 記録が1000回より多いとき（#253）: 全期間の回数はサーバーで数えた合計。グラフと履歴は新しい分だけと一言そえる
   { id: 'log-all',  label: 'きろく（全期間・記録が1000回より多いとき）', query: '?older=1200', tab: 'きろく', click: '全期間', fullPage: true },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
+  // 通知が出せない端末（Android の Chrome など、#316）: 「許可する」は出さず、音で知らせると書く
+  { id: 'settings-no-notify', label: 'せってい（通知が出せない端末）', tab: 'せってい', noNotify: true },
   // ひとこと送る（#154）: 送ったあと・管理者に出る「とどいた声」
   { id: 'feedback-sent',  label: 'ひとこと送る（送ったあと）', tab: 'せってい', fill: [['.fb-text', 'ずかんの絵がかわいい！']], click: '送る' },
   { id: 'feedback-admin', label: 'とどいた声（管理者だけ）', query: '?admin=1', tab: 'せってい', fullPage: true },
@@ -174,6 +176,8 @@ for (const vp of VIEWPORTS) {
   // 初めての案内（#69）は、案内そのものを撮る画面（fresh）以外では出さない
   await ctx.addInitScript(() => {
     if (!sessionStorage.getItem('shot-fresh')) localStorage.setItem('pomo-slime:onboarded', '1')
+    // 通知が出せない端末の画面（noNotify）で覚えた印を、次の画面に持ちこさない（#316）
+    localStorage.removeItem('pomo-slime:notification-unusable')
   })
   for (const s of SCREENS) {
     if (s.motion && vp.id !== 'desktop') continue
@@ -185,6 +189,16 @@ for (const vp of VIEWPORTS) {
     }
     if (s.clearTimer) {
       await page.addInitScript(() => localStorage.removeItem('pomo-slime:timer'))
+    }
+    if (s.noNotify) {
+      // Android の Chrome のように、許可は聞けるのに new Notification が例外になるブラウザにする（#316）
+      await page.addInitScript(() => {
+        window.Notification = class {
+          static permission = 'default'
+          static requestPermission = async () => 'default'
+          constructor() { throw new TypeError("Failed to construct 'Notification': Illegal constructor.") }
+        }
+      })
     }
     if (s.fresh) {
       await page.addInitScript(() => {
