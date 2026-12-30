@@ -2,6 +2,8 @@ package model
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"strings"
 	"testing"
 
@@ -63,7 +65,8 @@ func TestFeedback(t *testing.T) {
 	if err := SetFeedbackDone(context.Background(), list[0].ID, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := SetFeedbackDone(context.Background(), 999999, true); err != ErrInvalidFeedback {
-		t.Fatalf("ない番号は失敗するはず: %v", err)
+	// ない番号は sql.ErrNoRows（ハンドラーで 404 not_found になる、#338）
+	if err := SetFeedbackDone(context.Background(), 999999999, true); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("ない番号は sql.ErrNoRows のはず: %v", err)
 	}
 }
