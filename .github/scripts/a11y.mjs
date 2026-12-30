@@ -3,7 +3,7 @@
 // 文字と背景の明るさの差（コントラスト）・ボタンや絵の名前・見出しの順番などは、目で見ても気づきにくく、
 // これからの変更で崩れても気づけないため。
 //
-// 重さが serious・critical のものが1件でもあれば落とす。moderate 以下はログに出すだけ。
+// 重さが serious・critical のもの、または区切りの規則（FAIL_RULES、#287）が1件でもあれば落とす。ほかの moderate 以下はログに出すだけ。
 // ドット調の見た目を変えずに直せない規則は、DISABLED に理由を書いて外す（理由は Issue #283 にも書く）。
 //
 // 使い方: デモをビルドして vite preview で開いてから `BASE_URL=http://localhost:4173 node a11y.mjs`
@@ -19,6 +19,9 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']
 // 外す規則と、その理由。外すときは Issue #283 にも理由を書く
 const DISABLED = {}
 const FAIL_IMPACTS = ['serious', 'critical']
+// 重さが moderate でも落とす規則。区切り（main・nav など）が無いと、読み上げで「主な中身へ飛ぶ」ができない（#287）
+const FAIL_RULES = ['landmark-one-main', 'region', 'landmark-unique']
+const isFail = v => FAIL_IMPACTS.includes(v.impact) || FAIL_RULES.includes(v.id)
 
 const browser = await chromium.launch()
 const newPage = async ({ onboarded = true } = {}) => {
@@ -73,9 +76,9 @@ for (const s of SCREENS) {
     // 出てくる動き（フェードなど）が終わってから調べる。途中だと色が薄く、コントラストを低く測ってしまう
     await page.waitForTimeout(800)
     const result = await new AxeBuilder({ page }).withTags(TAGS).disableRules(Object.keys(DISABLED)).analyze()
-    const bad = result.violations.filter(v => FAIL_IMPACTS.includes(v.impact))
-    const minor = result.violations.filter(v => !FAIL_IMPACTS.includes(v.impact))
-    console.log(`\n## ${s.name}: serious・critical ${bad.length}種類 / moderate 以下 ${minor.length}種類`)
+    const bad = result.violations.filter(isFail)
+    const minor = result.violations.filter(v => !isFail(v))
+    console.log(`\n## ${s.name}: 落とすもの ${bad.length}種類 / ほかの moderate 以下 ${minor.length}種類`)
     for (const v of [...bad, ...minor]) {
       console.log(`- [${v.impact}] ${v.id}: ${v.help}（${v.nodes.length}か所）`)
       for (const n of v.nodes.slice(0, 8)) {
@@ -100,7 +103,7 @@ await browser.close()
 
 console.log(`\n${total}画面を調べた。外している規則: ${Object.keys(DISABLED).length ? Object.entries(DISABLED).map(([k, v]) => `${k}（${v}）`).join(' / ') : 'なし'}`)
 if (failures.length) {
-  console.error(`\nserious・critical が見つかった:\n${failures.map(f => `- ${f}`).join('\n')}`)
+  console.error(`\nserious・critical か区切りの問題が見つかった:\n${failures.map(f => `- ${f}`).join('\n')}`)
   process.exit(1)
 }
-console.log('serious・critical は0件')
+console.log('serious・critical と区切りの問題は0件')

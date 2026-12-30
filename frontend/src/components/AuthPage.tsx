@@ -26,7 +26,8 @@ export function AuthPage() {
   }
 
   return (
-    <div className="auth-page">
+    // 読み上げで「主な中身へ飛ぶ」ができるよう、ページ全体を main にする（#287）
+    <main className="auth-page">
       {/* ロゴ: アプリの中と同じ自作のドット絵で、どんなアプリかを最初に見せる（#259）。
           真ん中がさいしょの姿（のんびり）、左右が世話で育った姿。以前は最初の素材の GIF で、中に入ると絵が変わっていた */}
       <div className="auth-hero">
@@ -63,6 +64,6 @@ export function AuthPage() {
       </div>
 
       <p className="auth-note">ログインすると、スライムと記録がどの端末でも続きから使えます</p>
-    </div>
+    </main>
   )
 }
