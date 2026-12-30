@@ -78,6 +78,7 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   - 起動時のテーブル作り・移行は60秒まで（`db.setupTimeout`）
 - ページで読み込んでよい場所（CSP）は `backend/csp.txt` に1行1つで書く。外のサイト（フォント・絵・通信先など）を新しく使うときは、ここに足さないと本番で止められる。e2e も同じファイルで確かめ、違反が1件でもあれば落ちる（#273）
   - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
+- 画面のファイルのキャッシュは `backend/static.go` で決める（#356）。`index.html`・`sw.js` はキャッシュさせない、`/assets/`（名前に中身の印がある）は1年、`frontend/public` のほかのファイル（スライムの絵・アイコンなど）は1日。すぐ届かないと困るファイルを `public` に足すときは、`no-cache` の側に入れる。圧縮はサーバーではせず、本番は Render の手前（Cloudflare）が brotli でしている。止まっていないかは Deploy check が見る
 - 外の CSS（Google Fonts など）は `frontend/index.html` の `<link>` で読む。CSS の `@import url(...)` にしない。`@import` だと「アプリの CSS → 外の CSS → フォント本体」と順番に待ち、最初の表示が遅れる（#296）。`Press Start 2P` は `text=` で数字と記号だけに絞っているので、ほかの英字を数字の字で出すときはそこに足す
 
 ## 通知用の Service Worker（#350）

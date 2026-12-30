@@ -56,6 +56,27 @@ func TestSPAHandler(t *testing.T) {
 			t.Fatalf("%s は index.html をキャッシュなしで返すはず: %d %q %q", p, rec.Code, rec.Body.String(), rec.Header().Get("Cache-Control"))
 		}
 	}
+	if rec := get("/index.html"); rec.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("/index.html はキャッシュさせないはず: %q", rec.Header().Get("Cache-Control"))
+	}
+
+	// 名前に中身の印がないファイル（スライムの絵・アイコンなど）は1日キャッシュ。immutable にはしない（#356）
+	for _, name := range []string{"slime/idle.gif", "slime/sprites/a.png", "app/icon-192.png", "og.png", "favicon.svg", "manifest.webmanifest"} {
+		if err := os.MkdirAll(filepath.Join(dist, filepath.Dir(name)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dist, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		rec := get("/" + name)
+		if rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "public, max-age=86400" {
+			t.Fatalf("/%s は1日キャッシュのはず: %d %q", name, rec.Code, rec.Header().Get("Cache-Control"))
+		}
+	}
+	// ない絵には index.html をキャッシュなしで返す（1日キャッシュさせない）
+	if rec := get("/slime/none.gif"); rec.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("ないファイルの返事はキャッシュさせないはず: %q", rec.Header().Get("Cache-Control"))
+	}
 }
 
 func TestMountStaticTry(t *testing.T) {
