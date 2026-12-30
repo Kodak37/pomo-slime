@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { isSoundOn, setSoundOn, playBeep } from '../lib/sound'
 import { GOAL_MAX, GOAL_MIN, getDailyGoal, setDailyGoal } from '../lib/prefs'
 import { FeedbackForm, FeedbackInbox } from './Feedback'
+import { notifySupport } from '../lib/notify'
 
 type Props = {
   onGoSlime: () => void
@@ -12,7 +13,9 @@ type Props = {
 type Perm = NotificationPermission | 'unsupported'
 
 function currentPermission(): Perm {
-  return 'Notification' in window ? Notification.permission : 'unsupported'
+  // 許可はできても、ページから通知を出せない端末（Android の Chrome など）は「使えない」として扱う（#316）
+  if (notifySupport() === 'unsupported') return 'unsupported'
+  return Notification.permission
 }
 
 // 設定タブ。きせかえ・家具・部屋はスライムの部屋の下のボタンに一本化したので、ここは「アプリの設定」だけ
@@ -35,14 +38,15 @@ export function Settings({ onGoSlime, onLogout, onShowGuide }: Props) {
 
   async function askPermission() {
     if (!('Notification' in window)) return
-    setPerm(await Notification.requestPermission())
+    const got = await Notification.requestPermission()
+    setPerm(notifySupport() === 'unsupported' ? 'unsupported' : got)
   }
 
   const permText: Record<Perm, string> = {
     granted: '✓ オン',
     denied: 'ブロック中',
     default: 'まだ決めていない',
-    unsupported: 'このブラウザでは使えません',
+    unsupported: '使えません',
   }
 
   return (
@@ -78,9 +82,11 @@ export function Settings({ onGoSlime, onLogout, onShowGuide }: Props) {
           <div>
             <div className="settings-label">ブラウザの通知</div>
             <div className="settings-help">
-              {perm === 'denied'
-                ? 'ブラウザのアドレスバー左のアイコンから許可できます'
-                : '別のタブを見ていても気づけます'}
+              {perm === 'unsupported'
+                ? (sound ? 'この端末では通知が出せません（音で知らせます）' : 'この端末では通知が出せません（音をONにすると、音で知らせます）')
+                : perm === 'denied'
+                  ? 'ブラウザのアドレスバー左のアイコンから許可できます'
+                  : '別のタブを見ていても気づけます'}
             </div>
           </div>
           {perm === 'default'
