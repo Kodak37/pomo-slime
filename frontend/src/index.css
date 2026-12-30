@@ -41,7 +41,7 @@
   --c-line-strong: #b07440; /* 目立たせたい枠線 */
   --c-text:        #f6e8c8; /* 本文 */
   --c-text-sub:    #c4a47c; /* 補足 */
-  --c-text-faint:  #8f6f4f; /* いちばん弱い文字（これより暗くしない: 地とのコントラスト確保） */
+  --c-text-faint:  #a8825d; /* いちばん弱い文字（これより暗くしない: 箱の地 --c-surface とのコントラスト 4.5 以上を確保。#283 で #8f6f4f から明るく） */
   --c-accent:      #f2a23a; /* アクセント（1色だけ） */
   --c-on-accent:   #1a0f07; /* アクセントの上の文字 */
   --c-good:        #5ec8d8; /* よい状態・休憩・完了（スライムの色） */
@@ -691,10 +691,14 @@ body {
   background: var(--c-surface-2); color: var(--c-text); border-color: var(--c-line);
 }
 .wd-card.is-on { border-color: var(--c-accent); background: rgba(242, 162, 58, 0.14); }
-.wd-card.is-locked { opacity: 0.5; }
+/* まだ選べないカードは絵と名前だけ薄くする。「あと○分」は読める濃さのまま残す（#283。前はカードごと半分の濃さで、文字が読みにくかった） */
+.wd-card.is-locked { border-color: rgba(122, 74, 38, 0.5); }
+.wd-card.is-locked > :not(.wd-card-sub) { opacity: 0.5; }
 .wd-star-chip { display: flex; align-items: center; justify-content: center; height: 56px; }
 .wd-card-name { font-family: var(--ui-font); font-size: var(--fs-s); font-weight: 700; white-space: nowrap; }
 .wd-card-sub { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); min-height: 1.4em; text-align: center; }
+/* 選んでいるカードは地が琥珀色がかって明るいので、補足の文字も一段明るくする（#283） */
+.wd-card.is-on .wd-card-sub { color: var(--c-text-sub); }
 .wd-swatch { position: relative; width: 64px; height: 48px; border: 2px solid rgba(255,255,255,0.12); overflow: hidden; display: block; }
 .wd-swatch > span { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; }
 .wd-foot { padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--c-surface); display: flex; justify-content: center; }
@@ -705,6 +709,7 @@ body {
 .book-title { font-family: var(--ui-font); font-size: var(--fs-l); font-weight: 700; color: var(--c-accent); }
 .book-count { font-family: var(--num-font); font-size: var(--fs-xs); color: var(--c-text-sub); margin-left: var(--sp-2); }
 .book-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); padding: 12px; align-content: start; }
+.book-grid:focus-visible { outline: 3px dashed var(--c-text); outline-offset: -3px; }
 .book-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 10px; text-align: center; }
 .book-name { font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; color: var(--c-text); }
 .book-card.is-unknown .book-name { color: var(--c-text-faint); }
