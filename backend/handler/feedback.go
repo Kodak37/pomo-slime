@@ -26,8 +26,8 @@ func SendFeedback(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	if err := model.SendFeedback(GetUserID(r), body.Kind, body.Message, body.Page, r.UserAgent()); err != nil {
-		writeError(w, err)
+	if err := model.SendFeedback(r.Context(), GetUserID(r), body.Kind, body.Message, body.Page, r.UserAgent()); err != nil {
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -55,9 +55,9 @@ func ListFeedback(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusForbidden, "forbidden")
 		return
 	}
-	list, err := model.ListFeedback(200)
+	list, err := model.ListFeedback(r.Context(), 200)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, list)
@@ -81,8 +81,8 @@ func SetFeedbackDone(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	if err := model.SetFeedbackDone(id, body.Done); err != nil {
-		writeError(w, err)
+	if err := model.SetFeedbackDone(r.Context(), id, body.Done); err != nil {
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})

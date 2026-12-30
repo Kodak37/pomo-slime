@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"pomodoro-slime/db"
 	"time"
 )
@@ -14,8 +15,8 @@ type PomodoroLog struct {
 	Care string `json:"care"`
 }
 
-func GetLogs(userID string, limit int) ([]PomodoroLog, error) {
-	rows, err := db.DB.Query(`
+func GetLogs(ctx context.Context, userID string, limit int) ([]PomodoroLog, error) {
+	rows, err := db.DB.QueryContext(ctx, `
 		SELECT id, duration_min, coins_earned, completed_at, COALESCE(care, '')
 		FROM pomodoro_logs
 		WHERE user_id = $1
@@ -59,9 +60,9 @@ type CareSummary struct {
 	Train int `json:"train"`
 }
 
-func GetLogSummary(userID string) (LogSummary, error) {
+func GetLogSummary(ctx context.Context, userID string) (LogSummary, error) {
 	var s LogSummary
-	err := db.DB.QueryRow(`
+	err := db.DB.QueryRowContext(ctx, `
 		SELECT COUNT(*),
 		       COALESCE(SUM(duration_min), 0),
 		       COUNT(*) FILTER (WHERE care = 'food'),

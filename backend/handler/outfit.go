@@ -8,9 +8,9 @@ import (
 
 func GetOutfits(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	list, err := model.GetOutfits(uid)
+	list, err := model.GetOutfits(r.Context(), uid)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, list)
@@ -22,9 +22,9 @@ func EquipOutfit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := model.EquipOutfit(uid, id)
+	list, err := model.EquipOutfit(r.Context(), uid, id)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, list)
@@ -32,9 +32,9 @@ func EquipOutfit(w http.ResponseWriter, r *http.Request) {
 
 // GetLook は部位ごとの見た目（からだの色・頭の星の色・あたま、#121）を返す
 func GetLook(w http.ResponseWriter, r *http.Request) {
-	look, err := model.GetLook(GetUserID(r))
+	look, err := model.GetLook(r.Context(), GetUserID(r))
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, look)
@@ -51,9 +51,9 @@ func SetLook(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	look, err := model.SetLook(GetUserID(r), body.Body, body.Star, body.Hat)
+	look, err := model.SetLook(r.Context(), GetUserID(r), body.Body, body.Star, body.Hat)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, look)

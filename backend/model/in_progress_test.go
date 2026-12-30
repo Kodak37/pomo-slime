@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 	"testing"
 	"time"
@@ -37,7 +38,7 @@ func TestGetSlimeShowsPomodoroInProgress(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
 
-	s, err := GetSlime(uid)
+	s, err := GetSlime(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,11 +46,11 @@ func TestGetSlimeShowsPomodoroInProgress(t *testing.T) {
 		t.Fatalf("始める前なのに進行中になっている: %v %v", s.PomodoroStartedAt, s.PomodoroPlannedMin)
 	}
 
-	startedAt, _, err := StartPomodoro(uid, 25, CareFood)
+	startedAt, _, err := StartPomodoro(context.Background(), uid, 25, CareFood)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err = GetSlime(uid)
+	s, err = GetSlime(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestGetSlimeShowsPomodoroInProgress(t *testing.T) {
 	}
 
 	startedLongAgo(t, uid, 25)
-	done, err := AddPomodoroCoins(uid)
+	done, err := AddPomodoroCoins(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}

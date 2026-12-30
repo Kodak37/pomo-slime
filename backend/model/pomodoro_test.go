@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"database/sql"
 	"testing"
 	"time"
@@ -37,21 +38,21 @@ func TestPomodoroNeedsStartAndTime(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
 
-	if _, err := AddPomodoroCoins(uid); err != ErrNotStarted {
+	if _, err := AddPomodoroCoins(context.Background(), uid); err != ErrNotStarted {
 		t.Fatalf("開始なし: err = %v, want ErrNotStarted", err)
 	}
-	if _, _, err := StartPomodoro(uid, 25, ""); err != nil {
+	if _, _, err := StartPomodoro(context.Background(), uid, 25, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := AddPomodoroCoins(uid); err != ErrTooEarly {
+	if _, err := AddPomodoroCoins(context.Background(), uid); err != ErrTooEarly {
 		t.Fatalf("開始直後: err = %v, want ErrTooEarly", err)
 	}
 	startedLongAgo(t, uid, 25)
-	if _, err := AddPomodoroCoins(uid); err != nil {
+	if _, err := AddPomodoroCoins(context.Background(), uid); err != nil {
 		t.Fatalf("25分後: err = %v", err)
 	}
 	// 1回完了したら開始記録は消える（同じ開始で2回もらえない）
-	if _, err := AddPomodoroCoins(uid); err != ErrNotStarted {
+	if _, err := AddPomodoroCoins(context.Background(), uid); err != ErrNotStarted {
 		t.Fatalf("2回目: err = %v, want ErrNotStarted", err)
 	}
 }
@@ -69,7 +70,7 @@ func TestStreakAndTodayCount(t *testing.T) {
 	uid := newTestUser(t)
 
 	startedLongAgo(t, uid, 25)
-	s, err := AddPomodoroCoins(uid)
+	s, err := AddPomodoroCoins(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +80,7 @@ func TestStreakAndTodayCount(t *testing.T) {
 
 	// 休憩後すぐ次を始めた扱い → 連続2回目で +2
 	startedLongAgo(t, uid, 25)
-	s, err = AddPomodoroCoins(uid)
+	s, err = AddPomodoroCoins(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestStreakAndTodayCount(t *testing.T) {
 	if _, err := db.DB.Exec(`UPDATE pomodoro_logs SET completed_at = completed_at - INTERVAL '1 hour' WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	s, _ = GetSlime(uid)
+	s, _ = GetSlime(context.Background(), uid)
 	if s.Streak != 0 {
 		t.Fatalf("1時間後: streak=%d, want 0", s.Streak)
 	}

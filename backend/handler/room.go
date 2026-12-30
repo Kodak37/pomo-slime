@@ -8,9 +8,9 @@ import (
 
 func GetRoom(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	room, err := model.GetRoomSettings(uid)
+	room, err := model.GetRoomSettings(r.Context(), uid)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, room)
@@ -25,9 +25,9 @@ func UpdateRoom(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	room, err := model.UpdateRoomTheme(uid, body.Theme)
+	room, err := model.UpdateRoomTheme(r.Context(), uid, body.Theme)
 	if err != nil {
-		writeError(w, err)
+		writeError(w, r, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, room)

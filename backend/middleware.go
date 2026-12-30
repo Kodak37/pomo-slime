@@ -1,14 +1,45 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"net/http"
 	"net/url"
 	"os"
 	"strings"
+	"time"
 )
 
 // サーバーの入口の守り（#226）
+
+// apiTimeout は、/api/ の1つのリクエストが DB を使ってよい時間の上限（#313）。
+// ふだんの読み書きは1秒もかからない。一時停止から戻ったばかりの Supabase の遅さも見込んで長めにし、
+// それでも返らないものだけを止める。http.Server の WriteTimeout（30秒）より短く、
+// 入れ替えのときの待ち（10秒、main.go）の間に終わる長さにする
+const apiTimeout = 10 * time.Second
+
+// apiDeadline は /api/ のリクエストに時間の上限をつける（#313）。
+// model の関数はこの context を DB に渡すので、上限をすぎた問い合わせは DB 側でも止まる。
+//
+//   - 読むだけ（GET・HEAD）: 送った人が画面を閉じたら、そこで DB への問い合わせも止める
+//   - 書く（POST・PUT など）: 画面を閉じても、上限までは最後までやる。
+//     集中を終えた送信の途中で電波が切れても、世話やごほうびが消えないようにするため
+//     （どの書き込みも1つのトランザクションか1つの文なので、途中で止めても半端には残らないが、なかったことになる）
+func apiDeadline(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
+			next.ServeHTTP(w, r)
+			return
+		}
+		ctx := r.Context()
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			ctx = context.WithoutCancel(ctx)
+		}
+		ctx, cancel := context.WithTimeout(ctx, apiTimeout)
+		defer cancel()
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
 
 // maxAPIBodyBytes は /api/ が受け取る中身の大きさの上限。
 // 名前・部屋・着せ替えなどの JSON は数百バイトなので、16KB あれば足りる

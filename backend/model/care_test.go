@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -93,7 +94,7 @@ func TestGrowthFromLogs(t *testing.T) {
 	add(1, CareTrain, 1, 50) // 50×6=300点
 	add(6, CareFood, 1, 25)  // 25×1=25点
 	add(7, CareFood, 5, 25)  // 数えない
-	s, err := GetSlime(uid)
+	s, err := GetSlime(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestGrowthFromLogs(t *testing.T) {
 	// 今日5分を4回（20分×7=140点。合わせて615点で1段目）。
 	// 以前の数え方なら4回で、25分を4回したのと同じだけ数えられ、短く刻むほど得をしていた
 	add(0, CareTrain, 4, 5)
-	if s, err = GetSlime(uid); err != nil {
+	if s, err = GetSlime(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.Week.Train != 475+4*5*7 {
@@ -128,7 +129,7 @@ func TestFocusMinForUnlocks(t *testing.T) {
 	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_count = 6, focus_min = NULL WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	s, err := GetSlime(uid)
+	s, err := GetSlime(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +141,7 @@ func TestFocusMinForUnlocks(t *testing.T) {
 		WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	if s, err = AddPomodoroCoins(uid); err != nil {
+	if s, err = AddPomodoroCoins(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.FocusMin != 155 || s.PomodoroCount != 7 {
@@ -154,13 +155,13 @@ func TestFocusMinForUnlocks(t *testing.T) {
 func TestCompletingPomodoroDoesChosenCare(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	if _, _, err := StartPomodoro(uid, 25, CarePlay); err != nil {
+	if _, _, err := StartPomodoro(context.Background(), uid, 25, CarePlay); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_started_at = NOW() - INTERVAL '26 minutes', mood = 40, mood_updated_at = NOW() WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	s, err := AddPomodoroCoins(uid)
+	s, err := AddPomodoroCoins(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,11 +171,11 @@ func TestCompletingPomodoroDoesChosenCare(t *testing.T) {
 	if s.Mood != 65 || s.Care.Play != 1 || s.LastCare != CarePlay {
 		t.Fatalf("mood=%d play=%d last=%s", s.Mood, s.Care.Play, s.LastCare)
 	}
-	if _, _, err := StartPomodoro(uid, 25, "sleep"); err != ErrUnknownCare {
+	if _, _, err := StartPomodoro(context.Background(), uid, 25, "sleep"); err != ErrUnknownCare {
 		t.Fatalf("知らない世話は断る: %v", err)
 	}
 	// きろくにも、その回の世話が残る（#100）
-	logs, err := GetLogs(uid, 10)
+	logs, err := GetLogs(context.Background(), uid, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,11 +188,11 @@ func TestCompletingPomodoroDoesChosenCare(t *testing.T) {
 func TestPetOnlyDuringBreak(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	if _, err := Pet(uid); err != ErrPetNotNow {
+	if _, err := Pet(context.Background(), uid); err != ErrPetNotNow {
 		t.Fatalf("集中していないのに触れ合えた: %v", err)
 	}
 	startedLongAgo(t, uid, 25)
-	s, err := AddPomodoroCoins(uid)
+	s, err := AddPomodoroCoins(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,11 +200,11 @@ func TestPetOnlyDuringBreak(t *testing.T) {
 		t.Fatalf("petsLeft = %d", s.PetsLeft)
 	}
 	for i := 0; i < petLimit; i++ {
-		if _, err := Pet(uid); err != nil {
+		if _, err := Pet(context.Background(), uid); err != nil {
 			t.Fatalf("%d回目: %v", i+1, err)
 		}
 	}
-	if _, err := Pet(uid); err != ErrPetNotNow {
+	if _, err := Pet(context.Background(), uid); err != ErrPetNotNow {
 		t.Fatalf("4回目は断るはず: %v", err)
 	}
 }
@@ -212,7 +213,7 @@ func TestPetOnlyDuringBreak(t *testing.T) {
 func TestLastDoneAt(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	s, err := GetSlime(uid)
+	s, err := GetSlime(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,10 +221,10 @@ func TestLastDoneAt(t *testing.T) {
 		t.Fatalf("まだ一度も終えていなければ空のはず: %v", s.LastDoneAt)
 	}
 	startedLongAgo(t, uid, 25)
-	if _, err := AddPomodoroCoins(uid); err != nil {
+	if _, err := AddPomodoroCoins(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
-	if s, err = GetSlime(uid); err != nil {
+	if s, err = GetSlime(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.LastDoneAt == nil || time.Since(*s.LastDoneAt) > time.Minute {
@@ -235,14 +236,14 @@ func TestLastDoneAt(t *testing.T) {
 func TestSeenForms(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	s, err := GetSlime(uid)
+	s, err := GetSlime(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(s.SeenForms) != 1 || s.SeenForms[0] != s.Form {
 		t.Fatalf("今の姿だけが入るはず: %v (form=%s)", s.SeenForms, s.Form)
 	}
-	if s, err = GetSlime(uid); err != nil {
+	if s, err = GetSlime(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.SeenForms) != 1 {
@@ -251,7 +252,7 @@ func TestSeenForms(t *testing.T) {
 	if _, err := db.DB.Exec(`UPDATE slimes SET hunger = 5, hunger_updated_at = NOW() WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	if s, err = GetSlime(uid); err != nil {
+	if s, err = GetSlime(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.Form != "melted" || len(s.SeenForms) != 2 || s.SeenForms[1] != "melted" {
