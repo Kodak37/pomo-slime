@@ -69,7 +69,8 @@ function parseTimer(raw: string | null): SavedTimer | null {
  */
 function announce(message: string) {
   // 2つのタブで開いていても、通知が2つ並ばないよう同じ tag にする（あとのものが前のものに置きかわる、#239）
-  showNotification('ポモスライム', { body: message, icon: '/slime/idle.gif', tag: 'pomo-slime-phase' })
+  // アイコンはホーム画面のアイコンと同じ止まった絵（#362。前は動く GIF で約116KB）
+  showNotification('ポモスライム', { body: message, icon: '/app/icon-192.png', tag: 'pomo-slime-phase' })
   if (isSoundOn()) playBeep()
 }
 
