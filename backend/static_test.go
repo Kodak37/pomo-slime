@@ -28,6 +28,18 @@ func TestSPAHandler(t *testing.T) {
 		return rec
 	}
 
+	// 通知用の Service Worker がまだないときは 404（HTML を Service Worker として読ませない、#350）
+	if rec := get("/sw.js"); rec.Code != http.StatusNotFound {
+		t.Fatalf("sw.js がないときは404のはず: %d %q", rec.Code, rec.Body.String())
+	}
+	if err := os.WriteFile(filepath.Join(dist, "sw.js"), []byte("self.addEventListener('install',()=>{})"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// あるときはキャッシュさせずに JavaScript として返す（新しい版がすぐ使われるように）
+	if rec := get("/sw.js"); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "no-cache" || !strings.Contains(rec.Header().Get("Content-Type"), "javascript") {
+		t.Fatalf("sw.js はキャッシュなしの JavaScript で返すはず: %d %q %q", rec.Code, rec.Header().Get("Cache-Control"), rec.Header().Get("Content-Type"))
+	}
+
 	// 前の版のファイル（もうない）には 404。HTML を返すと画面全体が消える（#150）
 	if rec := get("/assets/SlimeBook-OLD.js"); rec.Code != http.StatusNotFound {
 		t.Fatalf("古いファイルは404のはず: %d %q", rec.Code, rec.Body.String())
