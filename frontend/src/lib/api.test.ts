@@ -140,3 +140,22 @@ describe('apiJson の 401 の取り直し（#256）', () => {
     expect(refresher).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('apiJson のサーバーの鍵がまだないとき（#324）', () => {
+  afterEach(() => { vi.unstubAllGlobals(); setTokenRefresher(null); setAuthToken('') })
+
+  it('503 auth_unavailable は「ログインし直して」ではなく、待ってからためすように出す。トークンは取り直さない', async () => {
+    const fetch = vi.fn(async () => Response.json({ error: 'auth_unavailable' }, { status: 503 }))
+    vi.stubGlobal('fetch', fetch)
+    setAuthToken('tok')
+    const refresher = vi.fn(async () => 'new')
+    setTokenRefresher(refresher)
+    await expect(apiJson('/api/slime')).rejects.toMatchObject({
+      status: 503,
+      code: 'auth_unavailable',
+      message: 'ログインの確かめが今できません。少し待ってからもう一度ためしてください',
+    })
+    expect(refresher).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+})

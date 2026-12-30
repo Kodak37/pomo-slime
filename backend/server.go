@@ -9,9 +9,14 @@ import (
 	"time"
 )
 
-// shutdownGrace は止める合図を受けてから、処理中のリクエストを待つ長さ。
-// /api/ の上限（apiDeadline の10秒）と同じにして、上限まで続く書き込みが終わるのを待つ（#323）
-const shutdownGrace = 10 * time.Second
+// shutdownGrace は止める合図を受けてから、処理中のリクエストを待つ長さ（#323・#324）。
+//
+// /api/ の上限（apiTimeout）は10秒で、書き込み（POST・PUT）は画面を閉じても上限まで続く（#313）。
+// 待ちも10秒だと、合図の直前に始まった書き込みが上限ぎりぎりまでかかったとき、境目で切られうる。
+// そこで上限より長く、Render が合図のあと待ってくれる長さ（maxShutdownDelaySeconds、
+// render.yaml で決めていないので初めの値の30秒）より短い20秒にする。
+// 30秒をすぎると Render は SIGKILL で止めるので、DB を閉じる時間も残しておく
+const shutdownGrace = 20 * time.Second
 
 // runServer は ln でリクエストを受け、ctx が終わったら（SIGTERM など）新しい接続を止めて、
 // 処理中のリクエストの返事が返るまで（最大 grace）待ってから戻る（#323）。
