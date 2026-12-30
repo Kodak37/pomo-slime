@@ -2,6 +2,7 @@
 // 新しい版を出すとファイル名が変わるので、前の版を開いたままのタブでは読み込みに失敗する（#150）。
 // そのときは1回だけページを読み込みなおして、今の版のファイルを取りに行く。
 // 短い間に何度も失敗するとき（本当に壊れているとき）は読み込みなおしを繰り返さず、エラーにする
+import { readSession, writeSession } from './storage'
 
 const KEY = 'pomo-slime:chunk-reload-at'
 const WINDOW_MS = 60_000
@@ -15,8 +16,8 @@ export interface ReloadEnv {
 
 const browserEnv: ReloadEnv = {
   now: () => Date.now(),
-  get: () => sessionStorage.getItem(KEY),
-  set: v => sessionStorage.setItem(KEY, v),
+  get: () => readSession(KEY),
+  set: v => writeSession(KEY, v),
   reload: () => location.reload(),
 }
 

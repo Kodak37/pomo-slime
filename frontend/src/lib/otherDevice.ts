@@ -3,17 +3,18 @@
 // PCで集中している途中にスマホで「はじめる」を押すと、PCの回は終わっても「まだ時間が足りない」で数えられなかった。
 // このブラウザで最後に始めた回の開始時刻（サーバーの返事）を覚えておき、サーバーの進行中の回と比べる。
 // 同じブラウザの別のタブとは localStorage を共有するので、ほかのタブで始めた回は「ほかの端末」にならない（#239）
+import { localStore } from './storage'
 
 /** このブラウザで最後にサーバーへ記録した開始時刻（/api/pomodoro/start の startedAt） */
 export const SERVER_START_KEY = 'pomo-slime:server-start'
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>
 
-export function rememberStart(startedAt: string, storage: Store = localStorage) {
+export function rememberStart(startedAt: string, storage: Store = localStore) {
   storage.setItem(SERVER_START_KEY, startedAt)
 }
 
-export function lastStart(storage: Store = localStorage): string | null {
+export function lastStart(storage: Store = localStore): string | null {
   return storage.getItem(SERVER_START_KEY)
 }
 

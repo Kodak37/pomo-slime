@@ -1,12 +1,13 @@
 // イラスト帳（#87）: これまでに見たスライムの姿。
 // アカウントの記録（サーバーの seenForms, #118）が正。この端末の記録は、#118 より前に見た姿を消さないために合わせて使う
 import type { Form } from './care'
+import { readLocal, writeLocal } from './storage'
 
 const KEY = 'pomo-slime:seen-forms'
 
 export function seenForms(): Set<Form> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]') as Form[])
+    return new Set(JSON.parse(readLocal(KEY) ?? '[]') as Form[])
   } catch {
     return new Set()
   }
@@ -17,7 +18,7 @@ export function markSeen(form: Form): boolean {
   const seen = seenForms()
   if (seen.has(form)) return false
   seen.add(form)
-  localStorage.setItem(KEY, JSON.stringify([...seen]))
+  writeLocal(KEY, JSON.stringify([...seen]))
   return true
 }
 

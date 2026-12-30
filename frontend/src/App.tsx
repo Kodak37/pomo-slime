@@ -23,6 +23,7 @@ import { startVisiblePolling } from './lib/visiblePoll'
 import { CARES, FOCUS_UNIT_MIN, careMessage, carePromise, growthHint, growthStage, petOpenUntil, talkLine, type Care, type CareResult, type Form, type Growth } from './lib/care'
 import { playSE } from './lib/se'
 import { reloadOnFail } from './lib/reloadOnFail'
+import { readLocal, writeLocal } from './lib/storage'
 
 // 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
@@ -236,10 +237,10 @@ export default function App() {
   const slimeName = slime?.name
   useEffect(() => {
     if (!growth) return
-    const prev = localStorage.getItem(GROWTH_KEY) as Growth | null
-    localStorage.setItem(GROWTH_KEY, growth)
-    const ruleChanged = localStorage.getItem(COUNT_RULE_KEY) !== COUNT_RULE
-    localStorage.setItem(COUNT_RULE_KEY, COUNT_RULE)
+    const prev = readLocal(GROWTH_KEY) as Growth | null
+    writeLocal(GROWTH_KEY, growth)
+    const ruleChanged = readLocal(COUNT_RULE_KEY) !== COUNT_RULE
+    writeLocal(COUNT_RULE_KEY, COUNT_RULE)
     if (!prev || prev === growth) return
     const name = FORM_BOOK.find(f => f.form === growth)?.name
     if (!name) return
@@ -352,7 +353,7 @@ export default function App() {
   function showCompleted(prev: SlimeData | null, next: SlimeData) {
     // 育ちの姿が変わったら、終わったときのお知らせで一緒に伝える（開いたときのお知らせとは重ねない）
     const grew = next.growth && prev?.growth && next.growth !== prev.growth ? FORM_BOOK.find(f => f.form === next.growth)?.name : undefined
-    if (next.growth) localStorage.setItem(GROWTH_KEY, next.growth)
+    if (next.growth) writeLocal(GROWTH_KEY, next.growth)
     setSlime(next)
     const added  = prev ? newlyUnlocked(unlockUnits(prev), unlockUnits(next)) : []
     const msg = next.result ? careMessage(next.name, next.result) : `おつかれさま！${next.name}が元気になった`
