@@ -6,6 +6,7 @@
 // ほかの端末（PCとスマホなど）で集中中のときに「はじめる」を押すと確かめる窓が出るか、始めなおされた側に理由が出るかも見る（#242）。
 // スリープ明けでログインの合言葉が切れたまま終わったときに、取り直して数えられるかも見る（#256）。
 // 端末に保存できないブラウザ（Cookie をブロック）でも、開いて集中と休憩が使えるかも見る（#347）。
+// Android の Chrome でも、通知用の Service Worker が登録されて、そこから終わりの通知が出るかも見る（#350）。
 // 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
 // 本番と同じ CSP（読み込んでよい場所の決まり、backend/csp.txt）をデモのページに付けて開き、違反が1件でも出たら落とす（#273）。
@@ -424,11 +425,22 @@ try {
   // 以前はこの例外で終わりの処理が止まり、休憩にならず、その回も記録されなかった。
   // window.Notification を「作ると例外」にすりかえ、終わりの送信（POST /api/pomodoro/done）が何回出たかも数える
   // throws: false にすると、パソコンの Chrome のように作れる通知になる（出した通知と鳴らした音を数える）
-  const androidCase = async (permission, throws = true) => {
+  // sw: true にすると、通知用の Service Worker（/sw.js）を本当に登録させ、そこから出た通知も数える（#350）
+  const androidCase = async (permission, throws = true, { sw = false } = {}) => {
     const c = await newContext()
+    if (sw) await c.grantPermissions(['notifications'])
     await c.addInitScript(([perm, throwsOnNew]) => {
       localStorage.setItem('pomo-slime:onboarded', '1')
       window.__notified = []
+      // Service Worker から出した通知を数える（本物の showNotification も呼ぶ）
+      window.__swNotified = []
+      if (window.ServiceWorkerRegistration) {
+        const real = ServiceWorkerRegistration.prototype.showNotification
+        ServiceWorkerRegistration.prototype.showNotification = function (title, options) {
+          window.__swNotified.push(`${title}: ${options?.body ?? ''}`)
+          return real.call(this, title, options).catch(() => {})
+        }
+      }
       class AndroidNotification {
         static permission = perm
         static requestPermission = async () => AndroidNotification.permission
@@ -469,10 +481,38 @@ try {
       })
     }, [permission, throws])
     const p = await c.newPage()
-    p.on('pageerror', e => pageErrors.push(`通知（${permission}・${throws ? '作れない' : '作れる'}）: ${e.message}`))
-    await p.goto(`${base}/`, { waitUntil: 'networkidle' })
+    p.on('pageerror', e => pageErrors.push(`通知（${permission}・${throws ? '作れない' : '作れる'}${sw ? '・Service Worker' : ''}）: ${e.message}`))
+    await p.goto(`${base}/${sw ? '?sw=1' : ''}`, { waitUntil: 'networkidle' })
     return { c, p }
   }
+  await step('Android の Chrome でも、Service Worker が登録されて、25分の終わりと休憩の終わりに通知が出る（#350）', async () => {
+    const { c, p } = await androidCase('granted', true, { sw: true })
+    // 画面の読み込みのあとで /sw.js が登録され、動き出す
+    await p.waitForFunction(async () => {
+      const reg = await navigator.serviceWorker.getRegistration('/')
+      return !!reg?.active && reg.active.scriptURL.endsWith('/sw.js') && reg.scope.endsWith('/')
+    }, null, { timeout: 10_000 }).catch(() => { throw new Error('通知用の Service Worker（/sw.js）が登録されていない') })
+    // せっていは「この端末では通知が出せません」ではなく、オンになっている
+    await p.locator('.app-tab', { hasText: 'せってい' }).click()
+    await p.getByText('✓ オン').waitFor({ timeout: 5_000 })
+    if (await p.getByText('この端末では通知が出せません', { exact: false }).count()) throw new Error('Service Worker で出せるのに「通知が出せません」と出ている')
+    await p.screenshot({ path: 'e2e-result/350-settings-sw.png' }).catch(() => {})
+    await p.locator('.app-tab', { hasText: 'ホーム' }).click()
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    await c.clock.fastForward('25:00')
+    await p.waitForFunction(() => document.title.includes('休憩'), null, { timeout: 10_000 })
+      .catch(async () => { throw new Error(`休憩にならない（タブの名前: ${await p.title()}）`) })
+    await p.waitForFunction(() => window.__swNotified.includes('ポモスライム: おつかれさま！休憩タイムです'), null, { timeout: 5_000 })
+      .catch(async () => { throw new Error(`25分の終わりの通知が Service Worker から出ていない: ${(await p.evaluate(() => window.__swNotified)).join(' / ')}`) })
+    await c.clock.fastForward('05:00')
+    await p.waitForFunction(() => window.__swNotified.includes('ポモスライム: 休憩おわり。次のポモドーロをはじめよう'), null, { timeout: 10_000 })
+      .catch(async () => { throw new Error(`休憩の終わりの通知が Service Worker から出ていない: ${(await p.evaluate(() => window.__swNotified)).join(' / ')}`) })
+    // new Notification では出していない（作ると例外になる端末なので）
+    const direct = await p.evaluate(() => window.__notified)
+    if (direct.length) throw new Error(`new Notification で出そうとした: ${direct.join(' / ')}`)
+    await c.close()
+  })
   await step('通知が作れない端末（Android の Chrome）で許可していても、25分たつと休憩になり、終わりの送信が1回出る（#316）', async () => {
     const { c, p } = await androidCase('granted')
     await p.getByRole('button', { name: /はじめる/ }).first().click()

@@ -80,6 +80,13 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
 - 外の CSS（Google Fonts など）は `frontend/index.html` の `<link>` で読む。CSS の `@import url(...)` にしない。`@import` だと「アプリの CSS → 外の CSS → フォント本体」と順番に待ち、最初の表示が遅れる（#296）。`Press Start 2P` は `text=` で数字と記号だけに絞っているので、ほかの英字を数字の字で出すときはそこに足す
 
+## 通知用の Service Worker（#350）
+
+- Android の Chrome は Service Worker からでないと通知が出せないので、`frontend/public/sw.js` を `/sw.js`（scope `/`）で登録している（`lib/notify.ts` の `registerNotificationWorker`、`main.tsx`）
+- **sw.js に `fetch` を受ける処理や、画面のファイルの取りおき（キャッシュ）を足さない。** Service Worker は一度入ると端末に残るので、取りおきを始めると古い画面が出つづけ、本番を戻しても戻らなくなる
+- やめるときも sw.js を消さない。中身を `self.addEventListener('install', () => self.skipWaiting()); self.addEventListener('activate', () => self.registration.unregister())` にして出すと、各端末で外れる
+- `/sw.js` はサーバーがキャッシュさせずに返す（`backend/static.go`）。ためし用ページ（`/try/`）とデモでは登録しない（e2e だけデモに `?sw=1` を付けて登録を確かめる）
+
 ## 書かないもの
 
 - ビルド結果（`dist`・`dist-demo`・`dist-try`）はコミットしない。`git add -A` の前に `git status` で入るファイルを見る
