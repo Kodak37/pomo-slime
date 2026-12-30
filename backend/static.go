@@ -22,7 +22,7 @@ const publicFileCache = "public, max-age=86400"
 //   - index.html はキャッシュさせない（毎回、今の版のファイル名を知るため）。/assets/ は名前が中身で変わるので長くキャッシュしてよい
 //   - /sw.js（通知用の Service Worker、#350）もキャッシュさせない（新しい版がすぐ使われるように）。
 //     ないときは index.html ではなく 404 を返す（HTML を Service Worker として読ませない）
-//   - それ以外のファイル（/slime/ のスライムの絵、/app/ のアイコン、og.png・favicon.svg・manifest.webmanifest など）は
+//   - それ以外のファイル（/slime/ のスライムの絵、/app/ のアイコン、og.png・manifest.webmanifest など）は
 //     1日キャッシュさせる（#356）。指定がないとブラウザの勝手な判断になり、開くたびに約1.9MBの絵を取り直すことがある。
 //     名前に中身の印がないので immutable にはしない（絵を変えたら1日以内に届く）
 //   - 圧縮（br・gzip）はサーバーではしない。本番は Render の手前（Cloudflare）が文字のファイルを brotli で圧縮して送っている（#356 で確かめた）

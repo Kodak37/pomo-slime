@@ -52,6 +52,7 @@ jobs:
           check /api/config 200 || ok=false
           check /api/health 200 || ok=false   # DBまで届いている
           check /slime/idle.gif 200 || ok=false
+          check /app/favicon-32.png 200 || ok=false   # タブのアイコン（#362）
           check /manifest.webmanifest 200 || ok=false   # ホーム画面に追加するための設定
           check /api/slime 401 || ok=false   # 未ログインで401＝サーバーと認証が動いている
           check /api/logs/summary 401 || ok=false   # きろくの全期間の合計（#253）。道がないと画面のファイルが200で返る
@@ -101,6 +102,10 @@ jobs:
           top=$(curl -s --max-time 60 "$SITE/")
           if echo "$top" | grep -q 'name="robots"'; then echo "本物のページに robots の印がある（検索に出なくなる）"; ok=false; else echo "本物のページに noindex はない"; fi
           echo "$top" | grep -q 'rel="canonical" href="https://pomo-slime.onrender.com/"' && echo "本物のページに canonical がある" || { echo "本物のページに canonical がない"; ok=false; }
+          # タブのアイコンは止まった小さな PNG（#362）。動く GIF（約116KB）に戻っていないか
+          if echo "$top" | grep -q 'rel="icon" type="image/png" sizes="32x32" href="/app/favicon-32.png"'; then echo "タブのアイコンは PNG"; else echo "タブのアイコンが PNG でない"; ok=false; fi
+          fsize=$(curl -s --max-time 60 "$SITE/app/favicon-32.png" | wc -c)
+          if [ "$fsize" -gt 0 ] && [ "$fsize" -le 2048 ]; then echo "タブのアイコンは ${fsize} バイト"; else echo "タブのアイコンの大きさがおかしい: ${fsize} バイト"; ok=false; fi
           if curl -sS -D - -o /dev/null --max-time 60 "$SITE/" | grep -qi '^x-robots-tag:'; then echo "本物のページに X-Robots-Tag が付いている"; ok=false; fi
           if curl -s --max-time 60 "$SITE/try/" | grep -q 'name="robots" content="noindex"'; then echo "/try/ の HTML に noindex がある"; else echo "/try/ の HTML に noindex がない"; ok=false; fi
           if curl -sS -D - -o /dev/null --max-time 60 "$SITE/try/" | tr -d '\r' | grep -qi '^x-robots-tag: noindex'; then echo "/try/ に X-Robots-Tag: noindex がある"; else echo "/try/ に X-Robots-Tag: noindex がない"; ok=false; fi

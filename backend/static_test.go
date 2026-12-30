@@ -61,7 +61,7 @@ func TestSPAHandler(t *testing.T) {
 	}
 
 	// 名前に中身の印がないファイル（スライムの絵・アイコンなど）は1日キャッシュ。immutable にはしない（#356）
-	for _, name := range []string{"slime/idle.gif", "slime/sprites/a.png", "app/icon-192.png", "og.png", "favicon.svg", "manifest.webmanifest"} {
+	for _, name := range []string{"slime/idle.gif", "slime/sprites/a.png", "app/icon-192.png", "app/favicon-32.png", "og.png", "manifest.webmanifest"} {
 		if err := os.MkdirAll(filepath.Join(dist, filepath.Dir(name)), 0o755); err != nil {
 			t.Fatal(err)
 		}
