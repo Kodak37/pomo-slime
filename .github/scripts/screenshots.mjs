@@ -176,6 +176,8 @@ for (const vp of VIEWPORTS) {
   // 初めての案内（#69）は、案内そのものを撮る画面（fresh）以外では出さない
   await ctx.addInitScript(() => {
     if (!sessionStorage.getItem('shot-fresh')) localStorage.setItem('pomo-slime:onboarded', '1')
+    // 通知が出せない端末の画面（noNotify）で覚えた印を、次の画面に持ちこさない（#316）
+    localStorage.removeItem('pomo-slime:notification-unusable')
   })
   for (const s of SCREENS) {
     if (s.motion && vp.id !== 'desktop') continue
