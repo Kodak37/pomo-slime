@@ -3,11 +3,12 @@ package db
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"os"
 	"time"
 
-	_ "github.com/lib/pq"
+	"github.com/lib/pq"
 )
 
 var DB *sql.DB
@@ -55,12 +56,33 @@ func Init() error {
 	return migrate(ctx)
 }
 
+// errBadDSN は DATABASE_URL の形が読めないときのエラー（#325）。
+// 読めなかった理由（もとのエラー）には URL がパスワードごと入ることがあるので、包まずにこの文言だけを返す
+var errBadDSN = errors.New("DATABASE_URL の形が読めない（パスワードなどに # / % 空白 などの記号があるときは、%23 のように書きかえる）")
+
+// connector は DATABASE_URL を、つなぐ前に読む（#325）。
+// lib/pq は sql.Open では読まず、はじめてつなぐときに読むので、形の誤りも「DB に届かない」になり、
+// しかもそのエラーの文言に URL がパスワードごと入っていた。ここで先に読み、形の誤りは中身を出さずに止める
+func connector(dsn string) (*pq.Connector, error) {
+	c, err := pq.NewConnector(dsn)
+	if err == nil {
+		return c, nil
+	}
+	// lib/pq は PG で始まる環境変数も読む。そちらが原因のときは、URL のせいにしない。
+	// その文言に入るのは環境変数の名前だけで、値は入らない
+	if _, envErr := pq.NewConnector(""); envErr != nil {
+		return nil, fmt.Errorf("DB の設定が読めない: %w", envErr)
+	}
+	return nil, errBadDSN
+}
+
 // open は接続の決まりを入れて開き、DB まで届くかを確かめる。届かなければ閉じてエラーを返す
 func open(dsn string) (*sql.DB, error) {
-	conn, err := sql.Open("postgres", dsn)
+	c, err := connector(dsn)
 	if err != nil {
-		return nil, fmt.Errorf("DATABASE_URL の形が読めない: %w", err)
+		return nil, err
 	}
+	conn := sql.OpenDB(c)
 	conn.SetMaxOpenConns(maxOpenConns)
 	conn.SetMaxIdleConns(maxIdleConns)
 	conn.SetConnMaxIdleTime(connMaxIdleTime)
