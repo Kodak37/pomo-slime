@@ -2,8 +2,10 @@ package handler
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -33,7 +35,7 @@ func TestWriteJSON(t *testing.T) {
 // エラーの返事も同じく JSON と名乗る
 func TestWriteErrorIsJSON(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeError(rec, model.ErrTooMany)
+	writeError(rec, httptest.NewRequest(http.MethodGet, "/api/feedback", nil), model.ErrTooMany)
 	if rec.Code != http.StatusTooManyRequests {
 		t.Errorf("状態 = %d（ほしいのは 429）", rec.Code)
 	}
@@ -59,5 +61,43 @@ func TestWriteJSONLogsWriteFailure(t *testing.T) {
 	WriteJSON(&brokenWriter{h: http.Header{}}, http.StatusOK, map[string]bool{"ok": true})
 	if !strings.Contains(buf.String(), "返事を書けなかった") {
 		t.Errorf("ログに残っていない: %q", buf.String())
+	}
+}
+
+// DB が上限（apiTimeout）をすぎて打ち切られたら "timeout" を返し、ログに残す（#313）
+func TestWriteErrorTimeout(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	ctx, cancel := context.WithTimeout(context.Background(), 0)
+	defer cancel()
+	<-ctx.Done()
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/api/slime", nil).WithContext(ctx)
+	writeError(rec, r, fmt.Errorf("pq: canceling statement: %w", ctx.Err()))
+	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"timeout"`) {
+		t.Errorf("状態 = %d, 中身 = %s（ほしいのは 503 と timeout）", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(buf.String(), "時間内に終わらず") {
+		t.Errorf("ログに残っていない: %q", buf.String())
+	}
+}
+
+// 送った人が画面を閉じて取り消されたときは、ログに残さない（#313）。
+// DB のドライバーが context.Canceled でないエラーを返しても、リクエストの context で見分ける
+func TestWriteErrorCanceledNoLog(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/api/slime", nil).WithContext(ctx)
+	writeError(rec, r, errors.New("pq: canceling statement due to user request"))
+	if !strings.Contains(rec.Body.String(), `"canceled"`) {
+		t.Errorf("中身 = %s（ほしいのは canceled）", rec.Body.String())
+	}
+	if buf.Len() != 0 {
+		t.Errorf("取り消しなのにログに残った: %q", buf.String())
 	}
 }

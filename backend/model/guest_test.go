@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -47,7 +48,7 @@ func TestGuestFor(t *testing.T) {
 func TestGuestFromSlime(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	s, err := GetSlime(uid)
+	s, err := GetSlime(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestGuestFromSlime(t *testing.T) {
 	}
 	// 5分を3回（15分）では来ない（#265。以前は「3回」で来ていた）
 	addToday(3, 5)
-	if s, err = GetSlime(uid); err != nil {
+	if s, err = GetSlime(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.Guest != "" || s.TodayCount != 3 || s.TodayMin != 15 {
@@ -72,14 +73,14 @@ func TestGuestFromSlime(t *testing.T) {
 	}
 	// 合わせて75分（25分×3回と同じ量）になると来る
 	addToday(1, 60)
-	if s, err = GetSlime(uid); err != nil {
+	if s, err = GetSlime(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.Guest == "" || !slices.Equal(s.SeenGuests, []string{s.Guest}) {
 		t.Fatalf("75分でおきゃくさんが来て、ずかんに残る: %q %v", s.Guest, s.SeenGuests)
 	}
 	// もう一度開いても二重に残らない
-	if s, err = GetSlime(uid); err != nil {
+	if s, err = GetSlime(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if len(s.SeenGuests) != 1 {
@@ -96,7 +97,7 @@ func TestGuestNeeds25x3(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s, err := GetSlime(uid)
+	s, err := GetSlime(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}

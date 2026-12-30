@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"testing"
 
 	"pomodoro-slime/db"
@@ -28,7 +29,7 @@ func TestLogSummaryCountsBeyondListLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	logs, err := GetLogs(uid, 1000)
+	logs, err := GetLogs(context.Background(), uid, 1000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +37,7 @@ func TestLogSummaryCountsBeyondListLimit(t *testing.T) {
 		t.Fatalf("一覧の件数 = %d（ほしいのは上限の1000）", len(logs))
 	}
 
-	s, err := GetLogSummary(uid)
+	s, err := GetLogSummary(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestLogSummaryCountsBeyondListLimit(t *testing.T) {
 func TestLogSummaryEmpty(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	s, err := GetLogSummary(uid)
+	s, err := GetLogSummary(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}

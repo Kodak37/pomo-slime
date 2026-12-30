@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"time"
@@ -57,21 +58,21 @@ func validFeedback(kind, message string) (string, error) {
 
 // SendFeedback は感想・不具合を保存する。連投の判定と保存は1つのトランザクションで行い、
 // 同じ人の同時の送信は slimes の行のロックで順番にする（同時に送って上限をすり抜けないように）
-func SendFeedback(userID, kind, message, page, userAgent string) error {
+func SendFeedback(ctx context.Context, userID, kind, message, page, userAgent string) error {
 	msg, err := validFeedback(kind, message)
 	if err != nil {
 		return err
 	}
-	tx, err := db.DB.Begin()
+	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec(`SELECT 1 FROM slimes WHERE user_id = $1 FOR UPDATE`, userID); err != nil {
+	if _, err := tx.ExecContext(ctx, `SELECT 1 FROM slimes WHERE user_id = $1 FOR UPDATE`, userID); err != nil {
 		return err
 	}
 	var hour, day int
-	if err := tx.QueryRow(`
+	if err := tx.QueryRowContext(ctx, `
 		SELECT COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '1 hour'), COUNT(*)
 		FROM feedback WHERE user_id = $1 AND created_at >= NOW() - INTERVAL '24 hours'
 	`, userID).Scan(&hour, &day); err != nil {
@@ -80,7 +81,7 @@ func SendFeedback(userID, kind, message, page, userAgent string) error {
 	if hour >= feedbackPerHour || day >= feedbackPerDay {
 		return ErrTooMany
 	}
-	if _, err := tx.Exec(`INSERT INTO feedback (user_id, kind, message, page, user_agent) VALUES ($1, $2, $3, $4, $5)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO feedback (user_id, kind, message, page, user_agent) VALUES ($1, $2, $3, $4, $5)`,
 		userID, kind, msg, cut(page, 60), cut(userAgent, 300)); err != nil {
 		return err
 	}
@@ -88,8 +89,8 @@ func SendFeedback(userID, kind, message, page, userAgent string) error {
 }
 
 // ListFeedback は届いた声を新しい順に返す（管理者用）。まだ対応していないものを先に
-func ListFeedback(limit int) ([]Feedback, error) {
-	rows, err := db.DB.Query(`
+func ListFeedback(ctx context.Context, limit int) ([]Feedback, error) {
+	rows, err := db.DB.QueryContext(ctx, `
 		SELECT f.id, f.user_id, COALESCE(s.name, ''), f.kind, f.message, f.page, f.user_agent, f.done, f.created_at
 		FROM feedback f LEFT JOIN slimes s ON s.user_id = f.user_id
 		ORDER BY f.done, f.created_at DESC LIMIT $1
@@ -110,8 +111,8 @@ func ListFeedback(limit int) ([]Feedback, error) {
 }
 
 // SetFeedbackDone は対応したかどうかの印を付ける（管理者用）
-func SetFeedbackDone(id int64, done bool) error {
-	res, err := db.DB.Exec(`UPDATE feedback SET done = $2 WHERE id = $1`, id, done)
+func SetFeedbackDone(ctx context.Context, id int64, done bool) error {
+	res, err := db.DB.ExecContext(ctx, `UPDATE feedback SET done = $2 WHERE id = $1`, id, done)
 	if err != nil {
 		return err
 	}

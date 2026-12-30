@@ -33,6 +33,8 @@ func main() {
 	// 入口の守り（#226）: 守りのヘッダーと、/api/ が受け取る中身の大きさの上限
 	r.Use(securityHeaders)
 	r.Use(limitAPIBody)
+	// /api/ の DB の読み書きに時間の上限と取り消しを伝える（#313）
+	r.Use(apiDeadline)
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins: []string{"https://pomo-slime.onrender.com"},
 		AllowedMethods: []string{"GET", "POST", "PUT"},

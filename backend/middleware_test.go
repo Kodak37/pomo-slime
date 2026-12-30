@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -135,5 +136,40 @@ func TestNewServerTimeouts(t *testing.T) {
 		if d <= 0 {
 			t.Errorf("%s が入っていない", name)
 		}
+	}
+}
+
+// /api/ のリクエストには時間の上限がつく。読むだけなら送った人の取り消しが伝わり、
+// 書くときは伝わらない（電波が切れても世話やごほうびを最後まで記録する）（#313）
+func TestAPIDeadline(t *testing.T) {
+	type seen struct {
+		hasDeadline bool
+		left        time.Duration
+		canceled    bool
+	}
+	var got seen
+	h := apiDeadline(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		d, ok := r.Context().Deadline()
+		got = seen{hasDeadline: ok, left: time.Until(d), canceled: r.Context().Err() != nil}
+	}))
+	run := func(method, path string) seen {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel() // 送った人が画面を閉じた
+		got = seen{}
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, nil).WithContext(ctx))
+		return got
+	}
+
+	if s := run(http.MethodGet, "/api/slime"); !s.hasDeadline || s.left > apiTimeout || !s.canceled {
+		t.Errorf("GET /api/: %+v（上限つきで、取り消しが伝わってほしい）", s)
+	}
+	if s := run(http.MethodPost, "/api/pomodoro/done"); !s.hasDeadline || s.left > apiTimeout || s.canceled {
+		t.Errorf("POST /api/: %+v（上限つきで、取り消しは伝わらないでほしい）", s)
+	}
+	if s := run(http.MethodGet, "/"); s.hasDeadline {
+		t.Errorf("/ にも上限がついた: %+v（画面のファイルにはつけない）", s)
+	}
+	if apiTimeout != 10*time.Second {
+		t.Errorf("上限は10秒のはず: %v", apiTimeout)
 	}
 }

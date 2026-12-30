@@ -32,6 +32,10 @@ var (
 	pingWait     = 2 * time.Second
 )
 
+// 起動時のテーブル作り・移行（createTables・migrate）の上限（#313）。ふだんは数秒。
+// 一時停止から戻ったばかりの Supabase でも足りるよう、長めにとる
+const setupTimeout = 60 * time.Second
+
 func Init() error {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
@@ -42,10 +46,13 @@ func Init() error {
 		return err
 	}
 	DB = conn
-	if err := createTables(); err != nil {
+	// テーブル作りと移行に上限をつける（#313）。ふだんは数秒で終わるので、詰まったときだけ止まる
+	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
+	defer cancel()
+	if err := createTables(ctx); err != nil {
 		return err
 	}
-	return migrate()
+	return migrate(ctx)
 }
 
 // open は接続の決まりを入れて開き、DB まで届くかを確かめる。届かなければ閉じてエラーを返す
@@ -86,8 +93,8 @@ func ping(conn *sql.DB) error {
 // migrate は既存テーブルに対して冪等にカラム・制約を追加する。
 // CREATE TABLE IF NOT EXISTS では既存テーブルに制約が付かないため、
 // ALTER TABLE を使い、二重適用時のエラー（duplicate_object）は無視する。
-func migrate() error {
-	_, err := DB.Exec(`
+func migrate(ctx context.Context) error {
+	_, err := DB.ExecContext(ctx, `
 		-- ミニゲーム報酬のクールダウン判定に使う最終請求時刻
 		ALTER TABLE slimes ADD COLUMN IF NOT EXISTS last_minigame_at TIMESTAMPTZ;
 
@@ -149,8 +156,8 @@ func migrate() error {
 	return err
 }
 
-func createTables() error {
-	_, err := DB.Exec(`
+func createTables(ctx context.Context) error {
+	_, err := DB.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS slimes (
 			user_id TEXT PRIMARY KEY,
 			name TEXT NOT NULL DEFAULT 'スライムちゃん',
@@ -230,11 +237,11 @@ func createTables() error {
 	if err != nil {
 		return err
 	}
-	return seedCatalog()
+	return seedCatalog(ctx)
 }
 
-func seedCatalog() error {
-	_, err := DB.Exec(`
+func seedCatalog(ctx context.Context) error {
+	_, err := DB.ExecContext(ctx, `
 		INSERT INTO outfits (id, name, description, cost, body_color, hat_type) VALUES
 		(1, 'デフォルト',   'みどりのスライム',      0, '#4ade80', 'none'),
 		(2, 'ブルーベリー', 'すずしげなあおいろ',    80, '#60a5fa', 'none'),

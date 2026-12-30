@@ -1,6 +1,7 @@
 package model
 
 import (
+	"context"
 	"testing"
 
 	"pomodoro-slime/db"
@@ -10,10 +11,10 @@ func TestEquipNotOwnedOutfitKeepsCurrentOne(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t) // デフォルト衣装(id=1)を装備した状態
 
-	if _, err := EquipOutfit(uid, 7); err != ErrNotOwned {
+	if _, err := EquipOutfit(context.Background(), uid, 7); err != ErrNotOwned {
 		t.Fatalf("err = %v, want ErrNotOwned", err)
 	}
-	list, err := GetOutfits(uid)
+	list, err := GetOutfits(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,19 +28,19 @@ func TestEquipNotOwnedOutfitKeepsCurrentOne(t *testing.T) {
 func TestUnknownThemeIsRejected(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	t.Cleanup(func() { _, _ = UpdateRoomTheme(uid, "warm") })
+	t.Cleanup(func() { _, _ = UpdateRoomTheme(context.Background(), uid, "warm") })
 
-	if _, err := UpdateRoomTheme(uid, "<script>"); err != ErrUnknownTheme {
+	if _, err := UpdateRoomTheme(context.Background(), uid, "<script>"); err != ErrUnknownTheme {
 		t.Fatalf("err = %v, want ErrUnknownTheme", err)
 	}
 	// 海辺は30回で解放。0回では選べない
-	if _, err := UpdateRoomTheme(uid, "ocean"); err != ErrLocked {
+	if _, err := UpdateRoomTheme(context.Background(), uid, "ocean"); err != ErrLocked {
 		t.Fatalf("err = %v, want ErrLocked", err)
 	}
 	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_count = 30 WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := UpdateRoomTheme(uid, "ocean"); err != nil {
+	if _, err := UpdateRoomTheme(context.Background(), uid, "ocean"); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -48,7 +49,7 @@ func TestUnknownThemeIsRejected(t *testing.T) {
 func TestLook(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
-	l, err := GetLook(uid)
+	l, err := GetLook(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,18 +57,18 @@ func TestLook(t *testing.T) {
 		t.Fatalf("はじめはデフォルトの色・星はもとのまま・帽子なしのはず: %+v", l)
 	}
 	// まだ解放されていない帽子は選べない
-	if _, err := SetLook(uid, 1, 0, 7); err != ErrNotOwned {
+	if _, err := SetLook(context.Background(), uid, 1, 0, 7); err != ErrNotOwned {
 		t.Fatalf("err = %v, want ErrNotOwned", err)
 	}
 	// 帽子のない着せ替えは「あたま」に選べない
-	if _, err := SetLook(uid, 1, 0, 1); err != ErrUnknownLook {
+	if _, err := SetLook(context.Background(), uid, 1, 0, 1); err != ErrUnknownLook {
 		t.Fatalf("err = %v, want ErrUnknownLook", err)
 	}
 	// 集中した回数で解放されれば、色と帽子を別々に選べる（青いからだに、おうかん、星は赤）
 	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_count = 40 WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	if l, err = SetLook(uid, 2, 6, 5); err != nil {
+	if l, err = SetLook(context.Background(), uid, 2, 6, 5); err != nil {
 		t.Fatal(err)
 	}
 	if l.BodyColor != "#60a5fa" || l.StarColor != "#ef4444" || l.HatType != "crown" {
@@ -85,7 +86,7 @@ func TestLookFromEquipped(t *testing.T) {
 	if _, err := db.DB.Exec(`INSERT INTO user_outfits (user_id, outfit_id, equipped) VALUES ($1, 6, TRUE)`, uid); err != nil {
 		t.Fatal(err)
 	}
-	l, err := GetLook(uid)
+	l, err := GetLook(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
