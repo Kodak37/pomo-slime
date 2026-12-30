@@ -47,6 +47,18 @@ jobs:
         run: npm run build
       - name: ためし用ページのビルド（#184）
         run: npm run build:try
+      # 本物のページは検索に出し、ためし用ページだけ出さない（#359）。robots.txt もビルドに入っている
+      - name: 検索に出す・出さないの印（#359）
+        run: |
+          ok=true
+          if grep -q 'name="robots"' dist/index.html; then echo "本物の index.html に robots の印がある（検索に出なくなる）"; ok=false; fi
+          grep -q 'name="robots" content="noindex"' dist-try/index.html || { echo "ためし用ページに noindex がない"; ok=false; }
+          for d in dist dist-try; do
+            grep -q 'rel="canonical" href="https://pomo-slime.onrender.com/"' $d/index.html || { echo "$d の canonical が本物を指していない"; ok=false; }
+          done
+          grep -q '^User-agent: \*' dist/robots.txt || { echo "dist/robots.txt がない"; ok=false; }
+          if grep -qE '^Disallow: /\s*$' dist/robots.txt; then echo "robots.txt が全部を止めている"; ok=false; fi
+          $ok
 
   audit:
     name: 依存ライブラリの穴（脆弱性）チェック（#216）
