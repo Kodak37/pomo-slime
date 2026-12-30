@@ -1,22 +1,11 @@
 // 効果音（#88）。音源は使わず、Web Audio でその場で合成する（素材のライセンスやお金の心配がない）。
 // ドット絵の世界に合わせて、矩形波・三角波を中心にした短い音。せっていの「音」がOFFなら鳴らさない。
 // 集中中は鳴らさない（作業の邪魔をしない: docs/VISION.md）。鳴らすのは操作した瞬間と、終わったときだけ
-import { isSoundOn } from './sound'
+import { audio, isSoundOn } from './sound'
 
 export type SoundName =
   | 'tap' | 'select' | 'tab' | 'start' | 'error'
   | 'food' | 'play' | 'train' | 'pet' | 'squish' | 'unlock'
-
-let ctx: AudioContext | null = null
-function audio(): AudioContext | null {
-  try {
-    ctx ??= new AudioContext()
-    if (ctx.state === 'suspended') void ctx.resume()
-    return ctx
-  } catch {
-    return null
-  }
-}
 
 type Note = {
   at: number            // 鳴り始め（秒）

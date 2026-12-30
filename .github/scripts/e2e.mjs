@@ -438,10 +438,20 @@ try {
         close() {}
       }
       window.Notification = AndroidNotification
-      // 終わりの音（playBeep は AudioContext を作る）を数える
+      // 終わりの音を数える。終わりの音は矩形波 660Hz から始まる3音で、効果音には同じ音がない。
+      // 音の部品（AudioContext）は効果音と使い回すので、作られた数も別に数える（1つより増えたらおかしい、#319）
       window.__beeps = 0
+      window.__contexts = 0
       const RealAudio = window.AudioContext
-      window.AudioContext = class extends RealAudio { constructor(...a) { super(...a); window.__beeps++ } }
+      window.AudioContext = class extends RealAudio {
+        constructor(...a) { super(...a); window.__contexts++ }
+        createOscillator() {
+          const o = super.createOscillator()
+          const start = o.start.bind(o)
+          o.start = (...a) => { if (o.type === 'square' && o.frequency.value === 660) window.__beeps++; return start(...a) }
+          return o
+        }
+      }
       // デモの仮サーバーは window.fetch を置きかえるので、置きかえたものを包んで終わりの送信を数える
       window.__doneCalls = 0
       let current = window.fetch
@@ -466,7 +476,6 @@ try {
     const { c, p } = await androidCase('granted')
     await p.getByRole('button', { name: /はじめる/ }).first().click()
     await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
-    // 始めたときの効果音は数えない（効果音は1つの AudioContext を使い回すので、ここから先に増えるのは終わりの音）
     await p.evaluate(() => { window.__beeps = 0 })
     await c.clock.fastForward('25:00')
     await p.waitForFunction(() => document.title.includes('休憩'), null, { timeout: 10_000 })
@@ -479,6 +488,9 @@ try {
     if (calls !== 1) throw new Error(`終わりの送信が ${calls} 回出た（1回のはず）`)
     // 通知はあきらめても、音は鳴る
     if (!(await p.evaluate(() => window.__beeps))) throw new Error('終わりの音が鳴っていない')
+    // 始めたときの効果音と終わりの音で、音の部品は1つだけ（鳴らすたびに作らない、#319）
+    const contexts = await p.evaluate(() => window.__contexts)
+    if (contexts !== 1) throw new Error(`音の部品（AudioContext）が ${contexts} 個作られた（1つのはず）`)
     // 一度失敗したので、せっていでは「この端末では通知が出せません」と出る
     await p.locator('.app-tab', { hasText: 'せってい' }).click()
     await p.getByText('この端末では通知が出せません', { exact: false }).waitFor({ timeout: 5_000 })
