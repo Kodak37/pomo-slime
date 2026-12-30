@@ -65,6 +65,10 @@ func TestFeedback(t *testing.T) {
 	if err := SetFeedbackDone(context.Background(), list[0].ID, true); err != nil {
 		t.Fatal(err)
 	}
+	var done bool
+	if err := db.DB.QueryRow(`SELECT done FROM feedback WHERE id = $1`, list[0].ID).Scan(&done); err != nil || !done {
+		t.Fatalf("印が付くはず: done=%v err=%v", done, err)
+	}
 	// ない番号は sql.ErrNoRows（ハンドラーで 404 not_found になる、#338）
 	if err := SetFeedbackDone(context.Background(), 999999999, true); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("ない番号は sql.ErrNoRows のはず: %v", err)

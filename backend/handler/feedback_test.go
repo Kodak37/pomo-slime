@@ -2,17 +2,13 @@ package handler
 
 import (
 	"context"
-	"fmt"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/go-chi/chi/v5"
-
-	"pomodoro-slime/db"
 )
 
 const testAdminEmail = "admin@example.com"
@@ -42,53 +38,13 @@ func TestSetFeedbackDoneNeedsDone(t *testing.T) {
 	}
 }
 
-// 実際の DB で: 無い番号は 404 not_found、印の付いた声に {} を送っても印は外れない（#338）。
-// TEST_DATABASE_URL があるときだけ動く（CI では PostgreSQL を立てて動かす）
-func TestSetFeedbackDoneWithDB(t *testing.T) {
-	url := os.Getenv("TEST_DATABASE_URL")
-	if url == "" {
-		t.Skip("TEST_DATABASE_URL が未設定なのでDBテストをスキップ")
-	}
-	if db.DB == nil {
-		t.Setenv("DATABASE_URL", url)
-		if err := db.Init(); err != nil {
-			t.Fatalf("DB初期化失敗: %v", err)
-		}
-	}
-	uid := fmt.Sprintf("test-%s-%d", t.Name(), time.Now().UnixNano())
-	var id int64
-	if err := db.DB.QueryRow(`INSERT INTO feedback (user_id, kind, message, done) VALUES ($1, 'bug', 'テストの声', TRUE) RETURNING id`, uid).Scan(&id); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { db.DB.Exec(`DELETE FROM feedback WHERE user_id = $1`, uid) })
-	done := func() bool {
-		var d bool
-		if err := db.DB.QueryRow(`SELECT done FROM feedback WHERE id = $1`, id).Scan(&d); err != nil {
-			t.Fatal(err)
-		}
-		return d
-	}
-
-	var missing int64
-	if err := db.DB.QueryRow(`SELECT COALESCE(MAX(id), 0) + 1000 FROM feedback`).Scan(&missing); err != nil {
-		t.Fatal(err)
-	}
-	if rec := doneRequest(t, fmt.Sprint(missing), `{"done":true}`); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"not_found"`) {
+// 無い番号: model.SetFeedbackDone は sql.ErrNoRows を返す（model/feedback_test.go で確かめる）。
+// それが 404 not_found になることをここで見る（#338。前は 400 invalid_input だった）。
+// DB を使うテストは model に置く（パッケージごとに同時に動くので、ここで db.Init すると新しい DB で表作りがぶつかる）
+func TestSetFeedbackDoneMissingIs404(t *testing.T) {
+	rec := httptest.NewRecorder()
+	writeError(rec, httptest.NewRequest(http.MethodPost, "/api/admin/feedback/1/done", nil), sql.ErrNoRows)
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), `"not_found"`) {
 		t.Errorf("無い番号 → %d %s（ほしいのは 404 not_found）", rec.Code, rec.Body.String())
-	}
-
-	if rec := doneRequest(t, fmt.Sprint(id), `{}`); rec.Code != http.StatusBadRequest {
-		t.Errorf("{} → %d %s（ほしいのは 400 invalid_input）", rec.Code, rec.Body.String())
-	}
-	if !done() {
-		t.Fatal("{} で印が外れてしまった")
-	}
-
-	// ふつうの付け外しは今までどおり 200
-	if rec := doneRequest(t, fmt.Sprint(id), `{"done":false}`); rec.Code != http.StatusOK || done() {
-		t.Errorf("done:false → %d %s, done=%v（ほしいのは 200 で印が外れる）", rec.Code, rec.Body.String(), done())
-	}
-	if rec := doneRequest(t, fmt.Sprint(id), `{"done":true}`); rec.Code != http.StatusOK || !done() {
-		t.Errorf("done:true → %d %s, done=%v（ほしいのは 200 で印が付く）", rec.Code, rec.Body.String(), done())
 	}
 }
