@@ -1,0 +1,22 @@
+# 確かめ用（#356）: 本番が圧縮して返しているか・キャッシュの指定を記録する。マージしない
+name: Probe 356
+on:
+  push:
+    branches: [check/356-before]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    env:
+      SITE: https://pomo-slime.onrender.com
+    steps:
+      - run: |
+          curl -s -o /dev/null --max-time 90 "$SITE/api/version" || true
+          js=$(curl -s --max-time 60 "$SITE/" | grep -oE '/assets/index-[^"]+\.js' | head -1)
+          css=$(curl -s --max-time 60 "$SITE/" | grep -oE '/assets/index-[^"]+\.css' | head -1)
+          for p in / "$js" "$css" /api/config /api/version /slime/idle.gif /favicon.svg /manifest.webmanifest /sw.js /og.png; do
+            echo "===== $p"
+            curl -sS -D - -o /tmp/b -H 'Accept-Encoding: gzip, br' --max-time 60 "$SITE$p" | tr -d '\r' | grep -iE '^(HTTP|content-encoding|content-length|cache-control|content-type|vary|server|transfer-encoding|cf-)' || true
+            echo "送った量（Accept-Encodingあり）: $(curl -s -o /dev/null -w '%{size_download}' -H 'Accept-Encoding: gzip, br' --max-time 60 "$SITE$p")"
+            echo "送った量（なし）: $(curl -s -o /dev/null -w '%{size_download}' --max-time 60 "$SITE$p")"
+          done
+          ls=$(curl -s --max-time 60 "$SITE/" | grep -oE '/slime/[^"]+' | head -3); echo "$ls"
