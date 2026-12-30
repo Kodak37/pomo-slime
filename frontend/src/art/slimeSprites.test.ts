@@ -1,3 +1,5 @@
+/// <reference types="node" />
+// vitest 5 から node の型が自動で入らなくなったので、node:fs などを使うテストはここで読み込む（#286）
 import { describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
