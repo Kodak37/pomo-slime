@@ -78,4 +78,18 @@ jobs:
             ct=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE$path" | tr -d '\r' | grep -i '^content-type:' | head -1)
             if echo "$ct" | grep -qi 'application/json'; then echo "$path は JSON と名乗っている"; else echo "$path の種類が JSON でない: $ct"; ok=false; fi
           done
+          # 画面のファイルが圧縮されて届き、キャッシュの指定がパスごとに合っている（#356）
+          # 圧縮は Render の手前（Cloudflare）がしている。止まるとスマホで開くのが遅くなる（最初の JS が 81KB → 250KB）
+          js=$(curl -s --max-time 60 "$SITE/" | grep -oE '/assets/index-[^"]+\.js' | head -1)
+          enc=$(curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip, br' --max-time 60 "$SITE$js" | tr -d '\r' | grep -i '^content-encoding:' | head -1)
+          if echo "$enc" | grep -qiE 'br|gzip'; then echo "$js は圧縮されている（$enc）"; else echo "$js が圧縮されていない: ${enc:-なし}"; ok=false; fi
+          cache() {
+            cc=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE$1" | tr -d '\r' | grep -i '^cache-control:' | head -1)
+            if echo "$cc" | grep -qiF "$2"; then echo "$1 の Cache-Control: $cc"; else echo "$1 の Cache-Control が「$2」でない: ${cc:-なし}"; ok=false; fi
+          }
+          cache / no-cache   # 毎回、今の版のファイル名を知るため
+          cache /sw.js no-cache   # 通知用の Service Worker は新しい版がすぐ使われるように（#350）
+          cache "$js" immutable
+          cache /slime/idle.gif "max-age=86400"
+          cache /manifest.webmanifest "max-age=86400"
           $ok || { echo "::error::本番の確認に失敗しました"; exit 1; }

@@ -42,7 +42,7 @@
 pomo-slime/
 ├── backend/
 │   ├── main.go           # ルーティング・PORT対応
-│   ├── static.go         # フロントの配信（/assets/ の欠けは404、index.html はキャッシュしない、#150）
+│   ├── static.go         # フロントの配信（/assets/ の欠けは404、index.html はキャッシュしない #150、ほかの絵などは1日 #356）
 │   ├── handler/          # APIハンドラー（auth・slime・feedback など）
 │   ├── model/            # care.go（世話・育ち・姿）、guest.go（おきゃくさん）、feedback.go など
 │   └── db/db.go          # スキーマ（何度流しても安全な CREATE/ALTER ... IF NOT EXISTS）
