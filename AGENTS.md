@@ -72,6 +72,7 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
 - API の返事は `handler.WriteJSON` で書く（`Content-Type: application/json` が付き、書けなかったときはログに残る）。`json.NewEncoder(w).Encode` を直接使わない（#248）
 - DB から一覧を読んだら、`rows.Next()` のあとに `rows.Err()` を確かめる（#248）
+- DB への同時接続は10本まで（`backend/db/db.go` の定数、#310）。トランザクション（`tx`）の中では `tx.` だけを使い、`db.DB.` を呼ばない。呼ぶと1つのリクエストが接続を2本使い、アクセスが重なったときに上限で詰まって止まる
 - ページで読み込んでよい場所（CSP）は `backend/csp.txt` に1行1つで書く。外のサイト（フォント・絵・通信先など）を新しく使うときは、ここに足さないと本番で止められる。e2e も同じファイルで確かめ、違反が1件でもあれば落ちる（#273）
   - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
 - 外の CSS（Google Fonts など）は `frontend/index.html` の `<link>` で読む。CSS の `@import url(...)` にしない。`@import` だと「アプリの CSS → 外の CSS → フォント本体」と順番に待ち、最初の表示が遅れる（#296）。`Press Start 2P` は `text=` で数字と記号だけに絞っているので、ほかの英字を数字の字で出すときはそこに足す

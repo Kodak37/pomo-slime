@@ -1,28 +1,77 @@
 package db
 
 import (
+	"context"
 	"database/sql"
+	"fmt"
 	"os"
+	"time"
 
 	_ "github.com/lib/pq"
 )
 
 var DB *sql.DB
 
+// DB への接続の決まり（#310）。Go の初めの設定は「上限なし・いつまでも使い回す」なので、ここで決める。
+const (
+	// 同時に開く接続の上限。Supabase 無料プランの同時接続の上限（数十〜）より十分小さくし、アクセスが重なっても超えないようにする
+	maxOpenConns = 10
+	// 使っていないのに開いたままにしておく接続の数。上限の半分あれば、ふだんのアクセスは開き直さずに済む
+	maxIdleConns = 5
+	// 使われずに5分たった接続は閉じる。Supabase 側（やその前のプール）が先に切った接続を使い回して失敗しないようにする
+	connMaxIdleTime = 5 * time.Minute
+	// どんなに使われていても30分で開き直す。Supabase の再起動や切り替えのあとも古い接続を持ち続けないようにする
+	connMaxLifetime = 30 * time.Minute
+)
+
+// 起動時に DB まで届くかの確かめ方（#310）。1回10秒で打ち切り、3回まで試す。
+// 一時停止から戻ったばかりの Supabase は最初の1回が遅いことがあるので、1回で諦めない（推測）
+var (
+	pingTimeout  = 10 * time.Second
+	pingAttempts = 3
+	pingWait     = 2 * time.Second
+)
+
 func Init() error {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		dsn = "postgres://localhost/pomo_slime?sslmode=disable"
 	}
-	var err error
-	DB, err = sql.Open("postgres", dsn)
+	conn, err := sql.Open("postgres", dsn)
 	if err != nil {
+		return fmt.Errorf("DATABASE_URL の形が読めない: %w", err)
+	}
+	conn.SetMaxOpenConns(maxOpenConns)
+	conn.SetMaxIdleConns(maxIdleConns)
+	conn.SetConnMaxIdleTime(connMaxIdleTime)
+	conn.SetConnMaxLifetime(connMaxLifetime)
+	if err := ping(conn); err != nil {
+		conn.Close()
 		return err
 	}
+	DB = conn
 	if err := createTables(); err != nil {
 		return err
 	}
 	return migrate()
+}
+
+// ping は DB まで実際に届くかを確かめる。sql.Open はつながないので、
+// DATABASE_URL が間違っていても、ここで分かることばにして返す
+func ping(conn *sql.DB) error {
+	var err error
+	for i := 1; i <= pingAttempts; i++ {
+		ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
+		err = conn.PingContext(ctx)
+		cancel()
+		if err == nil {
+			return nil
+		}
+		if i < pingAttempts {
+			time.Sleep(pingWait)
+		}
+	}
+	return fmt.Errorf("DB に届かない（%d回試した。DATABASE_URL と Supabase が一時停止していないかを確かめる）: %w", pingAttempts, err)
 }
 
 // migrate は既存テーブルに対して冪等にカラム・制約を追加する。
