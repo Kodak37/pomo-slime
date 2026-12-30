@@ -73,6 +73,14 @@ func TestSPAHandler(t *testing.T) {
 			t.Fatalf("/%s は1日キャッシュのはず: %d %q", name, rec.Code, rec.Header().Get("Cache-Control"))
 		}
 	}
+	// robots.txt は文字のファイルとして返す。ないと index.html（HTML）が返り、検索エンジンが読めない（#359）
+	if err := os.WriteFile(filepath.Join(dist, "robots.txt"), []byte("User-agent: *\nDisallow: /api/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if rec := get("/robots.txt"); rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/plain") || !strings.Contains(rec.Body.String(), "User-agent") {
+		t.Fatalf("/robots.txt は text/plain で返すはず: %d %q %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	}
+
 	// ない絵には index.html をキャッシュなしで返す（1日キャッシュさせない）
 	if rec := get("/slime/none.gif"); rec.Header().Get("Cache-Control") != "no-cache" {
 		t.Fatalf("ないファイルの返事はキャッシュさせないはず: %q", rec.Header().Get("Cache-Control"))
@@ -103,8 +111,17 @@ func TestMountStaticTry(t *testing.T) {
 		t.Fatalf("/try は /try/ へ: %d %q", rec.Code, rec.Header().Get("Location"))
 	}
 	for p, want := range map[string]string{"/try/": "try", "/try/assets/a.js": "tryjs", "/": "main", "/settings": "main"} {
-		if rec := get(p); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+		rec := get(p)
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("%s は %q を返すはず: %d %q", p, want, rec.Code, rec.Body.String())
+		}
+		// ためし用ページだけ「検索に出さない」印が付く。本物のページには付けない（#359）
+		got := rec.Header().Get("X-Robots-Tag")
+		if strings.HasPrefix(p, "/try/") && got != "noindex" {
+			t.Fatalf("%s には X-Robots-Tag: noindex が付くはず: %q", p, got)
+		}
+		if !strings.HasPrefix(p, "/try/") && got != "" {
+			t.Fatalf("%s には X-Robots-Tag を付けないはず: %q", p, got)
 		}
 	}
 }

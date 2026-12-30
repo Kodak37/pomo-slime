@@ -45,6 +45,8 @@ CI の `e2e` は、本物のブラウザでデモを開き、ためすパネル�
 `https://pomo-slime.onrender.com/try/`（手元では `npm run build:try` → `npx vite preview --outDir dist-try --base /try/`）。
 データはブラウザの中だけで、本番には触れない。左下の「ためす」から、時間の早送り・姿やおなかの切り替え・休憩の触れ合いなどがすぐできる。
 タイマーや日をまたぐ動きは、スクショよりここで実際に動かして確かめる。
+- 検索には出さない（#359）。`--mode try`・`--mode demo` のビルドだけ `vite.config.ts` が `<meta name="robots" content="noindex">` を足し、サーバーも `/try/` の返事に `X-Robots-Tag: noindex` を付ける（`backend/static.go`）。`canonical`・`og:url` は本物（`/`）を指したまま。本物のページには noindex を付けない（CI の frontend と Deploy check が見る）
+- `frontend/public/robots.txt` で `/try/` を止めない。止めると noindex が読まれず、中身のないリンクだけが検索に出ることがある
 
 ## 手元でのテスト
 

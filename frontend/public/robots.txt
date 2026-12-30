@@ -1,0 +1,6 @@
+# 検索エンジン向けの決まり（#359）
+# ためし用ページ（/try/）はここで止めない。止めると中の noindex（検索に出さない印）が読まれず、
+# 中身のないリンクだけが検索に出ることがある。/try/ は HTML の noindex と X-Robots-Tag で検索から外す
+User-agent: *
+Allow: /
+Disallow: /api/
