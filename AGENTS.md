@@ -82,6 +82,8 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   - 失敗例（#323）: `Shutdown` を呼ぶと `ListenAndServe` がすぐ戻るので、`Shutdown` が待っている途中で main が終わり、デプロイの瞬間の完了の送信が約1msで切れていた
 - ログインの鍵（Supabase の JWKS）は起動のとき `handler.InitAuth` が取る（#324）。`SUPABASE_URL` が空・形がおかしいときは起動しない。形は正しいのに取れないときは起動はして、裏で15秒ごとに取り直す。そのあいだ `/api/health` は 503 `auth_keys_missing`、ログインの要る API は 503 `auth_unavailable`（401 にすると画面が「ログインし直して」と出す）。`keyfunc.NewDefault` に戻さない（最初の取得の失敗を黙って見のがし、鍵0個のまま動く）
   - 失敗例（#324）: 未ログインの 401 は鍵がなくても返るので、本番確認の「/api/slime が 401」では鍵がないことに気づけなかった。ログインが動くかは health で見る
+- 集中の開始・「今日」の分は DB の時計（`NOW()`）で記録している。それと比べる「今」も、同じ SQL で `NOW()` を一緒に読んで使い、`time.Now()`（サーバーの時計）を混ぜない（#343）。`model/slime.go`・`model/guest.go` で `time.Now` を呼ぶと `TestModelUsesDBClock` が落とす
+  - 失敗例（#343）: 開始は DB の時計、終える判定はサーバーの時計だったので、2つがずれると最後まで集中しても数えられない・早く終えられることがあった
 - ページで読み込んでよい場所（CSP）は `backend/csp.txt` に1行1つで書く。外のサイト（フォント・絵・通信先など）を新しく使うときは、ここに足さないと本番で止められる。e2e も同じファイルで確かめ、違反が1件でもあれば落ちる（#273）
   - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
 - 画面のファイルのキャッシュは `backend/static.go` で決める（#356）。`index.html`・`sw.js` はキャッシュさせない、`/assets/`（名前に中身の印がある）は1年、`frontend/public` のほかのファイル（スライムの絵・アイコンなど）は1日。すぐ届かないと困るファイルを `public` に足すときは、`no-cache` の側に入れる。圧縮はサーバーではせず、本番は Render の手前（Cloudflare）が brotli でしている。止まっていないかは Deploy check が見る

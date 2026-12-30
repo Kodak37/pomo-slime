@@ -167,7 +167,9 @@ func GetSlime(ctx context.Context, userID string) (*Slime, error) {
 		s.SeenForms = append(s.SeenForms, s.Form)
 	}
 	s.SeenGuests = splitSeen(seenGuests)
-	s.Guest = guestFor(userID, time.Now(), s.TodayMin)
+	// 日付は DB の時計（UpdatedAt は上の SQL の NOW()）で決める。「今日」の分（todaySQL）と同じ時計にそろえ、
+	// サーバーの時計がずれていても、前の日の分で次の日のおきゃくさんが出ないようにする（#343）
+	s.Guest = guestFor(userID, s.UpdatedAt, s.TodayMin)
 	if s.Guest != "" && !slices.Contains(s.SeenGuests, s.Guest) {
 		if _, err := db.DB.ExecContext(ctx, `UPDATE slimes SET seen_guests = array_append(seen_guests, $2)
 			WHERE user_id = $1 AND NOT ($2 = ANY(seen_guests))`, userID, s.Guest); err != nil {
@@ -304,19 +306,22 @@ func AddPomodoroCoins(ctx context.Context, userID string) (*Slime, error) {
 	// （ロックなしだと、2リクエストが同時に判定を通り、二重に付与される）
 	var prevStreak, happinessBonus, hunger, mood, weight int
 	var startedAt sql.NullTime
+	var now time.Time
 	var plannedMin sql.NullInt64
 	var care sql.NullString
 	if err := tx.QueryRowContext(ctx, `
 		SELECT pomodoro_streak, happiness_bonus, pomodoro_started_at, pomodoro_planned_min, pomodoro_care,
-			`+effectiveHungerSQL+`, `+moodSQL+`, weight
+			`+effectiveHungerSQL+`, `+moodSQL+`, weight, NOW()
 		FROM slimes WHERE user_id = $1 FOR UPDATE
-	`, userID).Scan(&prevStreak, &happinessBonus, &startedAt, &plannedMin, &care, &hunger, &mood, &weight); err != nil {
+	`, userID).Scan(&prevStreak, &happinessBonus, &startedAt, &plannedMin, &care, &hunger, &mood, &weight, &now); err != nil {
 		return nil, err
 	}
 
 	// 開始済みで、設定時間が実際に経っているときだけ報酬を出す。
 	// 以前は「前回から15分空いていればOK」だけだったので、タイマーを回さずAPIを叩くだけで稼げた。
-	if err := canComplete(startedAt, plannedMin, time.Now()); err != nil {
+	// 開始は DB の時計（StartPomodoro の NOW()）で記録しているので、今の時刻も DB の時計で比べる。
+	// サーバーの時計（time.Now()）と比べると、2つのずれの分だけ判定がずれていた（#343）
+	if err := canComplete(startedAt, plannedMin, now); err != nil {
 		return nil, err
 	}
 	durationMin := int(plannedMin.Int64)
