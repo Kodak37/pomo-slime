@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { DemoCrash } from './demo/DemoCrash'
+import { registerNotificationWorker } from './lib/notify'
 
 async function start() {
   // ためし用ページ（/try、VITE_TRY=1、#184）: 時間を早送りできる時計にし、保存する値を本番と分ける。
@@ -35,3 +36,15 @@ async function start() {
 }
 
 start()
+
+// 通知を出すための Service Worker（#350）。Android の Chrome は Service Worker からでないと通知が出せない。
+// 画面の読み込みを邪魔しないよう、読み込みが終わってから登録する。
+// ためし用ページ（/try/）とデモでは登録しない（本番と同じ場所に本物の Service Worker が混ざらないように）。
+// e2e だけはデモで ?sw=1 を付けて登録を確かめる
+const wantsWorker = import.meta.env.VITE_TRY !== '1'
+  && (import.meta.env.VITE_DEMO !== '1' || new URLSearchParams(location.search).has('sw'))
+if (wantsWorker) {
+  const register = () => { void registerNotificationWorker() } // 登録できなくても画面は使える（例外は外に出ない）
+  if (document.readyState === 'complete') register()
+  else window.addEventListener('load', register, { once: true })
+}
