@@ -59,7 +59,7 @@ func TestGetSlimeShowsPomodoroInProgress(t *testing.T) {
 	}
 
 	startedLongAgo(t, uid, 25)
-	done, err := AddPomodoroCoins(context.Background(), uid)
+	done, err := CompletePomodoro(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -48,7 +48,7 @@ func TestNoSlimeResponses(t *testing.T) {
 		{"PUT /api/look", func() error { _, err := SetLook(ctx, uid, 1, 0, 0); return err }},
 		{"PUT /api/slime/name", func() error { _, err := UpdateName(ctx, uid, "ぷる"); return err }},
 		{"POST /api/pomodoro/start", func() error { _, _, err := StartPomodoro(ctx, uid, 25, "food"); return err }},
-		{"POST /api/pomodoro/done", func() error { _, err := AddPomodoroCoins(ctx, uid); return err }},
+		{"POST /api/pomodoro/done", func() error { _, err := CompletePomodoro(ctx, uid); return err }},
 		{"POST /api/pomodoro/cancel", func() error { _, err := CancelPomodoro(ctx, uid, time.Now()); return err }},
 		{"PUT /api/room", func() error { _, err := UpdateRoomTheme(ctx, uid, "warm"); return err }},
 		{"POST /api/feedback", func() error { return SendFeedback(ctx, uid, "bug", "まだ開いていない", "せってい", "test") }},

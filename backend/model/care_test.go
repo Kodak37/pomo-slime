@@ -142,7 +142,7 @@ func TestFocusMinForUnlocks(t *testing.T) {
 		WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	if s, err = AddPomodoroCoins(context.Background(), uid); err != nil {
+	if s, err = CompletePomodoro(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.FocusMin != 155 || s.PomodoroCount != 7 {
@@ -162,7 +162,7 @@ func TestCompletingPomodoroDoesChosenCare(t *testing.T) {
 	if _, err := db.DB.Exec(`UPDATE slimes SET pomodoro_started_at = NOW() - INTERVAL '26 minutes', mood = 40, mood_updated_at = NOW() WHERE user_id = $1`, uid); err != nil {
 		t.Fatal(err)
 	}
-	s, err := AddPomodoroCoins(context.Background(), uid)
+	s, err := CompletePomodoro(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestPetOnlyDuringBreak(t *testing.T) {
 		t.Fatalf("集中していないのに触れ合えた: %v", err)
 	}
 	startedLongAgo(t, uid, 25)
-	s, err := AddPomodoroCoins(context.Background(), uid)
+	s, err := CompletePomodoro(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestPetNotAfterNextStart(t *testing.T) {
 	ctx := context.Background()
 	uid := newTestUser(t)
 	startedLongAgo(t, uid, 25)
-	if _, err := AddPomodoroCoins(ctx, uid); err != nil {
+	if _, err := CompletePomodoro(ctx, uid); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := StartPomodoro(ctx, uid, 25, CareFood); err != nil {
@@ -246,7 +246,7 @@ func TestPetAfterCancel(t *testing.T) {
 	ctx := context.Background()
 	uid := newTestUser(t)
 	startedLongAgo(t, uid, 25)
-	if _, err := AddPomodoroCoins(ctx, uid); err != nil {
+	if _, err := CompletePomodoro(ctx, uid); err != nil {
 		t.Fatal(err)
 	}
 	startedAt, _, err := StartPomodoro(ctx, uid, 25, CareFood)
@@ -290,7 +290,7 @@ func TestPetAfterCancel(t *testing.T) {
 		t.Fatalf("やめたあとは触れ合えるはず: %v", err)
 	}
 	// やめた回は数えない
-	if _, err := AddPomodoroCoins(ctx, uid); err != ErrNotStarted {
+	if _, err := CompletePomodoro(ctx, uid); err != ErrNotStarted {
 		t.Fatalf("やめた回が数えられた: %v", err)
 	}
 }
@@ -307,7 +307,7 @@ func TestLastDoneAt(t *testing.T) {
 		t.Fatalf("まだ一度も終えていなければ空のはず: %v", s.LastDoneAt)
 	}
 	startedLongAgo(t, uid, 25)
-	if _, err := AddPomodoroCoins(context.Background(), uid); err != nil {
+	if _, err := CompletePomodoro(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s, err = GetSlime(context.Background(), uid); err != nil {

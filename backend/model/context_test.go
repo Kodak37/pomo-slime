@@ -23,8 +23,8 @@ func TestCanceledContextStopsDB(t *testing.T) {
 	calls := map[string]func() error{
 		"GetSlime": func() error { _, err := GetSlime(ctx, uid); return err },
 		"GetLogs":  func() error { _, err := GetLogs(ctx, uid, 10); return err },
-		"AddPomodoroCoins": func() error {
-			_, err := AddPomodoroCoins(ctx, uid)
+		"CompletePomodoro": func() error {
+			_, err := CompletePomodoro(ctx, uid)
 			return err
 		},
 		"SetLook": func() error { _, err := SetLook(ctx, uid, 1, 0, 0); return err },

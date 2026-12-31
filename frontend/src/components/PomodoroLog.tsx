@@ -7,7 +7,6 @@ import { CARES } from '../lib/care'
 interface Log {
   id: number
   durationMin: number
-  coinsEarned: number
   completedAt: string
   /** その回にした世話。世話を選ぶようになる前の記録は空 */
   care?: string

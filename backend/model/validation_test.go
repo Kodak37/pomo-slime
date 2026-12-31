@@ -7,24 +7,6 @@ import (
 	"pomodoro-slime/db"
 )
 
-func TestEquipNotOwnedOutfitKeepsCurrentOne(t *testing.T) {
-	setupDB(t)
-	uid := newTestUser(t) // デフォルト衣装(id=1)を装備した状態
-
-	if _, err := EquipOutfit(context.Background(), uid, 7); err != ErrNotOwned {
-		t.Fatalf("err = %v, want ErrNotOwned", err)
-	}
-	list, err := GetOutfits(context.Background(), uid)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, o := range list {
-		if o.ID == 1 && !o.Equipped {
-			t.Fatal("未所持の装備を試したら、元の装備が外れた")
-		}
-	}
-}
-
 func TestUnknownThemeIsRejected(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
