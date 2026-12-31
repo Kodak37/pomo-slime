@@ -13,8 +13,8 @@ type Props = {
 type Perm = NotificationPermission | 'unsupported'
 
 function currentPermission(): Perm {
-  // 許可はできても通知を出せない端末は「使えない」として扱う（#316）。
-  // Android の Chrome は Service Worker から出せるので「使える」になる（#350）
+  // 許可はできても通知を出せない端末は「使えない」として扱う。
+  // Android の Chrome は Service Worker から出せるので「使える」になる
   if (notifySupport() === 'unsupported') return 'unsupported'
   return Notification.permission
 }

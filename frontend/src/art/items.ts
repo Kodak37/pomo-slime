@@ -1,4 +1,4 @@
-// アイテムのドット絵（自作）: 帽子（#53。ごはんの絵は 2026-12-24 にごはん選びをやめて使わなくなったので消した、#305）。描き方は家具と同じ（1文字＝1ドット、'.' は透明）
+// アイテムのドット絵（自作）: 帽子。描き方は家具と同じ（1文字＝1ドット、'.' は透明）
 import type { Art } from './furniture'
 
 export const ITEM_ART = {
@@ -12,7 +12,7 @@ export const ITEM_ART = {
   helmet: { colors: { w: '#f6f0e0', W: '#b8b0a0', r: '#d0443a' }, rows: [
     '....wwww....', '..wwwwwwww..', '.wwwwrrwwww.', '.wwwrrrrwww.', 'wwwwwrrwwwww', 'wwwwwwwwwwww', 'WWWWWWWWWWWW',
   ] },
-  // #124 で追加: リボン・ふたば・ねこみみ
+  // リボン・ふたば・ねこみみ
   ribbon: { colors: { p: '#e0559a', P: '#f9b8d8', k: '#b8306f' }, rows: [
     '.ppp....ppp.', 'pPPPp..pPPPp', 'pPPPPkkPPPPp', 'pPPPPkkPPPPp', 'pPPPp..pPPPp', '.ppp....ppp.',
   ] },

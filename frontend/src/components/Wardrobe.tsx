@@ -11,11 +11,10 @@ import { originalArt } from '../art/slimeArt'
 import { THEMES } from './RoomSettings'
 import { useDialog } from '../lib/useDialog'
 
-// きせかえ・部屋のテーマを選ぶ画面（#93）。
-// 以前は部屋の下半分に開くパネルの中を縦にスクロールして選んでいて、横長で縦が狭い画面では一覧も結果も見えにくかった（Kodak の指摘）。
-// 上に大きなプレビュー、下に横に流れるカードを置き、押すとすぐプレビューに反映、「これにする」で決める。
-// きせかえは「からだ（色）」「ほし（頭の星の色）」「あたま（帽子）」を別々に選ぶ（#121）。
-// 以前は着せ替えを1つ選ぶと色と帽子がセットで決まり、おうかんを選ぶと必ず金色のからだになっていた（Kodak の指摘）。
+// きせかえ・部屋のテーマを選ぶ画面。
+// 横長で縦が狭い画面でも一覧と結果が両方見えるよう、上に大きなプレビュー、下に横に流れるカードを置き、
+// 押すとすぐプレビューに反映、「これにする」で決める。
+// きせかえは「からだ（色）」「ほし（頭の星の色）」「あたま（帽子）」を別々に選ぶ。色と帽子は組み合わせ自由。
 
 export type WardrobeTab = 'outfit' | 'room'
 
@@ -23,7 +22,7 @@ interface Outfit { id: number; owned: boolean }
 type Part = 'body' | 'star' | 'hat'
 
 // 頭の星とほっぺはスライムの絵では数ドットしかなく、カードの小さなスライムでは色の違いが見えない。
-// 「ほし・ほっぺ」のカードには、顔のまわり（idle の1コマ目の星とほっぺを含む範囲）を大きくして出す（#121, #130）
+// 「ほし・ほっぺ」のカードには、顔のまわり（idle の1コマ目の星とほっぺを含む範囲）を大きくして出す
 const FACE_BOX = { x: 24, y: 32, w: 66, h: 34, sheetW: 3120, sheetH: 128 }
 function FaceChip({ bodyFilter, starFilter, cheekFilter, px = 44 }: { bodyFilter?: string; starFilter?: string; cheekFilter?: string; px?: number }) {
   const k = px / FACE_BOX.h
@@ -45,7 +44,7 @@ const PART_LABEL: Record<Part, string> = { body: 'からだ', star: 'ほし・�
 
 export function Wardrobe({ initialTab, focusMin, furniture, themeId, onThemeChange, onOutfitChange, onClose }: {
   initialTab: WardrobeTab
-  /** 解放に数える、これまでの集中の分（25分で1回分、#265） */
+  /** 解放に数える、これまでの集中の分（25分で1回分） */
   focusMin: number
   /** 部屋に置かれている家具（プレビュー用） */
   furniture: number[]
@@ -67,11 +66,11 @@ export function Wardrobe({ initialTab, focusMin, furniture, themeId, onThemeChan
     apiJson<Look>('/api/look').then(l => { setSaved(l); setPick({ body: l.body, star: l.star, hat: l.hat }) }).catch(notifyError)
   }, [])
 
-  // 開いたら選んでいるタブにフォーカス・Tab は窓の中で回る・Escape で閉じる・閉じたら開いたボタンに戻る（#230）
+  // 開いたら選んでいるタブにフォーカス・Tab は窓の中で回る・Escape で閉じる・閉じたら開いたボタンに戻る
   const dialogRef = useDialog(onClose)
 
-  // 「からだ・ほし・あたま」や「きせかえ・へや」を切り替えたとき、一覧の横スクロールが前の位置のまま残り、
-  // 先頭（いま選んでいるもの）が画面の外に隠れることがあった（#127）。切り替えたら、選んでいるカードが見える位置に戻す
+  // 「からだ・ほし・あたま」や「きせかえ・へや」を切り替えると、一覧の横スクロールが前の位置のまま残り、
+  // 選んでいるカードが画面の外に隠れることがある。切り替えたら、選んでいるカードが見える位置に戻す
   useEffect(() => {
     const list = listRef.current
     if (!list) return
@@ -80,10 +79,10 @@ export function Wardrobe({ initialTab, focusMin, furniture, themeId, onThemeChan
   }, [tab, part, saved])
 
   const shown = lookOf(pick.body, pick.star, pick.hat)
-  // 0（星のもとのきいろ・帽子なし）はいつでも選べる
   const count       = Math.floor(focusMin / FOCUS_UNIT_MIN)
-  // あと何分の集中で解放されるか（5分と60分を同じ1回に見せないよう、分で出す、#265）
+  // あと何分の集中で解放されるか（5分と60分を同じ1回に見せないよう、分で出す）
   const minLeft     = (at: number) => at * FOCUS_UNIT_MIN - focusMin
+  // 0（星のもとのきいろ・帽子なし）はいつでも選べる
   const usable      = (id: number) => id === 0 || owned.has(id) || count >= unlockAt('outfit', id)
   const themeUsable = (id: string) => id === themeId || count >= unlockAt('theme', id)
 

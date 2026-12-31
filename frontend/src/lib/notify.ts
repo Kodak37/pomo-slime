@@ -1,13 +1,13 @@
-// ブラウザの通知（#316・#350）。
+// ブラウザの通知。
 // Android の Chrome などでは、通知の許可は「許可」にできるのに、ページから new Notification(...) を呼ぶと
 // 「Illegal constructor. Use ServiceWorkerRegistration.showNotification() instead.」の例外になる。
-// 以前はこの例外で集中の終わりの処理が止まり、その回が記録されなかった（#316）。
-// いまは通知を出すためだけの Service Worker（public/sw.js）を登録し、使えるときはそこから通知を出す（#350）。
-// Service Worker が使えないブラウザでは、これまでどおり new Notification を試し、だめなら通知だけあきらめる。
+// この例外で集中の終わりの処理が止まると、その回が記録されない。
+// そこで通知を出すためだけの Service Worker（public/sw.js）を登録し、使えるときはそこから通知を出す。
+// Service Worker が使えないブラウザでは new Notification を試し、だめなら通知だけあきらめる。
 import { readLocal, writeLocal } from './storage'
 
 // この端末では new Notification が使えないと分かったら覚えておく（設定タブで「許可する」を出さないため）。
-// Service Worker から出せるときは見ない（#350）
+// Service Worker から出せるときは見ない
 const UNUSABLE_KEY = 'pomo-slime:notification-unusable'
 
 export type NotifySupport = 'ok' | 'unsupported'
@@ -32,7 +32,7 @@ function swUsable(): boolean {
 }
 
 /**
- * 通知用の Service Worker（/sw.js）を登録する（#350）。画面の読み込みのあとで1回呼ぶ。
+ * 通知用の Service Worker（/sw.js）を登録する。画面の読み込みのあとで1回呼ぶ。
  * 使えないブラウザや、登録に失敗したときは何もしない（例外は外に出さない）
  */
 export async function registerNotificationWorker(url = '/sw.js'): Promise<void> {
@@ -59,7 +59,7 @@ export function resetNotificationWorkerForTest() {
 
 /**
  * この端末で、通知を出せるか。
- * Service Worker から出せるときは「出せる」（許可は設定タブや「はじめる」で聞く、#350）。
+ * Service Worker から出せるときは「出せる」（許可は設定タブや「はじめる」で聞く）。
  * そうでないときは new Notification が使えるかで決める:
  * 許可がまだ（default）かブロック中（denied）のときは、試しに作って例外になるかで見分ける（許可がないので通知は出ない）。
  * 許可済み（granted）のときは試すと本当に通知が出てしまうので試さず、前に失敗したことがあるかだけで決める
@@ -95,7 +95,7 @@ function showWithConstructor(title: string, options: NotificationOptions): boole
 
 /**
  * 通知を1つ出す。出せなかったら false（例外は外に出さない）。
- * Service Worker が動いていればそこから出す（Android の Chrome でも出る、#350）。
+ * Service Worker が動いていればそこから出す（Android の Chrome でも出る）。
  * 呼ぶ側は、通知が出たかどうかに関係なく、記録や画面の切りかえを続けてよい
  */
 export function showNotification(title: string, options: NotificationOptions): boolean {

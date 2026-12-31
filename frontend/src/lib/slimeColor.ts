@@ -28,7 +28,7 @@ export function slimeColorFilter(bodyColor: string): string {
 /** 頭の星のもとの色相（きいろ） */
 const STAR_HUE = 50
 
-/** 頭の星の色を、星だけの絵（*-star.png、#121）にかける CSS filter にする。空ならもとのきいろのまま */
+/** 頭の星の色を、星だけの絵（*-star.png）にかける CSS filter にする。空ならもとのきいろのまま */
 export function starColorFilter(starColor: string): string | undefined {
   if (!starColor) return undefined
   const rotate = hexToHue(starColor) - STAR_HUE
@@ -39,7 +39,7 @@ export function starColorFilter(starColor: string): string | undefined {
 const CHEEK_HUE = 310
 
 /**
- * ほっぺの色（#130）。頭の星の色を変えたら、ほっぺも同じ色にする（もとの絵でも星とほっぺが顔の差し色になっている）。
+ * ほっぺの色。頭の星の色を変えたら、ほっぺも同じ色にする（もとの絵でも星とほっぺが顔の差し色になっている）。
  * 空ならもとのピンクのまま。ほっぺはもとの色がうすいので、少し彩度を上げて色の違いが分かるようにする
  */
 export function cheekColorFilter(starColor: string): string | undefined {

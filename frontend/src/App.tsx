@@ -26,7 +26,7 @@ import { playSE } from './lib/se'
 import { reloadOnFail } from './lib/reloadOnFail'
 import { readLocal, writeLocal } from './lib/storage'
 
-// 作業タブ以外の画面は、開いたときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
+// タイマー以外の画面は、使うときに読み込む（最初に読むJSを小さくして、起動を速くするため）。
 // named export なので default に付け替えて React.lazy に渡す
 const SlimeRoom   = lazy(reloadOnFail(() => import('./components/SlimeRoom').then(m => ({ default: m.SlimeRoom }))))
 const PomodoroLog = lazy(reloadOnFail(() => import('./components/PomodoroLog').then(m => ({ default: m.PomodoroLog }))))
@@ -38,42 +38,42 @@ function Loading() {
   return <div className="lazy-loading">よみこみ中…</div>
 }
 
-// 2026-12-24 の見直しで、作業タブとスライムタブを「ホーム」にまとめた（開いたらスライムがいて、そのまま始められるように）
+// ホームに部屋とタイマーを並べる（開いたらスライムがいて、そのまま始められるように）
 type Tab = 'home' | 'log' | 'settings'
 
 interface SlimeData {
   id: string; name: string; hunger: number
   pomodoroCount: number; todayCount: number; streak: number
-  /** 今日集中した分（#265）。おきゃくさんはこれで決まる */
+  /** 今日集中した分。おきゃくさんはこれで決まる */
   todayMin?: number
-  /** 家具・着せ替え・テーマの解放に数える、これまでの集中の分（25分で1回分、#265） */
+  /** 家具・着せ替え・テーマの解放に数える、これまでの集中の分（25分で1回分） */
   focusMin?: number
   status: 'happy'|'slightly_happy'|'normal'|'hungry'|'dying'
   updatedAt: string; happinessBonus: number
   unlocks: Unlocks
   mood: number; weight: number; form: Form
-  /** 育ちの姿（#139）。直近7日間の世話で決まる */
+  /** 育ちの姿。直近7日間の世話で決まる */
   growth?: Growth
   /** 直近7日間の世話の点数（1分あたり 今日=7点…6日前=1点） */
   week?: Record<Care, number>
-  /** 直近7日間の世話の分（重みなし、#265） */
+  /** 直近7日間の世話の分（重みなし） */
   weekMin?: Record<Care, number>
   care: Record<Care, number>; lastCare: Care; petsLeft: number
   seenForms?: string[]
-  /** 今日来ているおきゃくさん（#136）と、これまでに会ったおきゃくさん */
+  /** 今日来ているおきゃくさんと、これまでに会ったおきゃくさん */
   guest?: string
   seenGuests?: string[]
   result?: CareResult
   /** 最後に集中を終えた時刻（まだなければ null） */
   lastDoneAt?: string | null
-  /** 進行中の集中の開始時刻と予定の分数（進行中でなければ null、#242）。ほかの端末で集中中かを見分ける */
+  /** 進行中の集中の開始時刻と予定の分数（進行中でなければ null）。ほかの端末で集中中かを見分ける */
   pomodoroStartedAt?: string | null
   pomodoroPlannedMin?: number | null
 }
 
-// 前に見た育ちの姿（#139）。変わっていたら知らせる
+// 前に見た育ちの姿。変わっていたら知らせる
 const GROWTH_KEY = 'pomo-slime:last-growth'
-// 数え方を「25分で1回分」にそろえた（#265）のを、この端末で知らせたか。
+// 数え方を「25分で1回分」にそろえたのを、この端末で知らせたか。
 // そろえた直後に開くと、短い集中で育っていた姿が戻ることがあるので、そのときだけ理由を変えて知らせる
 const COUNT_RULE_KEY = 'pomo-slime:count-rule'
 const COUNT_RULE = 'minutes'
@@ -83,7 +83,7 @@ function unlockUnits(s: Pick<SlimeData, 'focusMin' | 'pomodoroCount'>): number {
   return s.focusMin != null ? Math.floor(s.focusMin / FOCUS_UNIT_MIN) : s.pomodoroCount
 }
 
-// これより長く間が空いてから開いたら「おかえり」と迎える（#106）。毎日使う人には出ない長さ
+// これより長く間が空いてから開いたら「おかえり」と迎える。毎日使う人には出ない長さ
 const WELCOME_BACK_MS = 20 * 60 * 60 * 1000
 
 
@@ -100,7 +100,7 @@ export default function App() {
   const [tab,          setTab]          = useState<Tab>('home')
   const [slime,        setSlime]        = useState<SlimeData | null>(null)
   const [notification, setNotification] = useState<string | null>(null)
-  // 集中の開始を送り直しても記録できなかった（#205）。この回は数えられないので、集中中ずっと出しておく
+  // 集中の開始を送り直しても記録できなかった。この回は数えられないので、集中中ずっと出しておく
   const [startFailed, setStartFailed] = useState(false)
   const [slimeAlert,   setSlimeAlert]   = useState(false)
   const [timerRunning, setTimerRunning] = useState(false)
@@ -120,14 +120,14 @@ export default function App() {
 
   // 部屋のテーマは部屋の中の絵だけを変える。アクセント色は変えない（色の役割がテーマで入れ替わると、緑が「よい状態」なのか「森のテーマ」なのか分からなくなるため）
 
-  // 開いたときの読み込み（設定・スライム）が送り直してもだめだったとき（#213）。あれば「もう一度」を出す
+  // 開いたときの読み込み（設定・スライム）が送り直してもだめだったとき。あれば「もう一度」を出す
   const [loadError,    setLoadError]    = useState<{ what: 'config' | 'slime'; error: unknown } | null>(null)
   // 1回目が失敗して送り直している間（Render が起きるのを待っている）
   const [loadSlow,     setLoadSlow]     = useState(false)
   // 「もう一度」で設定の読み込みからやりなおすための番号
   const [initTry,      setInitTry]      = useState(0)
 
-  // ログインの状態が変わった。別の人が入ったら、前の人の値（タイマー・ずかんなど）を消してから画面に出す（#340）。
+  // ログインの状態が変わった。別の人が入ったら、前の人の値（タイマー・ずかんなど）を消してから画面に出す。
   // タイマーは画面に出たときにこの端末の値を読むので、setSession より前に消す
   function acceptSession(s: Session | null) {
     if (s) {
@@ -145,7 +145,7 @@ export default function App() {
     setAuthReady(true)
   }
 
-  // Supabase初期化 + 認証状態の監視。失敗したら少し待って送り直す（#213）
+  // Supabase初期化 + 認証状態の監視。失敗したら少し待って送り直す
   useEffect(() => {
     let cancelled = false
     let unsubscribe: (() => void) | undefined
@@ -167,7 +167,7 @@ export default function App() {
     return () => { cancelled = true; unsubscribe?.() }
   }, [initTry])
 
-  // 前のお知らせのタイマーが残っていると、次のお知らせが途中で消えてしまうので、出すたびに前のタイマーを止める（#115）
+  // 前のお知らせのタイマーが残っていると、次のお知らせが途中で消えてしまうので、出すたびに前のタイマーを止める
   const notifTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const showNotif = useCallback((msg: string, ms = 3000) => {
     if (notifTimer.current) clearTimeout(notifTimer.current)
@@ -175,9 +175,9 @@ export default function App() {
     notifTimer.current = setTimeout(() => setNotification(null), ms)
   }, [])
 
-  // 久しぶりに開いたら、スライムが跳ねて迎える（#106）。弱っていても責めず、また一緒にやろうと誘うだけ。
+  // 久しぶりに開いたら、スライムが跳ねて迎える。弱っていても責めず、また一緒にやろうと誘うだけ。
   // 開いてから最初にスライムが届いたときに1度だけ見る（自動更新で何度も出さない）。
-  // 届いたときに一緒に決めるので、届いたのを effect で見てから出し直さない（#293）
+  // 届いたときに一緒に決めるので、届いたのを effect で見てから出し直さない
   const welcomeBack = useCallback((data: SlimeData) => {
     if (welcomed.current) return
     welcomed.current = true
@@ -203,7 +203,7 @@ export default function App() {
     }
   }, [applySlime])
 
-  // 最初の1回。まだ何も出せていないので、送り直し、それでもだめなら「もう一度」を出す（#213）
+  // 最初の1回。まだ何も出せていないので、送り直し、それでもだめなら「もう一度」を出す
   const loadSlime = useCallback(async () => {
     try {
       applySlime(await withRetry(() => apiJson<SlimeData>('/api/slime'), { ...LOAD_RETRY, onRetry: () => setLoadSlow(true) }))
@@ -222,7 +222,7 @@ export default function App() {
     else loadSlime()
   }
 
-  // 見た目（からだの色・頭の星の色・あたま、#121）
+  // 見た目（からだの色・頭の星の色・あたま）
   const fetchLook = useCallback(async () => {
     const l = await apiJson<Look>('/api/look').catch(() => null)
     if (l) setLook(l)
@@ -231,21 +231,21 @@ export default function App() {
   useEffect(() => {
     if (!session) return
     // サーバー（外の仕組み）から読む effect。setState は返事が届いてから（await のあと）なので、描きなおしは重ならない。
-    // oxlint は async 関数の中の await の前後を見分けられず、同じ回の setState として数える（#293）
+    // oxlint は async 関数の中の await の前後を見分けられず、同じ回の setState として数える
     // oxlint-disable-next-line react/set-state-in-effect -- サーバーから読み、setState は返事のあと
     loadSlime()
     fetchLook()
     apiJson<{ theme: string }>('/api/room').then(d => setTheme(d.theme)).catch(() => {})
-    // 見えている間だけ1分ごとに取り直す。裏から戻ったらすぐ取り直す（#173）
+    // 見えている間だけ1分ごとに取り直す。裏から戻ったらすぐ取り直す
     return startVisiblePolling(fetchSlime, 60_000)
   }, [session, fetchSlime, loadSlime, fetchLook])
 
-  // 触れ合える時間（集中を終えて10分）が過ぎたら、次の取り直しを待たずにボタンを消す（#176）。
+  // 触れ合える時間（集中を終えて10分）が過ぎたら、次の取り直しを待たずにボタンを消す。
   // 取り直しを1分ごとにしたので、サーバーの値だけだと終わったあとも最大1分ボタンが残り、押すと断られるため
   const openUntil = petOpenUntil(slime?.lastDoneAt)
   const [petClosedAt, setPetClosedAt] = useState(0)
   // 1回だけ setTimeout で待つと、ためし用ページ（/try）で時計を早送りしたときや、端末が眠って起きたときにずれる。
-  // 1秒ごとに今の時刻と比べる（#193）
+  // 1秒ごとに今の時刻と比べる
   useEffect(() => {
     if (openUntil - Date.now() <= 0) return
     const t = setInterval(() => {
@@ -256,7 +256,7 @@ export default function App() {
   // petsLeft はサーバーが「取り直した時点で時間内か」を見て返す。ここでは、そのあと時間が切れたかだけを見る
   const petOpen = petClosedAt !== openUntil
 
-  // 育ちの姿が前に開いたときと変わっていたら、理由が分かるように知らせる（#139）。
+  // 育ちの姿が前に開いたときと変わっていたら、理由が分かるように知らせる。
   // 日付が変わって古い日の世話が軽くなり、何もしていないのに姿が変わることがあるため
   const growth = slime?.growth
   const slimeName = slime?.name
@@ -277,7 +277,7 @@ export default function App() {
         : `最近は集中が少なめなので、${slimeName}は「${name}」にもどった。また世話をすると育つよ`, 5000), 1200)
   }, [growth, slimeName, showNotif])
 
-  // イラスト帳: 今の姿を「見た」として記録する。初めて見た姿なら知らせる
+  // ずかん: 今の姿を「見た」として記録する。初めて見た姿なら知らせる
   useEffect(() => {
     if (!slime?.form) return
     markSeen('nonbiri')
@@ -293,14 +293,14 @@ export default function App() {
   async function handleWorkStart(durationMin: number) {
     playSE('start')
     setStartFailed(false)
-    // 失敗しても作業は止めない。通信の失敗やサーバーのエラーなら少し待って送り直す（#205）。
+    // 失敗しても作業は止めない。通信の失敗やサーバーのエラーなら少し待って送り直す。
     // それでもだめなら、この回は終わりの送信で断られるので、集中中も消えないお知らせで伝える
     try {
       const r = await withRetry(() => apiJson<{ startedAt: string; durationMin: number }>('/api/pomodoro/start', {
         method: 'POST',
         body: JSON.stringify({ durationMin, care: care ?? slime?.lastCare ?? 'food' }),
       }), START_RETRY)
-      // このブラウザで始めた回として覚える。ほかの端末で始めた回と見分けるため（#242）
+      // このブラウザで始めた回として覚える。ほかの端末で始めた回と見分けるため
       rememberStart(r.startedAt)
       setSlime(s => s && { ...s, pomodoroStartedAt: r.startedAt, pomodoroPlannedMin: r.durationMin })
     } catch (e) {
@@ -309,7 +309,7 @@ export default function App() {
     }
   }
 
-  // ほかの端末（PCとスマホなど）で集中している最中か（#242）。1分ごと・画面に戻ったときに取り直したスライムで見る
+  // ほかの端末（PCとスマホなど）で集中している最中か。1分ごと・画面に戻ったときに取り直したスライムで見る
   const slimeRef = useRef(slime)
   useEffect(() => { slimeRef.current = slime })
   const isRunningElsewhere = useCallback(() => {
@@ -317,7 +317,7 @@ export default function App() {
     return runningElsewhere(s?.pomodoroStartedAt, s?.pomodoroPlannedMin, lastStart(), Date.now())
   }, [])
 
-  // 作業の途中でリセットしたとき（#328）。サーバーの開始の記録を消さないと、やめた回が進行中のまま残り、
+  // 作業の途中でリセットしたとき。サーバーの開始の記録を消さないと、やめた回が進行中のまま残り、
   // 休憩の残り時間に触れ合えない（サーバーは進行中の回があれば触れ合いを断る）。
   // このブラウザで始めた回のときだけ送る。ほかの端末で始めなおした回は消さない
   async function handleWorkCancel() {
@@ -336,12 +336,12 @@ export default function App() {
     }
   }
 
-  // 2つ目のタブで開いていても、ほかのタブが送った「終わった」の結果を受け取れるよう、早めに聞き始める（#239）
+  // 2つ目のタブで開いていても、ほかのタブが送った「終わった」の結果を受け取れるよう、早めに聞き始める
   useEffect(() => { listenForDone() }, [])
 
   // 集中を終えた瞬間: スライムが元気になったことと、増えたものを伝える。
   // 同じブラウザの2つのタブで開いていると、どちらのタブでも呼ばれる。送るのは1つのタブだけにし、
-  // もう片方は送ったタブの結果を受け取って、同じお知らせを出す（#239）
+  // もう片方は送ったタブの結果を受け取って、同じお知らせを出す
   async function handlePomodoroComplete(_count: number, _durationMin: number, endAt: number) {
     const prev = slime
     setStartFailed(false)
@@ -354,20 +354,20 @@ export default function App() {
       else applySlime(next)
       return
     }
-    // 通信の失敗やサーバーのエラーなら少し待って送り直す（#205）
+    // 通信の失敗やサーバーのエラーなら少し待って送り直す
     let next: SlimeData
     try {
       next = await withRetry(() => apiJson<SlimeData>('/api/pomodoro/done', { method: 'POST' }), DONE_RETRY)
     } catch (e) {
       // 「開始記録がない」と返ったら、すでに数えられているのかもしれない。
-      // 送り直したときの前の送信が届いていた（#205）、ほかのタブが先に送っていた（#239）などのとき。
+      // 送り直したときの前の送信が届いていた、ほかのタブが先に送っていたなどのとき。
       // スライムを取り直して、回数が増えていれば数えられたものとして続ける
       const fresh = e instanceof ApiError && e.code === 'pomodoro_not_started'
         ? await apiJson<SlimeData>('/api/slime').catch(() => null) : null
       if (!fresh || !prev || fresh.pomodoroCount <= prev.pomodoroCount) {
         // 開始記録がない（リロードした等）か、時間が足りないと数えない
         announceDone(endAt, null)
-        // 「時間が足りない」のは、たいてい別の端末で「はじめる」を押して開始が上書きされたとき（#242）。
+        // 「時間が足りない」のは、たいてい別の端末で「はじめる」を押して開始が上書きされたとき。
         // 取り直して開始時刻がこのブラウザの回とちがえば、そう分かる言い方で伝える
         if (e instanceof ApiError && e.code === 'pomodoro_too_early') {
           const now = await apiJson<SlimeData>('/api/slime').catch(() => null)
@@ -396,7 +396,7 @@ export default function App() {
     const parts = [msg]
     if (grew) parts.push(`${next.name}は「${grew}」に育った！`)
     if (added.length > 0) parts.push(`${added.join('・')}がふえた`)
-    // 今日のおきゃくさんが来た（#136）
+    // 今日のおきゃくさんが来た
     const visitor = next.guest && !prev?.guest ? guestById(next.guest) : undefined
     if (visitor) parts.push(`${visitor.name}が あそびに きた！`)
     showNotif(parts.join('。'), grew || visitor ? 5000 : 3000)
@@ -406,7 +406,7 @@ export default function App() {
     setReaction({ key: Date.now(), text: next.result?.care === 'food' ? 'おいしい！' : next.result?.care === 'play' ? 'たのしかった！' : 'がんばった！' })
   }
 
-  // 休憩中の触れ合い（なでる・話しかける、#112）。休憩が延びないよう、サーバーが回数と時間を絞っている。
+  // 休憩中の触れ合い（なでる・話しかける）。休憩が延びないよう、サーバーが回数と時間を絞っている。
   // どちらも同じ回数（合わせて3回）を使う。話しかけると、今の姿に合ったひとことが返る
   const talks = useRef(0)
   async function handlePet(kind: 'pet' | 'talk' = 'pet') {
@@ -489,11 +489,11 @@ export default function App() {
         })}
       </nav>
 
-      {/* 主な中身（#287）。読み上げで「主な中身へ飛ぶ」ができるよう、上の帯・タブの並びと分ける。
+      {/* 主な中身。読み上げで「主な中身へ飛ぶ」ができるよう、上の帯・タブの並びと分ける。
           見た目は変えないため、main には飾りを付けない（中の要素がこれまでどおり並ぶ） */}
       <main>
       {/* 通知 */}
-      {/* 読み上げソフトに伝わるよう、枠は常に置いておき、中身だけ入れ替える（#115） */}
+      {/* 読み上げソフトに伝わるよう、枠は常に置いておき、中身だけ入れ替える */}
       <div role="status" aria-live="polite">
         {notification && (
           <div style={{ position:'fixed', top:20, left:'50%', transform:'translateX(-50%)', fontFamily:'var(--ui-font)', fontSize:13, fontWeight:700, background:'var(--c-accent)', color:'var(--c-on-accent)', padding:'12px 22px', border:'3px solid var(--c-text)', boxShadow:'4px 4px 0 #000', zIndex:100, width:'max-content', maxWidth:'90vw', textAlign:'center', lineHeight:1.6 }}>

@@ -7,7 +7,7 @@ import { PixelArt } from '../art/PixelArt'
 import { GUESTS, GUEST_MINUTES } from '../art/guests'
 import { useDialog } from '../lib/useDialog'
 
-// イラスト帳（#87）: これまでに見たスライムの姿を集める。まだ見ていない姿は影だけ見せ、どうするとなるかのヒントを出す。
+// ずかん: これまでに見たスライムの姿を集める。まだ見ていない姿は影だけ見せ、どうするとなるかのヒントを出す。
 // 「次はこの姿を見てみたい」が、世話（＝集中）を選ぶ理由になる
 
 // まだ見ていない姿は影だけ。星も同じ影にする（星だけ色つきで浮かないように）
@@ -15,7 +15,7 @@ const SILHOUETTE = 'brightness(0) opacity(0.45)'
 
 export function SlimeBook({ bodyColor, starColor = '', serverSeen, serverGuests = [], onClose }: { bodyColor?: string; starColor?: string; serverSeen?: readonly string[]; serverGuests?: readonly string[]; onClose: () => void }) {
   const [seen] = useState(() => mergeSeen(serverSeen, seenForms()))
-  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる・閉じたら開いたボタンに戻る（#230）
+  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる・閉じたら開いたボタンに戻る
   const dialogRef = useDialog(onClose)
   const filter = slimeColorFilter(bodyColor || '#4ade80')
   const count = FORM_BOOK.filter(f => seen.has(f.form)).length
@@ -25,7 +25,7 @@ export function SlimeBook({ bodyColor, starColor = '', serverSeen, serverGuests 
         <div className="book-title">スライムずかん <span className="book-count">{count} / {FORM_BOOK.length}</span></div>
         <button onClick={onClose} className="pixel-btn btn-ghost wd-close">✕ とじる</button>
       </div>
-      {/* 一覧はスクロールするので、キーボードでも入って矢印キーで動かせるようにする（#283） */}
+      {/* 一覧はスクロールするので、キーボードでも入って矢印キーで動かせるようにする */}
       <div className="book-grid" tabIndex={0} role="region" aria-label="ずかんの一覧">
         {FORM_BOOK.map(f => {
           const known = seen.has(f.form)
@@ -38,7 +38,7 @@ export function SlimeBook({ bodyColor, starColor = '', serverSeen, serverGuests 
             </div>
           )
         })}
-        {/* おきゃくさん（#136）: その日に3回集中すると来る。会ったものだけ姿と名前が見える */}
+        {/* おきゃくさん: 1日に合わせて75分（GUEST_MINUTES）集中すると来る。会ったものだけ姿と名前が見える */}
         <div className="book-title book-section">おきゃくさん <span className="book-count">{GUESTS.filter(g => serverGuests.includes(g.id)).length} / {GUESTS.length}</span></div>
         {GUESTS.map(g => {
           const met = serverGuests.includes(g.id)

@@ -9,13 +9,13 @@ export const CARES: { id: Care; label: string; icon: IconName; effect: string }[
   { id: 'train', label: 'トレーニング', icon: 'dumbbell', effect: '体がひきしまる' },
 ]
 
-// 育ちの姿（#139）。直近7日間の世話の量と内訳で決まる。サーバーの care.go の calcGrowth と揃える
+// 育ちの姿。直近7日間の世話の量と内訳で決まる。サーバーの care.go の calcGrowth と揃える
 export type Growth = 'nonbiri' | 'muscle' | 'chubby' | 'bouncy' | 'round' | 'gorigori' | 'dossiri' | 'kirakira' | 'king'
 // おなか・ごきげんが空っぽに近いときの様子。育ちに関係なく出て、世話をすればすぐ戻る
 export type Condition = 'melted' | 'hungry' | 'sulky'
 export type Form = Condition | Growth
 
-/** 集中中に出す「終わったら何をするか」（#147）。name はスライムの名前 */
+/** 集中中に出す「終わったら何をするか」。name はスライムの名前 */
 export function carePromise(name: string, care: Care): string {
   switch (care) {
     case 'food':  return `おわったら ${name}に ごはんをあげる`
@@ -30,7 +30,7 @@ export function growthStage(g: Growth): 0 | 1 | 2 {
   return g === 'gorigori' || g === 'dossiri' || g === 'kirakira' || g === 'king' ? 2 : 1
 }
 
-/** 集中の量は「分」で数える。25分で1回分（#265、care.go の focusUnitMin と同じ） */
+/** 集中の量は「分」で数える。25分で1回分（care.go の focusUnitMin と同じ） */
 export const FOCUS_UNIT_MIN = 25
 
 // 直近7日間を古い日ほど軽く数えた点数（1分あたり 今日=7点…6日前=1点）の境目。care.go と同じ
@@ -80,7 +80,7 @@ export function careMessage(name: string, r: CareResult): string {
   }
 }
 
-// 休憩中に話しかけたときのひとこと（#112）。今の姿に合わせ、次の世話を選ぶ手がかりになるようにする。
+// 休憩中に話しかけたときのひとこと。今の姿に合わせ、次の世話を選ぶ手がかりになるようにする。
 // 責める言い方はしない（docs/VISION.md）
 export const TALK_LINES: Record<Form, string[]> = {
   nonbiri:  ['きょうもいっしょにがんばろ', 'ぷるぷる〜', 'つぎはなにしよっか'],
@@ -112,11 +112,11 @@ export const GROWTH_NAME: Record<Growth, string> = {
 type CareNums = Record<Care, number>
 
 /**
- * 部屋に出す「次に起きること」の1行（#137）。
+ * 部屋に出す「次に起きること」の1行。
  * - 今日まだ集中していなくて、明日には手前の姿に戻りそうなら、責めずにそう知らせる
  * - そうでなければ、選んでいる世話をあと何分すると姿が変わるか（変わる先が分かれ道になる）
  * week は重みつきの点数（1分あたり 今日=7点…6日前=1点）、min は重みなしの分。明日の点数は week − min になる。
- * 「あと何回」だと5分と60分が同じ1回に見えるので、分で出す（#265）
+ * 「あと何回」だと5分と60分が同じ1回に見えるので、分で出す
  */
 export function growthHint(week: CareNums, min: CareNums, care: Care, doneToday: number): string {
   const cur = calcGrowth(week.food, week.play, week.train)
@@ -139,7 +139,7 @@ export function growthHint(week: CareNums, min: CareNums, care: Care, doneToday:
 /** 休憩中に触れ合える時間（分）。サーバーの petWindowMin と同じ */
 export const PET_WINDOW_MIN = 10
 
-/** 触れ合える時間が終わる時刻（ミリ秒）。まだ集中していなければ 0（#176） */
+/** 触れ合える時間が終わる時刻（ミリ秒）。まだ集中していなければ 0 */
 export function petOpenUntil(lastDoneAt: string | null | undefined): number {
   if (!lastDoneAt) return 0
   const t = new Date(lastDoneAt).getTime()

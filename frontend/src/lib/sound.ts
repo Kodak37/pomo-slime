@@ -10,7 +10,7 @@ export function setSoundOn(on: boolean) {
   writeLocal(SOUND_KEY, on ? 'on' : 'off')
 }
 
-// 音の部品（AudioContext）はページに1つだけ作って使い回す（#319）。
+// 音の部品（AudioContext）はページに1つだけ作って使い回す。
 // 鳴らすたびに作ると増え続け、ブラウザの持てる数の上限を超えると鳴らなくなる。効果音（se.ts）もこれを使う
 let ctx: AudioContext | null = null
 export function audio(): AudioContext | null {

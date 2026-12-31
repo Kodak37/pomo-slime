@@ -1,4 +1,4 @@
-// 初めての人向けの案内（#69）を見たかどうか。この端末に保存する
+// 初めての人向けの案内を見たかどうか。この端末に保存する
 import { readLocal, writeLocal } from './storage'
 const KEY = 'pomo-slime:onboarded'
 

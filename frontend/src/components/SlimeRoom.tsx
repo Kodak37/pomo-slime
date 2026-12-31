@@ -30,21 +30,21 @@ interface SlimeData {
   form?: Form
   /** 今日の集中回数（日本時間） */
   todayCount?: number
-  /** 今日集中した分（日本時間）。おきゃくさんはこれで決まる（#265） */
+  /** 今日集中した分（日本時間）。おきゃくさんはこれで決まる */
   todayMin?: number
-  /** 今日来ているおきゃくさん（#136） */
+  /** 今日来ているおきゃくさん */
   guest?: string
 }
 
 interface Props {
   slime: SlimeData
   bodyColor?: string
-  /** 頭の星の色（#121）。空ならもとのきいろ */
+  /** 頭の星の色。空ならもとのきいろ */
   starColor?: string
   hatType?: string
   themeId?: string
   onNameUpdate: (name: string) => void
-  /** 次に起きること（あと何回で姿が変わるか・明日もどりそうか、#137） */
+  /** 次に起きること（あと何分で姿が変わるか・明日もどりそうか） */
   growthHint?: string
   /** 部屋の高さ（CSSの値）。ホームではタイマーの上に収まる高さにする */
   height?: string
@@ -52,14 +52,14 @@ interface Props {
   reaction?: { key: number; text: string; ms?: number }
   /** きせかえ・へやの画面を開く */
   onOpenWardrobe?: (tab: 'outfit' | 'room') => void
-  /** スライムずかん（#87）を開く */
+  /** スライムずかんを開く */
   onOpenBook?: () => void
 }
 
 // ────────────── 定数 ──────────────
 const WALL_RATIO  = 0.65
 const FLOOR_MAX_Y = 88  // 床エリアの下限（%）。ボトムバー分を除く
-// 「動きを減らす」設定のときに止まっている場所（床の真ん中あたり、#215）
+// 「動きを減らす」設定のときに止まっている場所（床の真ん中あたり）
 const REDUCED_MOTION_POS = { x: 45, y: (WALL_RATIO * 100 + 5 + FLOOR_MAX_Y) / 2 }
 
 // 姿ごとの歩く速さ。とけているときはほとんど動かない
@@ -70,7 +70,7 @@ const SPEED: Record<Form, number> = {
 }
 
 // 部屋のスライムの大きさ。元の絵（1コマ128ドット）と同じにする。
-// 以前は120で、元より少し縮めていたため、ドットの行と列が間引かれてガビガビに見えていた（#152）
+// 元より縮めると、ドットの行と列が間引かれてガビガビに見える
 const SLIME_SIZE = 128
 // 絵の中の足元の高さ（上からの割合）。元の絵もそれぞれの姿の絵も、足元は128ドット中の109ドット目
 const FEET = 109 / 128
@@ -89,7 +89,7 @@ const FORM_COLOR: Record<Form, string> = {
 
 
 // おなかが減っていった先に変わる姿（care.go の calcForm と同じ境目）。
-// 言い方は実際に変わる姿の名前にそろえ、「瀕死」のような怖がらせる言葉は使わない（docs/VISION.md「責める言葉は出さない」、#109）
+// 言い方は実際に変わる姿の名前にそろえ、「瀕死」のような怖がらせる言葉は使わない（docs/VISION.md「責める言葉は出さない」）
 const THRESHOLDS    = [
   { value: 35, label: 'はらぺこになる' },
   { value: 15, label: 'とけちゃう' },
@@ -127,8 +127,8 @@ function StatBar({ label, value, segs }: { label: string; value: number; segs: n
 }
 
 // ────────────── 部屋（壁・巾木・床） ──────────────
-// 以前は画面全体の背景に床の帯を描いていたが、部屋の高さと位置がずれ、境目が2本あるように見えていた。
-// 部屋の中で壁と床を描き分け、境目には巾木（壁の下の板）を置く
+// 部屋の中で壁と床を描き分け、境目には巾木（壁の下の板）を置く。
+// 画面全体の背景に床を描くと、部屋の高さと位置がずれて境目が2本あるように見える
 export function RoomDecorations({ themeId }: { themeId: string }) {
   const t = THEMES.find(x => x.id === themeId) ?? THEMES[0]
   const scene = THEME_SCENES[t.id] ?? THEME_SCENES.warm
@@ -180,10 +180,10 @@ export function RoomDecorations({ themeId }: { themeId: string }) {
 }
 
 // ────────────── 家具（集中した時間で増え（25分で1回分）、決まった場所に置かれる） ──────────────
-// 以前は家具を買ってドラッグで置いていたが、置き場所に悩む手間が「始めやすさ」の邪魔になっていた（docs/VISION.md）。
-// 家具ごとに置き場所を決め、壁ぎわ（床との境目）か床の上に立たせる。base は家具の下端（部屋の高さに対する%）
+// 置き場所に悩む手間が「始めやすさ」の邪魔にならないよう（docs/VISION.md）、家具ごとに置き場所を決め、
+// 壁ぎわ（床との境目）か床の上に立たせる。base は家具の下端（部屋の高さに対する%）
 const FURNITURE_SPOTS: Record<number, { left: number; base?: number; top?: number; w?: number; h?: number }> = {
-  3: { left: 39, top: 27, w: 11, h: 30 }, // カーテン付きの窓（壁。左上は名前と元気の表示に隠れるので、時計の下に置く）
+  3: { left: 39, top: 27, w: 11, h: 30 }, // カーテン付きの窓（壁。左上は名前とおなか・ごきげんの表示に隠れるので、時計の下に置く）
   2: { left: 2,  base: 70 },             // 本棚
   1: { left: 22, base: 72 },             // 木の机
   5: { left: 54, base: 70 },             // スタンドライト
@@ -192,7 +192,7 @@ const FURNITURE_SPOTS: Record<number, { left: number; base?: number; top?: numbe
   7: { left: 68, base: 80 },             // ぬいぐるみ（床）
 }
 
-// おきゃくさん（#136）: その日に3回集中すると、その日だけ部屋の左の床に来る。触るとひとこと
+// おきゃくさん: 1日に合わせて75分（GUEST_MINUTES）集中すると、その日だけ部屋の左の床に来る。触るとひとこと
 const GUEST_UNIT = 1.1
 function GuestVisitor({ id }: { id?: string }) {
   const guest = guestById(id)
@@ -254,7 +254,7 @@ export function SlimeRoom({
   const isDraggingRef               = useRef(false)
 
   const floorY = WALL_RATIO * 100 + 5
-  // 端末の「動きを減らす」設定（#215）。入っていれば歩きまわらず、床の真ん中あたりで止まっている。
+  // 端末の「動きを減らす」設定。入っていれば歩きまわらず、床の真ん中あたりで止まっている。
   // ドラッグで動かすのはそのまま。開いたまま設定を変えても反映する
   const [reduceMotion, setReduceMotion] = useState(() => prefersReducedMotion())
   const startPos = reduceMotion ? REDUCED_MOTION_POS : { x: 45, y: floorY }
@@ -266,7 +266,7 @@ export function SlimeRoom({
   const idleTimer             = useRef<ReturnType<typeof setTimeout> | null>(null)
   const idleScheduled         = useRef(false)
 
-  // 姿は絵そのもので表す（#87）。色は着せ替えの色だけ
+  // 姿は絵そのもので表す。色は着せ替えの色だけ
   const form: Form = slime.form ?? 'nonbiri'
   const imgFilter  = slimeColorFilter(bodyColor)
   const timeMsg    = calcTimeMsg(slime.hunger, slime.updatedAt)
@@ -277,7 +277,7 @@ export function SlimeRoom({
 
   // 世話・触れ合いの反応: しばらくひとことを出して跳ねる
   // 新しい反応が来たらすぐ出し、時間がたったら「出し終えた反応」として覚えて消す。
-  // 出す・出さないは反応と「出し終えた反応」から決まるので、effect の中で出す側の setState をしない（#293）
+  // 出す・出さないは反応と「出し終えた反応」から決まるので、effect の中で出す側の setState をしない
   const [shownReaction, setShownReaction] = useState<Props['reaction']>()
   const reacting = reaction && reaction !== shownReaction ? reaction.text : null
   useEffect(() => {
@@ -287,7 +287,7 @@ export function SlimeRoom({
   }, [reaction])
 
   // 開いたまま「動きを減らす」を入れたら、床の真ん中に置く。歩いている途中でも、その場の待機の絵にする。
-  // 端末の設定が変わったという知らせを受けたときに変える（effect の中で setState しない、#293）
+  // 端末の設定が変わったという知らせを受けたときに変える（effect の中で setState しない）
   useEffect(() => watchReducedMotion(reduce => {
     setReduceMotion(reduce)
     setIsIdle(false)
@@ -345,7 +345,7 @@ export function SlimeRoom({
     }
   }, [target, speed, pickTarget, floorY, reduceMotion])
 
-  // idle 中・dying・hungry は待機。happy は歩き、slightly_happy はジャンプ。
+  // 歩いている間は姿ごとの動く絵、止まっている間は待機の絵（どちらも slimeArtFor が姿から決める）。
   // 動きを減らす設定のときは、つまんで動かしている間のほかは待機の絵
   const idle = !isDragging && (reduceMotion || isIdle)
   const art = slimeArtFor(form, !idle)
@@ -413,7 +413,7 @@ export function SlimeRoom({
         display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
         zIndex: 10, pointerEvents: 'none',
       }}>
-        {/* 左: 名前 + 元気 */}
+        {/* 左: 名前・おなか・ごきげんと、その下の案内 */}
         <div className="room-hud" style={{
           background: 'rgba(0,0,0,0.55)', border: '2px solid rgba(255,255,255,0.1)',
           padding: '10px 14px', backdropFilter: 'blur(2px)',
@@ -434,11 +434,11 @@ export function SlimeRoom({
               <button onClick={() => setEditing(false)} aria-label="名前の変更をやめる" className="pixel-btn" style={{ padding: '4px 8px', fontSize: 10 }}>✕</button>
             </div>
           ) : (
-            // キーボードと読み上げでも名前を変えられるよう、ボタンにする（#170）
+            // キーボードと読み上げでも名前を変えられるよう、ボタンにする
             <button
               type="button"
               className="name-btn"
-              aria-label={`${slime.name}（名前を変える）`} /* 見えている名前を読み上げの名前の頭に入れる（声で操作する人が「○○」と言って押せるように、#283） */
+              aria-label={`${slime.name}（名前を変える）`} /* 見えている名前を読み上げの名前の頭に入れる（声で操作する人が「○○」と言って押せるように） */
               onClick={() => { setNameInput(slime.name); setEditing(true) }}
             >
               {slime.name} <Icon name="pencil" size="1em" className="icon-inline" />
@@ -477,7 +477,7 @@ export function SlimeRoom({
           left:   `${pos.x}%`,
           top:    `${pos.y}%`,
           transform: `translate(-50%, -100%) scale(${isDragging ? 1.15 : 1})`,
-          // おきゃくさん（z 11、#161）より手前（下）にいるときだけ前に出す。奥にいるときは、おきゃくさんとふきだしが隠れない
+          // おきゃくさん（z 11）より手前（下）にいるときだけ前に出す。奥にいるときは、おきゃくさんとふきだしが隠れない
           zIndex: isDragging ? 20 : pos.y > 84 ? 12 : 10,
           transition: isDragging
             ? 'transform 0.1s'
@@ -502,7 +502,7 @@ export function SlimeRoom({
           hatType={hatType}
         />
 
-        {/* 足元の影（#152）。絵の枠の下には透明なすき間があるので、足元の高さまで上げ、姿の横幅に合わせる */}
+        {/* 足元の影。絵の枠の下には透明なすき間があるので、足元の高さまで上げ、姿の横幅に合わせる */}
         <div style={{
           width: SLIME_SIZE * art.aspect * (SHADOW_WIDTH[form] ?? 0.55), height: 8,
           marginTop: -Math.round(SLIME_SIZE * (1 - FEET)) - 5,
@@ -514,10 +514,8 @@ export function SlimeRoom({
         }} />
       </div>
 
-      {/* ────── オーバーレイパネル ────── */}
-
       {/* ────── HUD: 下部 ──────
-          5つを1列に並べる。狭い画面でも折り返さないよう、アイコンの下に文字を置く */}
+          きせかえ・へや・ずかんを1列に並べる。狭い画面でも折り返さないよう、アイコンの下に文字を置く */}
       <nav className="room-dock" aria-label="きせかえ・へや・ずかん">
         <button onClick={() => { playSE('tap'); onOpenWardrobe?.('outfit') }} className="pixel-btn room-dock-btn">
           <span className="room-dock-icon"><Icon name="shirt" /></span>きせかえ

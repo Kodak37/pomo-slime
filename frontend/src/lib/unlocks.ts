@@ -1,5 +1,5 @@
-// 集中した回数で増えていくもの。サーバー（backend/model/unlocks.go）と同じ表。片方だけ変えると src/sharedRules.test.ts が落とす（#331）。
-// 本当に解放されているかはサーバーが決める（GET /api/slime の unlocks）。こちらは「あと何回で何が増えるか」の一覧表示と、デモ用。
+// 集中した分（25分で1回分）で増えていくもの。at は回分。サーバー（backend/model/unlocks.go）と同じ表。片方だけ変えると src/sharedRules.test.ts が落とす。
+// 本当に解放されているかはサーバーが決める（GET /api/slime の unlocks）。こちらは「あと何分で何が増えるか」の一覧表示と、デモ用。
 
 export type UnlockKind = 'furniture' | 'outfit' | 'theme'
 export interface UnlockRule { at: number; kind: UnlockKind; id?: number; key?: string; name: string }
@@ -49,7 +49,7 @@ export function unlocksFor(count: number): Unlocks {
   return u
 }
 
-/** 解放に必要な回数（着せ替え・テーマの一覧で「あと○回」を出すため） */
+/** 解放に必要な回分（着せ替え・テーマの一覧で「あと○分」を出すため） */
 export function unlockAt(kind: UnlockKind, idOrKey: number | string): number {
   return UNLOCK_RULES.find(r => r.kind === kind && (r.id === idOrKey || r.key === idOrKey))?.at ?? 0
 }
