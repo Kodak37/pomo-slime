@@ -4,6 +4,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -31,15 +32,17 @@ const publicFileCache = "public, max-age=86400"
 //     1日キャッシュさせる（#356）。指定がないとブラウザの勝手な判断になり、開くたびに約1.9MBの絵を取り直すことがある。
 //     名前に中身の印がないので immutable にはしない（絵を変えたら1日以内に届く）
 //   - 圧縮（br・gzip）はサーバーではしない。本番は Render の手前（Cloudflare）が文字のファイルを brotli で圧縮して送っている（#356 で確かめた）
+//   - URL のパスは path（いつも / 区切り）で整え、ファイルの場所にするところだけ filepath を使う（#336）。
+//     filepath.Clean だと Windows では /assets/… が \assets\… になり、/assets/ の判定が効かなかった
 func spaHandler(dist string) http.Handler {
 	fileServer := http.FileServer(http.Dir(dist))
 	index := filepath.Join(dist, "index.html")
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		clean := filepath.Clean("/" + r.URL.Path)
-		path := filepath.Join(dist, clean)
-		info, err := os.Stat(path)
+		clean := path.Clean("/" + r.URL.Path)
+		file := filepath.Join(dist, filepath.FromSlash(clean))
+		info, err := os.Stat(file)
 		if err != nil || info.IsDir() && clean != "/" {
-			if strings.HasPrefix(clean, "/assets/") || clean == swPath || filepath.Ext(clean) != "" {
+			if strings.HasPrefix(clean, "/assets/") || clean == swPath || path.Ext(clean) != "" {
 				http.NotFound(w, r)
 				return
 			}
