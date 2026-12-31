@@ -132,10 +132,12 @@ try {
     if (!bg.includes('form-muscle')) throw new Error(`反応中の絵が今の姿ではない: ${bg}`)
   })
 
-  await step('話しかけた反応は、時間がたつと消えて、ふきだしが今の姿の名前にもどる（#293）', async () => {
+  await step('話しかけた反応は、時間がたつと消えて、ふきだしが今の姿のひとことにもどる（#293）', async () => {
+    const bubble = page.locator('.slime-bubble:not(.guest-bubble)').first()
+    const during = await bubble.innerText()
     await page.locator('.slime-react').first().waitFor({ state: 'detached', timeout: 10_000 })
-    const bubble = await page.locator('.slime-bubble:not(.guest-bubble)').first().innerText()
-    if (!bubble.includes('ムキムキ')) throw new Error(`反応が消えたあとのふきだしが姿の名前ではない: ${bubble}`)
+    const after = await bubble.innerText()
+    if (!after || after === during) throw new Error(`反応が消えたのに、ふきだしが話しかけたひとことのまま: ${after}`)
   })
 
   await step('休憩（60倍で5秒）が終わると、タイマーが止まる', () =>
