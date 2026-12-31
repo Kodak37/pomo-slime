@@ -30,7 +30,9 @@ type Look struct {
 var ErrUnknownLook = errors.New("unknown look")
 
 // GetLook は今の見た目を返す。まだ部位ごとに選んだことがなければ、これまで着ていた着せ替えから決める
-// （着ていた着せ替えの色をからだに、帽子があればあたまに。星はもとのまま）
+// （着ていた着せ替えの色をからだに、帽子があればあたまに。星はもとのまま）。
+// まだスライムを開いていない人（slimes に行がない）にも、GET /api/room と同じように初めの見た目を返す（#342）。
+// 前は行がないと 404 not_found になり、初めての人は開いた瞬間に /api/slime より先に着くと 404 になっていた
 func GetLook(ctx context.Context, userID string) (*Look, error) {
 	l := &Look{}
 	var hat sql.NullString
@@ -43,7 +45,7 @@ func GetLook(ctx context.Context, userID string) (*Look, error) {
 			COALESCE(s.look_body, (SELECT id FROM eq), 1),
 			COALESCE(s.look_star, 0),
 			COALESCE(s.look_hat, (SELECT CASE WHEN hat_type <> 'none' THEN id ELSE 0 END FROM eq), 0)
-		FROM slimes s WHERE s.user_id = $1
+		FROM (SELECT $1::text AS user_id) u LEFT JOIN slimes s ON s.user_id = u.user_id
 	`, userID).Scan(&l.Body, &l.Star, &l.Hat)
 	if err != nil {
 		return nil, err
