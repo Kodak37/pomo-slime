@@ -70,6 +70,12 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - `package.json` の下限（`^8.4.6` の `8.4.6`）は、lock に入っている版にそろえる。下限が古いままだと、穴のある古い版でも「合っている」ことになる
 - `@types/node` のメジャーは、実際に動かす Node（`Dockerfile` と CI の `node-version`、いまは 24）に合わせる。型だけ上げると、Node 24 に無い API を使っても型チェックを通ってしまう。上げるときは Node そのものと同じ PR で上げる（Go の版をそろえた #224 と同じ考え方）。`ncu -u` でまちがえて上げないよう、`frontend/.ncurc.json` の `reject` で外している
 
+## lint の指摘（#293）
+
+- `npm run lint`（oxlint）の指摘は0件に保つ。warning は CI を落とさないが、出たままにすると本当に見るべき新しい指摘がうもれる
+- React の規則（`react/purity`・`react/immutability`・`react/set-state-in-effect` など）は、規則ごと `.oxlintrc.json` で切らない。まず直す（描くたびに変わる値は `useState` の初期化で1度だけ作る、effect から呼ぶ最新の関数は `useEffectEvent`、届いた・変わったときに決まる値はその知らせの中で setState する、ほかの値から決まるものは描くときに計算する）
+- 直せないもの（サーバーから読むなど、外の仕組みに合わせる effect で、いまの書き方が正しいもの）だけ、その行に `// oxlint-disable-next-line 規則 -- 理由` を書いて外す
+
 ## Go の版
 
 - `backend/go.mod` の `go`・`Dockerfile` の `golang:…-alpine`・CI（backend と audit。どちらも go.mod を読む）は同じ版にする。上げるときは go.mod と Dockerfile を同じ PR で変える

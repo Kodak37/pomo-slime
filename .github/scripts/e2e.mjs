@@ -132,6 +132,12 @@ try {
     if (!bg.includes('form-muscle')) throw new Error(`反応中の絵が今の姿ではない: ${bg}`)
   })
 
+  await step('話しかけた反応は、時間がたつと消えて、ふきだしが今の姿の名前にもどる（#293）', async () => {
+    await page.locator('.slime-react').first().waitFor({ state: 'detached', timeout: 10_000 })
+    const bubble = await page.locator('.slime-bubble:not(.guest-bubble)').first().innerText()
+    if (!bubble.includes('ムキムキ')) throw new Error(`反応が消えたあとのふきだしが姿の名前ではない: ${bubble}`)
+  })
+
   await step('休憩（60倍で5秒）が終わると、タイマーが止まる', () =>
     page.waitForFunction(() => document.title === 'ポモスライム', null, { timeout: 30_000 }))
 
@@ -664,6 +670,55 @@ try {
     await p.reload({ waitUntil: 'networkidle' })
     await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 10_000 })
       .catch(async () => { throw new Error(`入り直したら自分のタイマーが消えた（タブの名前: ${await p.title()}）`) })
+    await c.close()
+  })
+
+  await step('久しぶりに開くと「おかえり！」で跳ねて、しばらくすると消える（#106・#293）', async () => {
+    const c = await newContext()
+    await c.addInitScript(() => localStorage.setItem('pomo-slime:onboarded', '1'))
+    const p = await c.newPage()
+    p.on('pageerror', e => pageErrors.push(`おかえり（#293）: ${e.message}`))
+    await p.goto(`${base}/?away=3`, { waitUntil: 'networkidle' })
+    const bubble = p.locator('.slime-bubble:not(.guest-bubble)').first()
+    await p.waitForFunction(() => document.querySelector('.slime-bubble:not(.guest-bubble)')?.textContent?.includes('おかえり'), null, { timeout: 10_000 })
+      .catch(async () => { throw new Error(`「おかえり！」が出ない: ${await bubble.innerText().catch(() => '(ふきだしがない)')}`) })
+    await p.locator('.slime-react').first().waitFor({ timeout: 5_000 })
+    await p.locator('.slime-react').first().waitFor({ state: 'detached', timeout: 12_000 })
+    if ((await bubble.innerText()).includes('おかえり')) throw new Error('時間がたっても「おかえり！」が消えない')
+    // 自動更新で取り直しても、もう一度は出ない
+    await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await p.waitForTimeout(1_000)
+    if ((await bubble.innerText()).includes('おかえり')) throw new Error('取り直したら「おかえり！」がもう一度出た')
+    await c.close()
+  })
+
+  await step('端末の「動きを減らす」では、スライムが床の真ん中あたりで止まり、設定を変えるとすぐ合わせる（#215・#293）', async () => {
+    const c = await newContext()
+    await c.addInitScript(() => localStorage.setItem('pomo-slime:onboarded', '1'))
+    const p = await c.newPage()
+    p.on('pageerror', e => pageErrors.push(`動きを減らす（#293）: ${e.message}`))
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.goto(`${base}/`, { waitUntil: 'networkidle' })
+    await p.getByRole('button', { name: /はじめる/ }).first().waitFor({ timeout: 10_000 })
+    const where = () => p.locator('.slime-bubble:not(.guest-bubble)').first().evaluate(el => {
+      const s = el.parentElement.style
+      return `${s.left} ${s.top}`
+    })
+    const first = await where()
+    if (first !== '45% 79%') throw new Error(`床の真ん中あたりにいない: ${first}`)
+    await p.waitForTimeout(1_500)
+    if (await where() !== first) throw new Error(`動きを減らす設定なのに歩いている: ${first} → ${await where()}`)
+    // 開いたまま設定を切ると歩きだし、また入れると真ん中にもどって止まる
+    await p.emulateMedia({ reducedMotion: 'no-preference' })
+    await p.waitForFunction(f => {
+      const s = document.querySelector('.slime-bubble:not(.guest-bubble)')?.parentElement?.style
+      return s && `${s.left} ${s.top}` !== f
+    }, first, { timeout: 10_000 }).catch(() => { throw new Error('設定を切っても歩きださない') })
+    await p.emulateMedia({ reducedMotion: 'reduce' })
+    await p.waitForFunction(() => {
+      const s = document.querySelector('.slime-bubble:not(.guest-bubble)')?.parentElement?.style
+      return s && `${s.left} ${s.top}` === '45% 79%'
+    }, null, { timeout: 5_000 }).catch(async () => { throw new Error(`設定を入れなおしても真ん中にもどらない: ${await where()}`) })
     await c.close()
   })
 
