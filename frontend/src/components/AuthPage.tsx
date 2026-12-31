@@ -26,10 +26,10 @@ export function AuthPage() {
   }
 
   return (
-    // 読み上げで「主な中身へ飛ぶ」ができるよう、ページ全体を main にする（#287）
+    // 読み上げで「主な中身へ飛ぶ」ができるよう、ページ全体を main にする
     <main className="auth-page">
-      {/* ロゴ: アプリの中と同じ自作のドット絵で、どんなアプリかを最初に見せる（#259）。
-          真ん中がさいしょの姿（のんびり）、左右が世話で育った姿。以前は最初の素材の GIF で、中に入ると絵が変わっていた */}
+      {/* ロゴ: アプリの中と同じ自作のドット絵で、どんなアプリかを最初に見せる。
+          真ん中がさいしょの姿（のんびり）、左右が世話で育った姿 */}
       <div className="auth-hero">
         <div className="auth-slimes" aria-hidden="true">
           <SlimeFigure art={formArt('muscle', true)} size={72} filter={BASE_FILTER} className="auth-slime-side" />

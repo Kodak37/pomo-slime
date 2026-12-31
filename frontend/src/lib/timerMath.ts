@@ -6,7 +6,7 @@ export function remainingSec(endAt: number, now: number = Date.now()): number {
 }
 
 /**
- * 休憩の終了時刻。作業の終了時刻から数えて、2つのタブで開いていても同じ値になるようにする（#239）。
+ * 休憩の終了時刻。作業の終了時刻から数えて、2つのタブで開いていても同じ値になるようにする。
  * 閉じていて大きく遅れて気づいたときだけ、今から数える
  */
 export function breakEndFor(workEndAt: number, now: number, breakSec: number): number {

@@ -1,8 +1,7 @@
 import { Component, createRef, type ReactNode } from 'react'
 
-// 画面の描画で失敗しても、画面全体を消さずに知らせる（#150）。
-// 以前はこれがなく、どこかで失敗すると背景の色だけが残って固まったように見えていた。
-// 外側は <main> にして、読み上げで「主な中身」として飛べるようにする（#307）
+// 画面の描画で失敗しても、画面全体を消さずに知らせる。これがないと、背景の色だけが残って固まったように見える。
+// 外側は <main> にして、読み上げで「主な中身」として飛べるようにする
 export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
   private retryRef = createRef<HTMLButtonElement>()
@@ -15,7 +14,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
     console.error('画面の表示に失敗しました', error)
   }
 
-  // 失敗した画面になったら「読み込みなおす」にフォーカスを置く。キーボードの人がすぐ押せるように（#307）
+  // 失敗した画面になったら「読み込みなおす」にフォーカスを置く。キーボードの人がすぐ押せるように
   // 開いてすぐ失敗したときは、はじめての表示がこの画面になるので componentDidMount のほうが呼ばれる
   componentDidMount() {
     if (this.state.failed) this.retryRef.current?.focus()

@@ -2,9 +2,9 @@ import type { AuthClient } from '@supabase/auth-js'
 import { ApiError, setTokenRefresher } from './api'
 
 /**
- * このアプリが Supabase で使うのはログインだけ（#353）。
- * 以前は supabase-js の createClient で、使わない DB・ファイル置き場・リアルタイムの部品まで最初に読みこんでいた。
- * いまはログインの部品（auth-js）だけを作り、App や AuthPage からは前と同じ `sb.auth.…` で呼べる形にしている
+ * このアプリが Supabase で使うのはログインだけ。
+ * supabase-js の createClient は使わない DB・ファイル置き場・リアルタイムの部品まで最初に読みこむので、
+ * ログインの部品（auth-js）だけを作り、App や AuthPage からは `sb.auth.…` で呼べる形にしている
  */
 export type SupabaseAuth = { auth: InstanceType<typeof AuthClient> }
 
@@ -12,13 +12,13 @@ let _client: SupabaseAuth | null = null
 
 /**
  * ログインの保存先（localStorage のキー）。supabase-js の createClient が決めていたのと同じ名前にする。
- * **変えると、本番でログインしている人が全員ログアウトになる**（#353）
+ * **変えると、本番でログインしている人が全員ログアウトになる**
  */
 export function authStorageKey(supabaseUrl: string): string {
   return `sb-${new URL(supabaseUrl).hostname.split('.')[0]}-auth-token`
 }
 
-/** ログインの部品を作る。設定は createClient が auth に渡していたものと同じ（#353） */
+/** ログインの部品を作る。設定は createClient が auth に渡していたものと同じ */
 export function createAuthClient(Client: typeof AuthClient, supabaseUrl: string, supabaseKey: string): SupabaseAuth {
   // createClient と同じく、末尾に / を付けてから auth/v1 をつなぐ
   const base = supabaseUrl.endsWith('/') ? supabaseUrl : `${supabaseUrl}/`
@@ -44,8 +44,8 @@ async function loadAuthClient(): Promise<typeof AuthClient> {
 }
 
 /**
- * ログインに使う設定をサーバーから取る。失敗したら ApiError を投げる（#213）。
- * 以前は失敗を受け止めておらず、起動待ちなどで1回落ちると「よみこみ中…」のまま止まっていた
+ * ログインに使う設定をサーバーから取る。失敗したら ApiError を投げる。
+ * 呼ぶ側はこれを受けて送り直す（受け止めないと、起動待ちなどで1回落ちただけで「よみこみ中…」のまま止まる）
  */
 async function loadConfig(): Promise<{ supabaseUrl: string; supabaseKey: string }> {
   let res: Response
@@ -62,7 +62,7 @@ async function loadConfig(): Promise<{ supabaseUrl: string; supabaseKey: string 
 }
 
 /**
- * 送ったトークン（used）がサーバーに断られたとき（401）に、新しいトークンを取る（#256）。
+ * 送ったトークン（used）がサーバーに断られたとき（401）に、新しいトークンを取る。
  * getSession() は、トークンが切れている（切れかけている）と取り替えてから返す。
  * 返ってきたのが送ったものと同じなら、こちらの時計ではまだ切れていないことになっているので、強く取り替える。
  * ログインそのものが切れていれば null（「ログインし直してください」を出す）

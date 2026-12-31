@@ -1,8 +1,8 @@
-// この端末に覚えておく値（localStorage・sessionStorage）の読み書きは、ここだけを通す（#347）。
+// この端末に覚えておく値（localStorage・sessionStorage）の読み書きは、ここだけを通す。
 // ブラウザによっては、保存に触れるだけで例外になる:
 // - Chrome で「すべての Cookie をブロック」にしている（localStorage を読むだけで SecurityError）
 // - 保存の空きがない（setItem で QuotaExceededError）
-// 以前はこの例外で、アプリが開けない（エラーの画面になる）・はじめる で止まることがあった。
+// この例外をそのままにすると、アプリが開けない（エラーの画面になる）・はじめる で止まる。
 // 覚えておけないのは仕方ないので、読めなければ null、書けなければ何もせず、タイマーと世話は使えるようにする。
 // ほかのファイルで localStorage・sessionStorage を直接書くと lint で落ちる（.oxlintrc.json）
 

@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// スライムの名前の確かめ（#277）。画面は前後の空白を削って送るが、API を直接呼ばれても
+// スライムの名前の確かめ。画面は前後の空白を削って送るが、API を直接呼ばれても
 // 見えない名前・表示が崩れる名前にならないように、サーバーでも確かめる。
 
 // ErrInvalidName は名前として受け付けられないことを表す。
@@ -18,7 +18,7 @@ const NameMaxRunes = 20
 
 // CleanName は前後の空白を削った名前を返す純粋関数。
 // 正しくない UTF-8・制御文字（改行・タブを含む）・文字の向きを変える記号・幅0の文字があるとき、
-// 削ったあと空のとき、20文字を超えるとき、見える文字が1つもないとき（#327）は ErrInvalidName を返す。
+// 削ったあと空のとき、20文字を超えるとき、見える文字が1つもないときは ErrInvalidName を返す。
 func CleanName(s string) (string, error) {
 	if !utf8.ValidString(s) {
 		return "", ErrInvalidName
@@ -47,7 +47,7 @@ func CleanName(s string) (string, error) {
 	return name, nil
 }
 
-// hasVisibleRune は見える文字が1つでもあるかどうか（#327）。
+// hasVisibleRune は見える文字が1つでもあるかどうか。
 // ハングルのフィラー（U+3164 など）・ソフトハイフン・異体字セレクタ・点字の空白のように、
 // それだけでは何も見えない文字しかない名前を断るため。
 // こうした文字をまとめて断ると ❤️ の U+FE0F や旗の絵文字（U+E0020〜）まで落ちるので、

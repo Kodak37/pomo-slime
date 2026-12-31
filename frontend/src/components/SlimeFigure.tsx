@@ -5,13 +5,12 @@ import { artSize } from '../art/furniture'
 import type { SlimeArt } from '../art/slimeArt'
 import { SPRITES, SPRITE_GAP, type SpriteMeta } from '../art/slimeSprites'
 
-// スライムの絵と、頭にのせる帽子。部屋・きせかえ・イラスト帳で同じものを使う。
-// 帽子は絵ごとの頭の位置（SlimeArt.headTop / headCenterX）に合わせて置く。
-// 以前は GIF の枠の上に帽子を積んでいて、枠の上の余白のぶん頭から浮いていた（#85）
+// スライムの絵と、頭にのせる帽子。部屋・きせかえ・ずかんで同じものを使う。
+// 帽子は絵の枠ではなく、絵ごとの頭の位置（SlimeArt.headTop / headCenterX）に合わせて置く。
 //
-// 絵は GIF ではなく、全コマを横に並べた1枚絵を自分で1コマずつ切り替えて出す（#97）。
+// 絵は GIF ではなく、全コマを横に並べた1枚絵を自分で1コマずつ切り替えて出す。
 // GIF だとブラウザが勝手に再生するので、帽子を頭の上下（ジャンプで最大4ドット）に合わせて動かせず、
-// 頭だけ沈んで帽子が宙に残り「上から貼っただけ」に見えていた。今は同じコマ番号で絵と帽子を動かす。
+// 頭だけ沈んで帽子が宙に残る。同じコマ番号で絵と帽子を動かす。
 
 // 帽子の幅（スライムの高さに対する割合）と、頭にかぶさる深さ（帽子の高さに対する割合）
 const HAT_WIDTH = 0.4
@@ -20,9 +19,9 @@ const HAT_SINK = 0.3
 const HATS: Record<string, ItemName | undefined> = { crown: 'crown', santa: 'santa', helmet: 'helmet', ribbon: 'ribbon', leaf: 'leaf', catears: 'catears' }
 
 const spriteUrl = (name: string) => `/slime/sprites/${name}.png`
-/** 頭の星だけの絵（#121）。からだの絵の上に重ねて、からだとは別の色にする */
+/** 頭の星だけの絵。からだの絵の上に重ねて、からだとは別の色にする */
 const starUrl = (name: string) => `/slime/sprites/${name}-star.png`
-/** ほっぺだけの絵（#130）。星と同じ色にするため、からだとは別に重ねる */
+/** ほっぺだけの絵。星と同じ色にするため、からだとは別に重ねる */
 const cheekUrl = (name: string) => `/slime/sprites/${name}-cheek.png`
 
 // 姿が変わった瞬間に絵が消えないよう、1枚絵は最初に全部読み込んでおく（合わせて約240KB）
@@ -61,9 +60,9 @@ export function SlimeFigure({ art, size, filter, starFilter, cheekFilter, flip =
   size: number
   /** からだにかける filter（色） */
   filter?: string
-  /** 頭の星にかける filter（#121）。なければもとのきいろ */
+  /** 頭の星にかける filter。なければもとのきいろ */
   starFilter?: string
-  /** ほっぺにかける filter（#130）。なければもとのピンク */
+  /** ほっぺにかける filter。なければもとのピンク */
   cheekFilter?: string
   /** 左右反転（歩く向き）。帽子も頭の位置に合わせて動かす */
   flip?: boolean
@@ -100,7 +99,7 @@ export function SlimeFigure({ art, size, filter, starFilter, cheekFilter, flip =
     backgroundRepeat: 'no-repeat',
     backgroundSize: `${(meta.w + SPRITE_GAP) * meta.frames * scale}px ${size}px`,
     backgroundPosition: `${-frame * stride}px 0`,
-    // 元より小さく出すときは、ドットを間引かずになめらかに縮める（#152）。
+    // 元より小さく出すときは、ドットを間引かずになめらかに縮める。
     // pixelated のまま縮めると、ところどころで行と列が抜けて、線の太さがそろわずガビガビに見える
     imageRendering: scale < 1 ? 'auto' : 'pixelated',
     transform: flip ? 'scaleX(-1)' : undefined,

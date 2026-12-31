@@ -13,7 +13,7 @@ import (
 
 var DB *sql.DB
 
-// DB への接続の決まり（#310）。Go の初めの設定は「上限なし・いつまでも使い回す」なので、ここで決める。
+// DB への接続の決まり。Go の初めの設定は「上限なし・いつまでも使い回す」なので、ここで決める。
 const (
 	// 同時に開く接続の上限。Supabase 無料プランの同時接続の上限（数十〜）より十分小さくし、アクセスが重なっても超えないようにする
 	maxOpenConns = 10
@@ -25,7 +25,7 @@ const (
 	connMaxLifetime = 30 * time.Minute
 )
 
-// 起動時に DB まで届くかの確かめ方（#310）。1回10秒で打ち切り、3回まで試す。
+// 起動時に DB まで届くかの確かめ方。1回10秒で打ち切り、3回まで試す。
 // 一時停止から戻ったばかりの Supabase は最初の1回が遅いことがあるので、1回で諦めない（推測）
 var (
 	pingTimeout  = 10 * time.Second
@@ -33,7 +33,7 @@ var (
 	pingWait     = 2 * time.Second
 )
 
-// 起動時のテーブル作り・移行（createTables・migrate）の上限（#313）。ふだんは数秒。
+// 起動時のテーブル作り・移行（createTables・migrate）の上限。ふだんは数秒。
 // 一時停止から戻ったばかりの Supabase でも足りるよう、長めにとる
 const setupTimeout = 60 * time.Second
 
@@ -47,7 +47,7 @@ func Init() error {
 		return err
 	}
 	DB = conn
-	// テーブル作りと移行に上限をつける（#313）。ふだんは数秒で終わるので、詰まったときだけ止まる
+	// ふだんは数秒で終わるので、詰まったときだけ止まる
 	ctx, cancel := context.WithTimeout(context.Background(), setupTimeout)
 	defer cancel()
 	if err := createTables(ctx); err != nil {
@@ -56,13 +56,13 @@ func Init() error {
 	return migrate(ctx)
 }
 
-// errBadDSN は DATABASE_URL の形が読めないときのエラー（#325）。
+// errBadDSN は DATABASE_URL の形が読めないときのエラー。
 // 読めなかった理由（もとのエラー）には URL がパスワードごと入ることがあるので、包まずにこの文言だけを返す
 var errBadDSN = errors.New("DATABASE_URL の形が読めない（パスワードなどに # / % 空白 などの記号があるときは、%23 のように書きかえる）")
 
-// connector は DATABASE_URL を、つなぐ前に読む（#325）。
+// connector は DATABASE_URL を、つなぐ前に読む。
 // lib/pq は sql.Open では読まず、はじめてつなぐときに読むので、形の誤りも「DB に届かない」になり、
-// しかもそのエラーの文言に URL がパスワードごと入っていた。ここで先に読み、形の誤りは中身を出さずに止める
+// しかもそのエラーの文言に URL がパスワードごと入る。ここで先に読み、形の誤りは中身を出さずに止める
 func connector(dsn string) (*pq.Connector, error) {
 	c, err := pq.NewConnector(dsn)
 	if err == nil {
@@ -112,7 +112,7 @@ func ping(conn *sql.DB) error {
 	return fmt.Errorf("DB に届かない（%d回試した。DATABASE_URL と Supabase が一時停止していないかを確かめる）: %w", pingAttempts, err)
 }
 
-// 起動時の移行（migrate）で、表に手を入れる1文ごとの決まり（#329）。
+// 起動時の移行（migrate）で、表に手を入れる1文ごとの決まり。
 // ALTER TABLE や CREATE INDEX は、列や索引がもうあっても表全体のロックを取りにいく。
 // 長く開いたままのトランザクションがあると、そのロックの待ちの後ろにふだんの読み書きが全部並んで止まる。
 // そこで、足りないものだけを流し、1回の待ちは3秒までにして、取れなければ間をおいて流し直す
@@ -122,20 +122,21 @@ var (
 	ddlWait        = 2 * time.Second
 )
 
-// 足す列（#329 で表にした。もとは ALTER TABLE ... ADD COLUMN IF NOT EXISTS を毎回流していた）。
+// 足す列。
 // 列を足すだけで、既存のデータは変えない。ここに足すと、無い DB にだけ足される
 var migrateColumns = []struct{ table, name, def string }{
-	// ミニゲーム報酬のクールダウン判定に使う最終請求時刻
+	// ミニゲームのごほうびの間をあけるのに使っていた時刻。ミニゲームはもうなく、どこからも読み書きしない。
+	// 本番の DB に列が残っているので、落とすかは持ち主が決める。それまで、新しい DB にも同じ列を作っておく
 	{"slimes", "last_minigame_at", "TIMESTAMPTZ"},
 	// 進行中のポモドーロ（サーバーが開始時刻と設定時間を覚えておき、完了時に経過を確かめる）
 	{"slimes", "pomodoro_started_at", "TIMESTAMPTZ"},
 	{"slimes", "pomodoro_planned_min", "INTEGER"},
 	// 連続ポモドーロの回数（休憩後すぐ次を始めると+1、間が空くと1に戻る）
 	{"slimes", "pomodoro_streak", "INTEGER NOT NULL DEFAULT 0"},
-	// 空腹度は「hunger_updated_at 時点の値」として持ち、読むときに経過時間ぶん減らす。
+	// おなか（hunger、大きいほど満腹）は「hunger_updated_at 時点の値」として持ち、読むときに経過時間ぶん減らす。
 	// 既存の行は追加した瞬間の時刻で初期化される（今の値はそのまま残る）
 	{"slimes", "hunger_updated_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"},
-	// 世話（2026-12-24 23時の見直し、docs/VISION.md）
+	// 世話（docs/VISION.md）
 	// 今回の集中でする世話（始めるときに選ぶ）: food / play / train
 	{"slimes", "pomodoro_care", "TEXT"},
 	// ごきげん（あそぶで増え、時間で減る）。おなか（hunger）と同じく「更新時点の値」で持つ
@@ -143,7 +144,7 @@ var migrateColumns = []struct{ table, name, def string }{
 	{"slimes", "mood_updated_at", "TIMESTAMPTZ NOT NULL DEFAULT NOW()"},
 	// 体つき（0=ひきしまる〜100=ぽっちゃり）。食べすぎで増え、トレーニングで減る
 	{"slimes", "weight", "INTEGER NOT NULL DEFAULT 50"},
-	// これまでにした世話の回数（育ち方のもと）
+	// これまでにした世話の回数（育ちは直近7日の記録から決めるので、ここは数えるだけ）
 	{"slimes", "care_food", "INTEGER NOT NULL DEFAULT 0"},
 	{"slimes", "care_play", "INTEGER NOT NULL DEFAULT 0"},
 	{"slimes", "care_train", "INTEGER NOT NULL DEFAULT 0"},
@@ -151,26 +152,26 @@ var migrateColumns = []struct{ table, name, def string }{
 	{"slimes", "pets_since_done", "INTEGER NOT NULL DEFAULT 0"},
 	// 記録にも、その回にした世話を残す
 	{"pomodoro_logs", "care", "TEXT"},
-	// ずかん（#118）: これまでに見た姿。端末ごとではなくアカウントに残す
+	// ずかん: これまでに見た姿。端末ごとではなくアカウントに残す
 	{"slimes", "seen_forms", "TEXT[] NOT NULL DEFAULT '{}'"},
-	// おきゃくさん（#136）: これまでに会ったおきゃくさん
+	// おきゃくさん: これまでに会ったおきゃくさん
 	{"slimes", "seen_guests", "TEXT[] NOT NULL DEFAULT '{}'"},
-	// 見た目（#121）: からだの色・頭の星の色・あたまを別々に選ぶ。値は outfits の id（星とあたまは0で「なし／もとのまま」）。
+	// 見た目: からだの色・頭の星の色・あたまを別々に選ぶ。値は outfits の id（星とあたまは0で「なし／もとのまま」）。
 	// NULL のあいだは、これまで着ていた着せ替え（user_outfits.equipped）から決める
 	{"slimes", "look_body", "INTEGER"},
 	{"slimes", "look_star", "INTEGER"},
 	{"slimes", "look_hat", "INTEGER"},
-	// 解放に数える集中の分（#265）。25分で1回分。NULL のあいだは「それまでの回数×25分」として数える
+	// 解放に数える集中の分。NULL のあいだは「それまでの回数×25分」として数える
 	// （model.focusMinSQL）。列を足すだけで、既存の行は書き換えない
 	{"slimes", "focus_min", "INTEGER"},
 }
 
 // 足す索引。名前で有るかを見て、無いときだけ作る
 var migrateIndexes = []struct{ table, name, cols string }{
-	// 記録の索引（#231）。スライムを開くたびに「その人の最新の記録」「今日の回数」「直近7日」を引くので、
+	// 記録の索引。スライムを開くたびに「その人の最新の記録」「今日の回数」「直近7日」を引くので、
 	// 人ごと・新しい順に並べておく
 	{"pomodoro_logs", "pomodoro_logs_user_time", "(user_id, completed_at DESC)"},
-	// ひとこと送る（#154）の、人ごと・時刻順の索引
+	// ひとこと送るの、人ごと・時刻順の索引
 	{"feedback", "feedback_user_time", "(user_id, created_at)"},
 }
 
@@ -178,11 +179,11 @@ var migrateIndexes = []struct{ table, name, cols string }{
 var migrateConstraints = []struct{ table, name, def string }{
 	// コインは非負（防御の最終ライン）
 	{"slimes", "slimes_coins_nonneg", "CHECK (coins >= 0)"},
-	// 空腹度は 0..100
+	// おなか（hunger）は 0..100
 	{"slimes", "slimes_hunger_range", "CHECK (hunger >= 0 AND hunger <= 100)"},
 }
 
-// migrate は既存テーブルに、足りない列・索引・制約だけを足す（#329）。
+// migrate は既存テーブルに、足りない列・索引・制約だけを足す。
 // 有るかどうかは表のロックを取らない一覧（information_schema・pg_indexes・pg_constraint）で見るので、
 // ぜんぶそろった DB では、表のロックを1つも取らずに終わる
 func migrate(ctx context.Context) error {
@@ -250,7 +251,7 @@ func missingDDL(ctx context.Context) ([]string, error) {
 	return stmts, nil
 }
 
-// execDDL は表に手を入れる1文を、ロックの待ちを ddlLockTimeout までにして流す（#329）。
+// execDDL は表に手を入れる1文を、ロックの待ちを ddlLockTimeout までにして流す。
 // 待ちきれなければ（lock_not_available）、ddlWait おいて ddlAttempts 回まで流し直す。
 // 待つのは短いので、そのあいだ後ろに並んだふだんの読み書きも、その分だけ待てば進む
 func execDDL(ctx context.Context, stmt string) error {
@@ -358,7 +359,7 @@ func createTables(ctx context.Context) error {
 			theme TEXT NOT NULL DEFAULT 'warm'
 		);
 
-		-- ひとこと送る（#154）: アプリの中から届いた感想・不具合
+		-- ひとこと送る: アプリの中から届いた感想・不具合
 		CREATE TABLE IF NOT EXISTS feedback (
 			id BIGSERIAL PRIMARY KEY,
 			user_id TEXT NOT NULL,
@@ -369,7 +370,7 @@ func createTables(ctx context.Context) error {
 			done BOOLEAN NOT NULL DEFAULT FALSE,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		);
-		-- 索引 feedback_user_time は migrate が、無いときだけ作る（#329）
+		-- 索引 feedback_user_time は migrate が、無いときだけ作る
 	`)
 	if err != nil {
 		return err
@@ -387,7 +388,7 @@ func seedCatalog(ctx context.Context) error {
 		(5, 'おうじさま',   'きんのおうかん',       150, '#fbbf24', 'crown'),
 		(6, 'サンタ',       'あかいぼうし',         150, '#ef4444', 'santa'),
 		(7, 'うちゅうじん', 'ぎんいろのヘルメット',  200, '#94a3b8', 'helmet'),
-		-- #124 で追加（コインでは買えない。集中した回数で解放される）
+		-- コインでは買えない。集中した分で解放される
 		(8,  'リボン',   'ももいろのリボン',   0, '#f9a8d4', 'ribbon'),
 		(9,  'ふたば',   'わかばいろのふたば', 0, '#a3e635', 'leaf'),
 		(10, 'ねこみみ', 'オレンジのねこみみ', 0, '#fb923c', 'catears')

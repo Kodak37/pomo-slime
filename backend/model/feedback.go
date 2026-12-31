@@ -11,7 +11,7 @@ import (
 	"pomodoro-slime/db"
 )
 
-// ひとこと送る（#154）: アプリの中から感想・不具合を送る。GitHub を知らない人でも送れるように、アプリのDBに保存する。
+// ひとこと送る: アプリの中から感想・不具合を送る。GitHub を知らない人でも送れるように、アプリのDBに保存する。
 // 読めるのは管理者（環境変数 ADMIN_EMAILS に書いたメールアドレスの人）だけ
 
 // ErrTooMany は短い間に送りすぎたことを表す（連投の防止）。
@@ -50,7 +50,7 @@ func cut(s string, n int) string {
 
 // validFeedback は種類と本文を確かめ、前後の空白を除いた本文を返す。
 // 本文と page に NUL（文字コード0）があれば断る。PostgreSQL の文字列には NUL を入れられず、
-// そのまま INSERT すると DB に断られて 500 になっていた（#326）
+// そのまま INSERT すると DB に断られて 500 になる
 func validFeedback(kind, message, page string) (string, error) {
 	msg := strings.TrimSpace(message)
 	if !feedbackKinds[kind] || msg == "" || utf8.RuneCountInString(msg) > FeedbackMaxRunes ||
@@ -61,7 +61,7 @@ func validFeedback(kind, message, page string) (string, error) {
 }
 
 // cleanUserAgent は端末の情報（User-Agent）を DB に入れられる形にする。本人が打つものではないので断らず、
-// UTF-8 として読めないバイトと NUL を落として保存する（#326）。そのあと 300 文字までに切る
+// UTF-8 として読めないバイトと NUL を落として保存する。そのあと 300 文字までに切る
 func cleanUserAgent(ua string) string {
 	ua = strings.ToValidUTF8(ua, "")
 	ua = strings.ReplaceAll(ua, "\x00", "")
@@ -73,11 +73,10 @@ const feedbackLockClass = 154
 
 // SendFeedback は感想・不具合を保存する。連投の判定と保存は1つのトランザクションで行い、
 // 同じ人の同時の送信は、ユーザーごとの advisory lock（pg_advisory_xact_lock）で順番にする（同時に送って上限をすり抜けないように）。
-// 前は slimes の行を FOR UPDATE でロックしていたが、まだスライムを開いていない人は行がなく、何もロックされずに
-// 5件を超えて保存されることがあった（#333）。advisory lock は行がなくても効き、トランザクションが終わると外れる。
+// slimes の行の FOR UPDATE では、まだスライムを開いていない人は行がなく、何もロックされずに上限を超えて保存されうる。
+// advisory lock は行がなくても効き、トランザクションが終わると外れる。
 // 鍵の2つ目は user_id の hashtext。ちがう人の鍵がたまたま同じになっても、その2人の送信が順番になるだけ。
-// まだスライムを開いていない人（slimes に行がない）は、ほかの書きこむ道と同じく sql.ErrNoRows（404 not_found）で断る（#342）。
-// 前はスライムのいない人の声も保存されていた
+// まだスライムを開いていない人（slimes に行がない）は、ほかの書きこむ道と同じく sql.ErrNoRows（404 not_found）で断る
 func SendFeedback(ctx context.Context, userID, kind, message, page, userAgent string) error {
 	msg, err := validFeedback(kind, message, page)
 	if err != nil {
@@ -138,7 +137,7 @@ func ListFeedback(ctx context.Context, limit int) ([]Feedback, error) {
 }
 
 // SetFeedbackDone は対応したかどうかの印を付ける（管理者用）。
-// その番号の声がないときは sql.ErrNoRows を返す（ハンドラーで 404 not_found になる、#338）
+// その番号の声がないときは sql.ErrNoRows を返す（ハンドラーで 404 not_found になる）
 func SetFeedbackDone(ctx context.Context, id int64, done bool) error {
 	res, err := db.DB.ExecContext(ctx, `UPDATE feedback SET done = $2 WHERE id = $1`, id, done)
 	if err != nil {

@@ -40,13 +40,13 @@
   --c-line-strong: #b07440; /* 目立たせたい枠線 */
   --c-text:        #f6e8c8; /* 本文 */
   --c-text-sub:    #c4a47c; /* 補足 */
-  --c-text-faint:  #a8825d; /* いちばん弱い文字（これより暗くしない: 箱の地 --c-surface とのコントラスト 4.5 以上を確保。#283 で #8f6f4f から明るく） */
+  --c-text-faint:  #a8825d; /* いちばん弱い文字（これより暗くしない: 箱の地 --c-surface とのコントラスト 4.5 以上を確保） */
   --c-accent:      #f2a23a; /* アクセント（1色だけ） */
   --c-on-accent:   #1a0f07; /* アクセントの上の文字 */
   --c-good:        #5ec8d8; /* よい状態・休憩・完了（スライムの色） */
   --c-bad:         #e8604c; /* わるい状態・おなかすいた・エラー */
 
-  /* 画面全体の背景（作業・ログ・設定タブの床の帯） */
+  /* 画面全体の背景（ホーム・きろく・設定の床の帯） */
   --bg-wall:  var(--c-bg);
   --bg-floor: #150c05;
   --bg-base:  #4a2a12;
@@ -98,40 +98,6 @@ body {
   );
   pointer-events: none;
   z-index: 0;
-}
-
-/* ─── ピクセル窓（右上固定） ─── */
-.pixel-window {
-  position: fixed;
-  top: 28px;
-  right: 32px;
-  width: 88px;
-  height: 72px;
-  background: #05101e;
-  border: 4px solid var(--bg-base);
-  box-shadow:
-    inset 0 0 14px rgba(100,160,255,0.18),
-    0 0 20px rgba(255,180,80,0.15),
-    4px 4px 0 #000;
-  z-index: 1;
-  overflow: hidden;
-}
-.pixel-window::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(var(--bg-base) 0, var(--bg-base) 100%) 50%/4px 100% no-repeat,
-    linear-gradient(var(--bg-base) 0, var(--bg-base) 100%) 0 50%/100% 4px no-repeat;
-}
-.pixel-window::after {
-  content: '';
-  position: absolute;
-  top: 10px; right: 12px;
-  width: 14px; height: 14px;
-  background: #fffde0;
-  border-radius: 50%;
-  box-shadow: 0 0 8px #fffde0;
 }
 
 /* ─── ピクセルパネル ─── */
@@ -190,7 +156,7 @@ body {
 }
 .pixel-seg.is-on { background: var(--phase); border-color: var(--phase); }
 
-/* ── 作業タブのタイマー ─────────────────────────────
+/* ── ホームのタイマー ─────────────────────────────
    いちばん大事な「残り時間」を最大にし、そのほかは小さく下へ。
    作業中（.is-running）は設定を消して、時間とボタンだけにする */
 .timer-card {
@@ -351,7 +317,7 @@ body {
   margin: 0;
 }
 
-/* ── ログタブ ─────────────────────────────── */
+/* ── きろく ─────────────────────────────── */
 .log-card { padding: var(--sp-4) 20px; }
 .log-title {
   font-family: var(--ui-font);
@@ -586,9 +552,6 @@ body {
 /* スマホ幅では「Space」の目印を出さない（ボタンの文字が折り返すため） */
 @media (max-width: 480px) { .kbd-hint { display: none; } }
 
-/* 家具を選んでいる間に出すマス目（線の間隔は lib/roomGrid.ts の数で SlimeRoom が描く） */
-/* 着せ替えの選択肢: その色のスライム */
-
 .settings-stepper { display: flex; gap: var(--sp-2); flex-shrink: 0; }
 
 /* ホーム: 次に増えるもの */
@@ -601,7 +564,7 @@ body {
 }
 .home-next strong { color: var(--c-accent); font-weight: 700; }
 
-/* ホーム: 集中の開始を記録できなかったとき（#205）。集中中ずっと出す */
+/* ホーム: 集中の開始を記録できなかったとき。集中中ずっと出す */
 .start-failed {
   display: flex;
   gap: var(--sp-2);
@@ -615,13 +578,13 @@ body {
   line-height: 1.7;
 }
 
-/* 部屋の左上（名前と元気）。スマホでは部屋が狭いので、壁の時計や窓を隠しすぎないよう小さくする */
+/* 部屋の左上（名前・おなか・ごきげん）。スマホでは部屋が狭いので、壁の時計や窓を隠しすぎないよう小さくする */
 @media (max-width: 480px) {
   .room-hud { padding: 6px 10px !important; max-width: 62%; }
 }
 
 /* ── 初めての人向けの案内 ── */
-/* 窓そのものにフォーカスを移したとき（#230）は枠を出さない。中のボタンには今までどおり枠が出る */
+/* 窓そのものにフォーカスを移したときは枠を出さない。中のボタンには今までどおり枠が出る */
 [role="dialog"]:focus { outline: none; }
 .onb-overlay { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.82); display: flex; align-items: center; justify-content: center; padding: var(--sp-4); }
 .onb-box { --phase: var(--c-accent); width: 100%; max-width: 360px; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; }
@@ -662,7 +625,7 @@ body {
   .care-name { font-size: var(--fs-s); white-space: nowrap; }
 }
 
-/* ── きせかえ・へや（#93）: 上にプレビュー、下に横に流れるカード ── */
+/* ── きせかえ・へや: 上にプレビュー、下に横に流れるカード ── */
 .wd {
   --phase: var(--c-accent);
   position: fixed; inset: 0; z-index: 150;
@@ -676,7 +639,7 @@ body {
 .wd-close { padding: 8px 12px; font-family: var(--ui-font); font-size: var(--fs-s); }
 .wd-preview { position: relative; flex: 1; min-height: 220px; overflow: hidden; border-top: 2px solid var(--c-line); border-bottom: 2px solid var(--c-line); }
 .wd-slime { position: absolute !important; left: 50%; top: 82%; transform: translate(-50%, -100%); z-index: 10; }
-/* きせかえの「からだ・ほし・あたま」（#121）。上のタブより小さく、一覧の見出しのように置く */
+/* きせかえの「からだ・ほし・あたま」。上のタブより小さく、一覧の見出しのように置く */
 .wd-parts { display: flex; gap: var(--sp-2); padding: 10px 12px 0; background: var(--c-surface); }
 .wd-part { flex: 1; max-width: 140px; padding: 6px 10px; font-family: var(--ui-font); font-size: var(--fs-s); font-weight: 700; background: var(--c-surface-2); color: var(--c-text-sub); border-color: var(--c-line); }
 .wd-part.is-on { color: var(--c-text); border-color: var(--c-accent); background: rgba(242, 162, 58, 0.14); }
@@ -690,13 +653,13 @@ body {
   background: var(--c-surface-2); color: var(--c-text); border-color: var(--c-line);
 }
 .wd-card.is-on { border-color: var(--c-accent); background: rgba(242, 162, 58, 0.14); }
-/* まだ選べないカードは絵と名前だけ薄くする。「あと○分」は読める濃さのまま残す（#283。前はカードごと半分の濃さで、文字が読みにくかった） */
+/* まだ選べないカードは絵と名前だけ薄くする。「あと○分」は読める濃さのまま残す（カードごと薄くすると文字が読みにくい） */
 .wd-card.is-locked { border-color: rgba(122, 74, 38, 0.5); }
 .wd-card.is-locked > :not(.wd-card-sub) { opacity: 0.5; }
 .wd-star-chip { display: flex; align-items: center; justify-content: center; height: 56px; }
 .wd-card-name { font-family: var(--ui-font); font-size: var(--fs-s); font-weight: 700; white-space: nowrap; }
 .wd-card-sub { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-faint); min-height: 1.4em; text-align: center; }
-/* 選んでいるカードは地が琥珀色がかって明るいので、補足の文字も一段明るくする（#283） */
+/* 選んでいるカードは地が琥珀色がかって明るいので、補足の文字も一段明るくする */
 .wd-card.is-on .wd-card-sub { color: var(--c-text-sub); }
 .wd-swatch { position: relative; width: 64px; height: 48px; border: 2px solid rgba(255,255,255,0.12); overflow: hidden; display: block; }
 .wd-swatch > span { position: absolute; left: 0; right: 0; bottom: 0; height: 38%; }
@@ -704,7 +667,7 @@ body {
 .wd-decide { min-width: 200px; font-family: var(--ui-font); font-weight: 700; }
 .wd-decide:disabled { opacity: 0.4; }
 
-/* ── スライムずかん（#87） ── */
+/* ── スライムずかん ── */
 .book-title { font-family: var(--ui-font); font-size: var(--fs-l); font-weight: 700; color: var(--c-accent); }
 .book-count { font-family: var(--num-font); font-size: var(--fs-xs); color: var(--c-text-sub); margin-left: var(--sp-2); }
 .book-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--sp-3); padding: 12px; align-content: start; }
@@ -714,14 +677,14 @@ body {
 .book-card.is-unknown .book-name { color: var(--c-text-faint); }
 .book-how { font-family: var(--ui-font); font-size: var(--fs-xs); color: var(--c-text-sub); line-height: 1.6; }
 
-/* きろく: 世話の内訳（#100） */
+/* きろく: 世話の内訳 */
 .log-care-row { display: grid; grid-template-columns: 7.5em 1fr 3.5em; align-items: center; gap: 10px; font-family: var(--ui-font); font-size: 12px; color: var(--c-text-sub); }
 .log-care-name { white-space: nowrap; }
 .log-care-bar { height: 10px; background: var(--c-surface-2); border: 1px solid var(--c-line); }
 .log-care-bar > span { display: block; height: 100%; background: var(--c-accent); }
 .log-care-count { text-align: right; font-family: var(--num-font); font-size: 11px; }
 
-/* 「はじめる」が画面の外にあるときだけ出す、下の帯（#133）。きせかえ・ずかん（z-index 150〜）より下 */
+/* 「はじめる」が画面の外にあるときだけ出す、下の帯。きせかえ・ずかん（z-index 150〜）より下 */
 .start-bar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
   display: flex; justify-content: center;
@@ -737,19 +700,19 @@ body {
 }
 .start-bar-btn small { font-size: var(--fs-s); opacity: 0.8; }
 
-/* 次に起きること（#137）。あと何回で姿が変わるか */
+/* 次に起きること。あと何分で姿が変わるか */
 .growth-hint { margin-top: 6px; font-family: var(--ui-font); font-size: 11px; color: var(--c-accent); max-width: 240px; line-height: 1.5; }
 
-/* 集中中の「終わったら何の世話になるか」（#147）。数字の邪魔をしないよう小さく、うすく */
+/* 集中中の「終わったら何の世話になるか」。数字の邪魔をしないよう小さく、うすく */
 .timer-promise { font-family: var(--ui-font); font-size: var(--fs-s); color: var(--c-text-sub); text-align: center; margin-top: -6px; }
 
-/* 画面の表示に失敗したとき（#150）。背景だけにならないよう、真ん中に知らせを出す */
+/* 画面の表示に失敗したとき。背景だけにならないよう、真ん中に知らせを出す */
 .crash { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: var(--sp-4); background: var(--bg-wall); }
 .crash-box { max-width: 360px; padding: var(--sp-5); text-align: center; }
 .crash-title { margin: 0 0 var(--sp-3); font-family: var(--ui-font); font-size: var(--fs-m); font-weight: 700; color: var(--c-text); }
 .crash-body { margin: 0 0 var(--sp-4); font-family: var(--text-font); font-size: var(--fs-s); line-height: 1.8; color: var(--c-text-sub); text-align: left; }
 .crash-btn { --phase: var(--c-accent); width: 100%; }
-/* ひとこと送る（#154） */
+/* ひとこと送る */
 .fb-form { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-3); }
 .fb-kinds { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 .fb-kind { padding: 8px 12px; font-size: var(--fs-s); background: var(--c-surface-2); color: var(--c-text-sub); border-color: var(--c-line); }
@@ -774,7 +737,7 @@ body {
 .fb-msg { margin: var(--sp-2) 0; font-family: var(--text-font); font-size: var(--fs-s); line-height: 1.7; color: var(--c-text); white-space: pre-wrap; word-break: break-word; }
 .fb-done { padding: 6px 12px; font-size: var(--fs-xs); }
 
-/* おきゃくさん（#136）。部屋の左の床に立って、ゆっくり上下する。触るとひとこと */
+/* おきゃくさん。部屋の左の床に立って、ゆっくり上下する。触るとひとこと */
 .guest { position: absolute; left: 18%; top: 84%; transform: translate(-50%, -100%); z-index: 11; padding: 0; border: 0; background: none; cursor: pointer; animation: guest-bob 1.6s steps(2, end) infinite; }
 .guest-art { display: block; width: 100%; height: 100%; }
 /* 部屋の左端に近いので、ふきだしは絵の左端からそろえて右へのばす（はみ出さないように） */
@@ -786,13 +749,13 @@ body {
 .book-section { grid-column: 1 / -1; margin-top: var(--sp-3); }
 .book-guest-art { height: 48px; }
 
-/* キーボードで操作できるように（#170）。iPhone は16pxより小さい入力欄にフォーカスすると画面を拡大してしまうので、入力欄は16px */
+/* キーボードで操作できるように。iPhone は16pxより小さい入力欄にフォーカスすると画面を拡大してしまうので、入力欄は16px */
 .name-btn { display: block; padding: 0; margin-bottom: 10px; border: 0; background: none; font-family: var(--ui-font); font-size: 13px; color: var(--c-text-sub); cursor: pointer; text-align: left; }
 .name-btn:focus-visible, .guest:focus-visible { outline: 3px dashed var(--c-text); outline-offset: 3px; }
 .name-input { font-family: var(--ui-font); font-size: 16px; color: var(--c-text); background: rgba(0,0,0,0.6); border: 1px solid var(--c-line-strong); padding: 3px 8px; outline: none; width: 130px; }
 .name-input:focus { border-color: var(--c-accent); }
 
-/* ためし用ページ（/try、#184）のパネル。本番のビルドには入らない */
+/* ためし用ページ（/try）のパネル。本番のビルドには入らない */
 /* 画面の左のはしのまん中に縦に置く（下に置くと世話のボタンや「はじめる」に重なる） */
 .try-fab { position: fixed; left: 0; top: 45%; z-index: 60; padding: 10px 4px; writing-mode: vertical-rl; letter-spacing: 2px; font-size: 11px; background: var(--c-accent); color: var(--c-on-accent); border-color: #000; }
 .try-panel { position: fixed; left: 8px; right: 8px; bottom: 76px; z-index: 60; max-width: 360px; max-height: 70vh; overflow-y: auto; padding: 12px; background: var(--c-surface); color: var(--c-text); border: 3px solid var(--c-line-strong); box-shadow: 4px 4px 0 #000; font-size: 12px; }
@@ -815,7 +778,7 @@ body {
   60%      { transform: translateY(0) scale(1.08, 0.92); }
 }
 @media (prefers-reduced-motion: reduce) { .slime-react { animation: none; } }
-/* 開いたときの読み込み中（#213）。失敗したときは .crash の箱を使う */
+/* 開いたときの読み込み中。失敗したときは .crash の箱を使う */
 .load-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-3); min-height: 100vh; padding: var(--sp-4); background: var(--bg-wall); text-align: center; }
 .load-text { font-family: var(--ui-font); font-size: 14px; color: var(--c-accent); }
 .load-sub { max-width: 300px; font-family: var(--text-font); font-size: var(--fs-s); line-height: 1.8; color: var(--c-text-sub); }

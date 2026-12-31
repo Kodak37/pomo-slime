@@ -9,12 +9,12 @@ import (
 	"pomodoro-slime/db"
 )
 
-// 見た目（#121）。以前は「着せ替え」を1つ選ぶと、からだの色と帽子が一緒に決まっていた
-// （おうかんを選ぶと必ず金色のからだになる）。今は部位ごとに別々に選ぶ。
-//   - からだの色: outfits の色（1〜7）
-//   - 頭の星の色: 0 = もとのきいろ、1〜7 = その着せ替えの色
-//   - あたま:     0 = なし、帽子のある着せ替え（おうかん・サンタ・ヘルメット）の id
-// どれも、その着せ替えを持っている（以前コインで買った）か、集中した回数で解放されていれば選べる。
+// 見た目。部位ごとに別々に選ぶ（からだの色と帽子が一緒に決まる「着せ替え」1つを選ぶのではない）。
+// 値はどれも outfits の id（1〜10）。
+//   - からだの色: その着せ替えの色
+//   - 頭の星の色: 0 = もとのきいろ、ほかは その着せ替えの色
+//   - あたま:     0 = なし、ほかは 帽子のある着せ替え（5〜10: おうかん・サンタ・ヘルメット・リボン・ふたば・ねこみみ）の id
+// どれも、その着せ替えを持っている（user_outfits に行がある）か、集中した分で解放されていれば選べる。
 // 着せ替えの一覧（outfits / user_outfits）とその解放はそのまま使い、データは消さない。
 
 type Look struct {
@@ -31,8 +31,8 @@ var ErrUnknownLook = errors.New("unknown look")
 
 // GetLook は今の見た目を返す。まだ部位ごとに選んだことがなければ、これまで着ていた着せ替えから決める
 // （着ていた着せ替えの色をからだに、帽子があればあたまに。星はもとのまま）。
-// まだスライムを開いていない人（slimes に行がない）にも、GET /api/room と同じように初めの見た目を返す（#342）。
-// 前は行がないと 404 not_found になり、初めての人は開いた瞬間に /api/slime より先に着くと 404 になっていた
+// まだスライムを開いていない人（slimes に行がない）にも、GET /api/room と同じように初めの見た目を返す。
+// 初めての人が開いた瞬間、/api/slime より先にこちらが着いても 404 にならないように
 func GetLook(ctx context.Context, userID string) (*Look, error) {
 	l := &Look{}
 	var hat sql.NullString
@@ -70,8 +70,8 @@ func GetLook(ctx context.Context, userID string) (*Look, error) {
 
 // SetLook は部位ごとの見た目を決める。1つでも選べないものがあれば何も変えずにエラーを返す
 func SetLook(ctx context.Context, userID string, body, star, hat int) (*Look, error) {
-	// outfits.id は INTEGER（32ビット）。入らない大きな数で比べると DB に断られて 500 になっていたので、
-	// DB に聞く前に「ない見た目」として断る（#326）
+	// outfits.id は INTEGER（32ビット）。入らない大きな数で比べると DB に断られて 500 になるので、
+	// DB に聞く前に「ない見た目」として断る
 	for _, id := range []int{body, star, hat} {
 		if id > math.MaxInt32 {
 			return nil, ErrUnknownLook
@@ -83,7 +83,7 @@ func SetLook(ctx context.Context, userID string, body, star, hat int) (*Look, er
 	}
 	defer tx.Rollback()
 
-	var focusMin int // 解放に数える集中の分（#265）
+	var focusMin int // 解放に数える集中の分
 	if err := tx.QueryRowContext(ctx, `SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1 FOR UPDATE`, userID).Scan(&focusMin); err != nil {
 		return nil, err
 	}

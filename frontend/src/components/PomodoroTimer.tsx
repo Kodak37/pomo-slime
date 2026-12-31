@@ -11,11 +11,11 @@ import { readLocal, writeLocal } from '../lib/storage'
 type Phase = 'work' | 'break'
 
 interface Props {
-  /** 作業が終わったとき。endAt はその回の終了時刻（同じ回をタブの間で見分けるため、#239） */
+  /** 作業が終わったとき。endAt はその回の終了時刻（同じ回をタブの間で見分けるため） */
   onPomodoroComplete: (count: number, durationMin: number, endAt: number) => void
   /** 作業フェーズを最初から始めるとき（再開ではなく）に呼ぶ。サーバーに開始を記録する */
   onWorkStart?: (durationMin: number) => void
-  /** 作業フェーズの途中でリセットしたとき。サーバーの開始の記録を消し、休憩の残りでまた触れ合えるようにする（#328） */
+  /** 作業フェーズの途中でリセットしたとき。サーバーの開始の記録を消し、休憩の残りでまた触れ合えるようにする */
   onWorkCancel?: () => void
   pomodoroCount: number
   /** 今日（日本時間）の完了回数 */
@@ -25,12 +25,12 @@ interface Props {
   onBreakStart?: () => void
   /** 作業タイマーが動いているかどうかが変わったとき（作業中はほかのタブに移れないようにするため） */
   onRunningChange?: (running: boolean) => void
-  /** 今回の世話の名前（「ごはん」など）。「はじめる」が画面の外にあるとき、下に出す帯に入れる（#133） */
+  /** 今回の世話の名前（「ごはん」など）。「はじめる」が画面の外にあるとき、下に出す帯に入れる */
   startLabel?: string
-  /** 集中中に出す「終わったら何の世話になるか」の1行（#147） */
+  /** 集中中に出す「終わったら何の世話になるか」の1行 */
   promise?: string
   /**
-   * ほかの端末（PCとスマホなど）で集中している最中か（#242）。true なら「はじめる」の前に確かめる。
+   * ほかの端末（PCとスマホなど）で集中している最中か。true なら「はじめる」の前に確かめる。
    * こちらで始めるとサーバーの開始が上書きされ、ほかの端末の回は数えられなくなるため
    */
   isRunningElsewhere?: () => boolean
@@ -67,18 +67,18 @@ function parseTimer(raw: string | null): SavedTimer | null {
 
 /**
  * フェーズ終了をブラウザ通知と短い音で知らせる（別タブで作業していても気づけるように）。
- * 通知が出せない端末（Android の Chrome など）でも例外は外に出さず、音だけ鳴らす（#316）
+ * 通知が出せない端末（Android の Chrome など）でも例外は外に出さず、音だけ鳴らす
  */
 function announce(message: string) {
-  // 2つのタブで開いていても、通知が2つ並ばないよう同じ tag にする（あとのものが前のものに置きかわる、#239）
-  // アイコンはホーム画面のアイコンと同じ止まった絵（#362。前は動く GIF で約116KB）
+  // 2つのタブで開いていても、通知が2つ並ばないよう同じ tag にする（あとのものが前のものに置きかわる）
+  // アイコンはホーム画面のアイコンと同じ止まった絵（動く GIF は約116KBと重い）
   showNotification('ポモスライム', { body: message, icon: '/app/icon-192.png', tag: 'pomo-slime-phase' })
   if (isSoundOn()) playBeep()
 }
 
-/** ほかの端末で集中しているときに、こちらで始めなおすかを確かめる窓（#242） */
+/** ほかの端末で集中しているときに、こちらで始めなおすかを確かめる窓 */
 function RestartConfirm({ onYes, onNo }: { onYes: () => void; onNo: () => void }) {
-  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる（「いいえ」と同じ）・閉じたら「はじめる」に戻る（#230）
+  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる（「いいえ」と同じ）・閉じたら「はじめる」に戻る
   const dialogRef = useDialog(onNo)
   return (
     <div ref={dialogRef} tabIndex={-1} className="onb-overlay" role="dialog" aria-modal="true" aria-label="ほかの画面で集中しています" data-testid="restart-confirm">
@@ -109,7 +109,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
   const workSec = durationMin * 60
 
   // 動いている間の残り秒数は終了時刻から決まるので、0 にして書き直さない。
-  // 1秒ごとに書くと、ほかのタブにも1秒ごとに「変わった」が届いて、タブどうしで書き合ってしまう（#239）
+  // 1秒ごとに書くと、ほかのタブにも1秒ごとに「変わった」が届いて、タブどうしで書き合ってしまう
   const pausedSeconds = endAt === null ? seconds : 0
   useEffect(() => {
     writeLocal(STORAGE_KEY, JSON.stringify({ phase, durationMin, endAt, seconds: pausedSeconds } satisfies SavedTimer))
@@ -119,10 +119,10 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
   const endedForRef = useRef<number | null>(null)
 
   // ほかのタブで先に終わった回を、こちらでも「終わった」として扱う。
-  // いつも最新の props（今日の回数・長さ）で呼ぶため、effect の外の値を読む useEffectEvent にする（#293）
+  // いつも最新の props（今日の回数・長さ）で呼ぶため、effect の外の値を読む useEffectEvent にする
   const finishWorkFromOtherTab = useEffectEvent((doneEndAt: number) => finishWork(doneEndAt))
 
-  // ほかのタブで始めた・止めた・リセットした・終わったのを、このタブにも映す（#239）。
+  // ほかのタブで始めた・止めた・リセットした・終わったのを、このタブにも映す。
   // localStorage の storage イベントは、書いたタブ以外にだけ届く
   const current = useRef({ phase, endAt })
   useEffect(() => { current.current = { phase, endAt } })
@@ -150,12 +150,10 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
 
   useEffect(() => { onRunningChange?.(running && phase === 'work') }, [running, phase, onRunningChange])
 
-  // 残り時間は「終了時刻 − 今」で毎回計算する。
-  // 以前は1秒ごとに -1 していたため、別タブにいてブラウザが間引くと実時間より遅れていた
   const handlePhaseEndRef = useRef(handlePhaseEnd)
   useEffect(() => { handlePhaseEndRef.current = handlePhaseEnd })
 
-  // スペースキーでスタート／一時停止（作業タブが見えているときだけ）。
+  // スペースキーでスタート／一時停止（ホームが見えているときだけ）。
   // ボタンや入力欄にフォーカスがあるときは、そちらの操作を優先して何もしない
   const cardRef = useRef<HTMLDivElement>(null)
   const toggleRef = useRef(toggle)
@@ -173,6 +171,8 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // 残り時間は「終了時刻 − 今」で毎回計算する。1秒ごとに -1 すると、
+  // 別タブにいてブラウザがタイマーを間引いたときに実時間より遅れる
   useEffect(() => {
     if (endAt === null) return
     const tick = () => {
@@ -204,7 +204,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
 
   function handlePhaseEnd() {
     // 記録と画面の切りかえを先に、知らせる（通知・音）のは最後にする。
-    // 通知や音で何が起きても、集中した回は必ず記録する（#316）
+    // 通知や音で何が起きても、集中した回は必ず記録する
     if (phase === 'work') {
       const doneEndAt = endAt ?? Date.now()
       finishWork(doneEndAt)
@@ -232,7 +232,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
     }
     // 作業フェーズを満タンの状態から始めるときだけ「開始」をサーバーに伝える（一時停止からの再開は除く）
     if (phase === 'work' && seconds === workSec) {
-      // ほかの端末で集中中なら、上書きしてよいかを先に確かめる（#242）
+      // ほかの端末で集中中なら、上書きしてよいかを先に確かめる
       if (isRunningElsewhere?.()) { setAskRestart(true); return }
       startFresh()
       return
@@ -244,14 +244,14 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
   function startFresh() {
     onWorkStart?.(durationMin)
     // 終了の通知を出せるよう、最初のスタート時に許可をたずねる（ボタンを押した流れでないと聞けない）。
-    // 通知が出せない端末では、許可しても意味がないので聞かない（#316）
+    // 通知が出せない端末では、許可しても意味がないので聞かない
     if ('Notification' in window && Notification.permission === 'default' && notifySupport() === 'ok') {
       Promise.resolve(Notification.requestPermission()).catch(() => { /* 聞けなくても始める */ })
     }
     setEndAt(Date.now() + workSec * 1000)
   }
   const [askRestart, setAskRestart] = useState(false)
-  // 「はじめる」ボタンが画面に見えているか。見えていないときだけ、画面の下に始める帯を出す（#133）。
+  // 「はじめる」ボタンが画面に見えているか。見えていないときだけ、画面の下に始める帯を出す。
   // 帯の高さぶん下を狭めて判定し、ボタンが帯に隠れている間は帯を出したままにする
   const mainBtnRef = useRef<HTMLButtonElement>(null)
   const [mainVisible, setMainVisible] = useState(true)
@@ -265,7 +265,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
 
   function reset() {
     playSE('tap')
-    // 作業の途中でやめたら、サーバーにも伝える（#328）。送るかどうかは App がサーバーの開始と比べて決める
+    // 作業の途中でやめたら、サーバーにも伝える。送るかどうかは App がサーバーの開始と比べて決める
     if (phase === 'work') onWorkCancel?.()
     setEndAt(null); setPhase('work'); setSeconds(workSec)
   }
@@ -284,7 +284,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
   const segments = 20
   const filled   = Math.floor((elapsed / total) * segments)
   const isWork   = phase === 'work'
-  // 今日のトマト: 目安の4個（1セット）までは空き枠も見せ、超えたら増やす。画面が崩れないよう12個まで
+  // 今日のトマト: 1日の目標（dailyGoal）までは空き枠も見せ、超えたら増やす。画面が崩れないよう12個まで
   const slots = Math.min(12, Math.max(dailyGoal, todayCount))
 
   // 帯は、作業フェーズを最初から始められるときだけ出す（集中中・休憩中・一時停止中は出さない）
@@ -299,10 +299,10 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
         {String(minutes).padStart(2, '0')}:{String(secs).padStart(2, '0')}
       </div>
 
-      {/* 集中中だけ、終わったら何の世話になるかを小さく出す（#147）。スライムの絵は出さない */}
+      {/* 集中中だけ、終わったら何の世話になるかを小さく出す。スライムの絵は出さない */}
       {running && isWork && promise && <div className="timer-promise">{promise}</div>}
 
-      {/* 読み上げでも何の進み具合か分かるよう、名前と残り時間を付ける（#283） */}
+      {/* 読み上げでも何の進み具合か分かるよう、名前と残り時間を付ける */}
       <div className="timer-bar" role="progressbar" aria-label={isWork ? '作業の進み具合' : '休憩の進み具合'}
         aria-valuemin={0} aria-valuemax={total} aria-valuenow={elapsed} aria-valuetext={`のこり ${minutes}分${secs}秒`}>
         {Array.from({ length: segments }).map((_, i) => (
@@ -329,7 +329,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, p
 
       <div className="timer-today">
         <span className="timer-label">今日</span>
-        {/* 名前（aria-label）は役割のある要素にしか付けられないので、絵としてまとめる（#283） */}
+        {/* 名前（aria-label）は役割のある要素にしか付けられないので、絵としてまとめる */}
         <span className="tomatoes" role="img" aria-label={`今日 ${todayCount} 回完了`}>
           {Array.from({ length: slots }).map((_, i) => (
             <span key={i} className={i < todayCount ? 'tomato is-done' : 'tomato'}><Icon name="tomato" size={16} /></span>

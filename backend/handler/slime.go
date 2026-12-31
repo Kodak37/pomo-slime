@@ -26,7 +26,7 @@ func UpdateName(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	// 空白だけ・見えない文字・向きを変える記号などは受け付けない（#277）
+	// 空白だけ・見えない文字・向きを変える記号などは受け付けない
 	name, err := model.CleanName(body.Name)
 	if err != nil {
 		writeError(w, r, err)
@@ -59,7 +59,7 @@ func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"startedAt": startedAt, "durationMin": durationMin})
 }
 
-// PomodoroCancel は、途中でやめた回の開始の記録を消す（#328）。
+// PomodoroCancel は、途中でやめた回の開始の記録を消す。
 // startedAt は、その画面で始めた回の開始時刻（POST /api/pomodoro/start の返事のまま）
 func PomodoroCancel(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)

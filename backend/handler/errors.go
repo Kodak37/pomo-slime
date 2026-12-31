@@ -13,8 +13,8 @@ import (
 // writeError はエラーを {"error": "<コード>"} のJSONで返す。
 // フロントはこのコードを見て、日本語の理由を通知に出す（frontend/src/lib/api.ts）。
 // 想定外のエラーは中身をログにだけ残し、クライアントには "internal" とだけ返す。
-// DB の処理がリクエストの上限（main.go の apiTimeout）で打ち切られたときは "timeout"。
-// 送った人が画面を閉じて取り消されたときは、だれも受け取らないのでログに残さない（#313）。
+// DB の処理がリクエストの上限（middleware.go の apiTimeout）で打ち切られたときは "timeout"。
+// 送った人が画面を閉じて取り消されたときは、だれも受け取らないのでログに残さない。
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	status, code := http.StatusInternalServerError, "internal"
 	switch err {

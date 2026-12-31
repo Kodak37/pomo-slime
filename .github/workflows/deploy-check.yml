@@ -1,5 +1,5 @@
 # main に push されたら、Render の本番に新しい版が出て正常に動いているかを確かめる。
-# 失敗するとこのワークフローが赤くなる。そのときは revert する（CLAUDE.md「作業ルール」）
+# 失敗するとこのワークフローが赤くなる。そのときは revert する（AGENTS.md「進め方」）
 name: Deploy check
 
 on:
@@ -50,7 +50,7 @@ jobs:
           ok=true
           check / 200 || ok=false
           check /api/config 200 || ok=false
-          # DBまで届いていて、ログインの鍵（Supabase の JWKS）を持っている（#324）。
+          # DBまで届いていて、ログインの鍵（Supabase の JWKS）を持っている。
           # 鍵は起動のときに取れなくても裏で15秒ごとに取り直すので、一時の失敗で落とさないよう2分まで待つ。
           # 鍵がないときは 503 auth_keys_missing（SUPABASE_URL の打ちまちがいなど）
           health_ok=false
@@ -62,36 +62,36 @@ jobs:
           done
           $health_ok || { echo "/api/health が ok にならない（DB かログインの鍵）"; ok=false; }
           check /slime/idle.gif 200 || ok=false
-          check /app/favicon-32.png 200 || ok=false   # タブのアイコン（#362）
+          check /app/favicon-32.png 200 || ok=false   # タブのアイコン
           check /manifest.webmanifest 200 || ok=false   # ホーム画面に追加するための設定
-          check /api/slime 401 || ok=false   # 未ログインで401。鍵がなくても401なので、ログインが動くかは上の health で見る（#324）
-          check /api/logs/summary 401 || ok=false   # きろくの全期間の合計（#253）。道がないと JSON の 404 になる（#330）
-          check /api/nope 404 || ok=false   # /api/ の下の無い道は画面のファイル（200）でなく JSON の 404（#330）
-          check /slime/none.gif 404 || ok=false   # 無いファイルは 404。上の絵やアイコンの 200 が「ほんとうに配られている」ことの裏づけ（#330）
-          check /try/ 200 || ok=false   # ためし用ページ（#184）
+          check /api/slime 401 || ok=false   # 未ログインで401。鍵がなくても401なので、ログインが動くかは上の health で見る
+          check /api/logs/summary 401 || ok=false   # きろくの全期間の合計。道がないと JSON の 404 になる
+          check /api/nope 404 || ok=false   # /api/ の下の無い道は画面のファイル（200）でなく JSON の 404
+          check /slime/none.gif 404 || ok=false   # 無いファイルは 404。上の絵やアイコンの 200 が「ほんとうに配られている」ことの裏づけ
+          check /try/ 200 || ok=false   # ためし用ページ
           # ためし用ページの中のファイルも届く（/try/assets/… を本番の画面のファイルとまちがえていない）
           js=$(curl -s --max-time 60 "$SITE/try/" | grep -oE '/try/assets/[^"]+\.js' | head -1)
           if [ -n "$js" ]; then check "$js" 200 || ok=false; else echo "/try/ の中に /try/assets/ のファイルがない"; ok=false; fi
-          # 入口の守りのヘッダーが付いている（#226）
+          # 入口の守りのヘッダーが付いている
           for path in / /api/version; do
             h=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE$path" | tr -d '\r')
             for want in "x-content-type-options: nosniff" "x-frame-options: DENY" "referrer-policy: strict-origin-when-cross-origin"; do
               if echo "$h" | grep -qiF "$want"; then echo "$path に「$want」がある"; else echo "$path に「$want」がない"; ok=false; fi
             done
           done
-          # CSP で読み込んでよい場所が決まっていて、ログインに使う Supabase との通信は許されている（#273）
+          # CSP で読み込んでよい場所が決まっていて、ログインに使う Supabase との通信は許されている
           csp=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE/" | tr -d '\r' | grep -i '^content-security-policy:' | head -1)
           echo "トップページの CSP: $csp"
           sb=$(curl -s --max-time 60 "$SITE/api/config" | jq -r '.supabaseUrl // empty' | grep -oE '^https://[^/]+')
           for want in "script-src 'self'" "frame-ancestors 'none'" "object-src 'none'" "connect-src 'self' $sb"; do
             if [ -n "$sb" ] && echo "$csp" | grep -qF "$want"; then echo "CSP に「$want」がある"; else echo "CSP に「$want」がない（Supabase: ${sb:-不明}）"; ok=false; fi
           done
-          # API の返事が JSON と名乗っている（#248）
+          # API の返事が JSON と名乗っている
           for path in /api/version /api/config /api/health /api/slime; do
             ct=$(curl -sS -D - -o /dev/null --max-time 60 "$SITE$path" | tr -d '\r' | grep -i '^content-type:' | head -1)
             if echo "$ct" | grep -qi 'application/json'; then echo "$path は JSON と名乗っている"; else echo "$path の種類が JSON でない: $ct"; ok=false; fi
           done
-          # 画面のファイルが圧縮されて届き、キャッシュの指定がパスごとに合っている（#356）
+          # 画面のファイルが圧縮されて届き、キャッシュの指定がパスごとに合っている
           # 圧縮は Render の手前（Cloudflare）がしている。止まるとスマホで開くのが遅くなる（最初の JS が 81KB → 250KB）
           js=$(curl -s --max-time 60 "$SITE/" | grep -oE '/assets/index-[^"]+\.js' | head -1)
           enc=$(curl -sS -D - -o /dev/null -H 'Accept-Encoding: gzip, br' --max-time 60 "$SITE$js" | tr -d '\r' | grep -i '^content-encoding:' | head -1)
@@ -101,11 +101,11 @@ jobs:
             if echo "$cc" | grep -qiF "$2"; then echo "$1 の Cache-Control: $cc"; else echo "$1 の Cache-Control が「$2」でない: ${cc:-なし}"; ok=false; fi
           }
           cache / no-cache   # 毎回、今の版のファイル名を知るため
-          cache /sw.js no-cache   # 通知用の Service Worker は新しい版がすぐ使われるように（#350）
+          cache /sw.js no-cache   # 通知用の Service Worker は新しい版がすぐ使われるように
           cache "$js" immutable
           cache /slime/idle.gif "max-age=86400"
           cache /manifest.webmanifest "max-age=86400"
-          # 検索に出す・出さないの印（#359）。robots.txt は文字のファイルで、本物のページは止めない。
+          # 検索に出す・出さないの印。robots.txt は文字のファイルで、本物のページは止めない。
           # ためし用ページ（/try/）だけ noindex（HTML の印と X-Robots-Tag）。本物（/）には付けない
           rt=$(curl -sS -D /tmp/rh -o /tmp/robots --max-time 60 -w '%{http_code}' "$SITE/robots.txt")
           rct=$(tr -d '\r' < /tmp/rh | grep -i '^content-type:' | head -1)
@@ -114,7 +114,7 @@ jobs:
           top=$(curl -s --max-time 60 "$SITE/")
           if echo "$top" | grep -q 'name="robots"'; then echo "本物のページに robots の印がある（検索に出なくなる）"; ok=false; else echo "本物のページに noindex はない"; fi
           echo "$top" | grep -q 'rel="canonical" href="https://pomo-slime.onrender.com/"' && echo "本物のページに canonical がある" || { echo "本物のページに canonical がない"; ok=false; }
-          # タブのアイコンは止まった小さな PNG（#362）。動く GIF（約116KB）に戻っていないか
+          # タブのアイコンは止まった小さな PNG。動く GIF（約116KB）に戻っていないか
           if echo "$top" | grep -q 'rel="icon" type="image/png" sizes="32x32" href="/app/favicon-32.png"'; then echo "タブのアイコンは PNG"; else echo "タブのアイコンが PNG でない"; ok=false; fi
           fsize=$(curl -s --max-time 60 "$SITE/app/favicon-32.png" | wc -c)
           if [ "$fsize" -gt 0 ] && [ "$fsize" -le 2048 ]; then echo "タブのアイコンは ${fsize} バイト"; else echo "タブのアイコンの大きさがおかしい: ${fsize} バイト"; ok=false; fi
