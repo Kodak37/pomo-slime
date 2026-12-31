@@ -40,15 +40,20 @@ func UpdateRoomTheme(ctx context.Context, userID, theme string) (*RoomSettings, 
 		return nil, ErrUnknownTheme
 	}
 	// 集中した回数で解放されたテーマか、いま使っているテーマだけ選べる（以前選んだテーマは使い続けられる）
-	var focusMin int // 解放に数える集中の分（#265）
+	// まだスライムを開いていない人（slimes に行がない）は、ほかの書きこむ道と同じく sql.ErrNoRows
+	// （404 not_found）で断る。前はスライムのいない人のテーマが保存されていた（#342）
+	var focusMin sql.NullInt64 // 解放に数える集中の分（#265）。行がなければ NULL
 	var current string
 	if err := db.DB.QueryRowContext(ctx, `
-		SELECT COALESCE((SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1), 0),
+		SELECT (SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1),
 			COALESCE((SELECT theme FROM room_settings WHERE user_id = $1), 'warm')
 	`, userID).Scan(&focusMin, &current); err != nil {
 		return nil, err
 	}
-	if theme != current && !themeUnlocked(unlockUnits(focusMin), theme) {
+	if !focusMin.Valid {
+		return nil, sql.ErrNoRows
+	}
+	if theme != current && !themeUnlocked(unlockUnits(int(focusMin.Int64)), theme) {
 		return nil, ErrLocked
 	}
 	_, err := db.DB.ExecContext(ctx, `
