@@ -12,7 +12,7 @@ import (
 	"pomodoro-slime/model"
 )
 
-// ひとこと送る（#154）
+// ひとこと送る
 
 // SendFeedback は感想・不具合を受け取る。だれでも（ログインしていれば）送れる
 func SendFeedback(w http.ResponseWriter, r *http.Request) {
@@ -35,7 +35,7 @@ func SendFeedback(w http.ResponseWriter, r *http.Request) {
 
 // isAdmin は、このリクエストの人が管理者か。環境変数 ADMIN_EMAILS（カンマ区切り）に、ログインのメールアドレスがあれば管理者。
 // メールアドレスをコードやリポジトリに書かないよう、環境変数で決める。空なら管理者はいない。
-// メールアドレスが本人のものと確かめ済み（Google か GitHub でのログイン）でなければ、合っていても管理者にしない（#262）
+// メールアドレスが本人のものと確かめ済み（Google か GitHub でのログイン）でなければ、合っていても管理者にしない
 func isAdmin(r *http.Request) bool {
 	email := strings.ToLower(GetEmail(r))
 	if email == "" || !IsEmailVerified(r) {
@@ -74,7 +74,7 @@ func SetFeedbackDone(w http.ResponseWriter, r *http.Request) {
 		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
 		return
 	}
-	// done は *bool で読む。bool だと書き忘れた {} が false と同じになり、印が黙って外れる（#338）
+	// done は *bool で読む。bool だと書き忘れた {} が false と同じになり、印が黙って外れる
 	var body struct {
 		Done *bool `json:"done"`
 	}

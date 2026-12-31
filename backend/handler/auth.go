@@ -23,12 +23,12 @@ const (
 	emailVerifiedKey contextKey = "emailVerified"
 )
 
-// ログインのトークンを確かめる公開鍵（JWKS）を Supabase から取るときの決まり（#324）。
+// ログインのトークンを確かめる公開鍵（JWKS）を Supabase から取るときの決まり。
 // テストで短くできるように変数にしている
 var (
 	// authHTTPTimeout は1回の取得の上限
 	authHTTPTimeout = 10 * time.Second
-	// 起動のときは authAttempts 回まで、authAttemptWait あけて取り直す（DB の ping と同じ、#310）
+	// 起動のときは authAttempts 回まで、authAttemptWait あけて取り直す（DB の ping と同じ）
 	authAttempts    = 3
 	authAttemptWait = 2 * time.Second
 	// それでも取れなかったら、起動はしたまま authRetryWait ごとに取り直しつづける
@@ -48,13 +48,13 @@ var (
 	authGen atomic.Int64
 )
 
-// InitAuth はログインの鍵を Supabase から取る（#324）。
+// InitAuth はログインの鍵を Supabase から取る。
 //
-// 以前は keyfunc.NewDefault を使っていた。これは最初の取得に失敗してもエラーにしない設定
+// keyfunc.NewDefault は使わない。最初の取得に失敗してもエラーにしない設定
 // （jwkset の NoErrorReturnFirstHTTPReq）なので、SUPABASE_URL を打ちまちがえても鍵が0個のまま
-// 起動し、/api/health も本番確認も通って、ログインの要る API が全員 401 になっていた。
+// 起動し、/api/health も本番確認も通って、ログインの要る API が全員 401 になる。
 //
-// いまは次のようにする。
+// そこで次のようにする。
 //   - SUPABASE_URL が空・URL の形でない: 設定のまちがいで、待っても直らないのでエラーを返す（起動しない）
 //   - 形は正しいが鍵が取れない: 一時的に Supabase に届かないだけかもしれないので、起動はする。
 //     そのかわり /api/health が 503（auth_keys_missing）を返して本番確認で分かるようにし、
@@ -154,7 +154,7 @@ func retryAuthKeys(gen int64, jwksURL string, timeout, wait time.Duration) {
 	}
 }
 
-// AuthReady はログインの鍵を持っているか（/api/health が使う、#324）
+// AuthReady はログインの鍵を持っているか（/api/health が使う）
 func AuthReady() bool {
 	return jwks.Load() != nil
 }
@@ -168,13 +168,13 @@ func AuthMiddleware(next http.Handler) http.Handler {
 		}
 		keys := jwks.Load()
 		if keys == nil {
-			// 鍵がまだ取れていない。ログインが切れたのではないので 401 にしない（#324）。
+			// 鍵がまだ取れていない。ログインが切れたのではないので 401 にしない。
 			// 401 にすると、画面が「ログインし直してください」と出してしまう
 			writeErrorCode(w, http.StatusServiceUnavailable, "auth_unavailable")
 			return
 		}
 		claims := jwt.MapClaims{}
-		// 期限（exp）のないトークンは断る。golang-jwt は指定しないと exp を必須にしない（#337）。
+		// 期限（exp）のないトークンは断る。golang-jwt は指定しないと exp を必須にしない。
 		// Supabase のログインのトークンにはいつも期限が付いているので、ふつうのログインは困らない
 		_, err := jwt.ParseWithClaims(tokenStr, claims, keys.kf.Keyfunc, jwt.WithExpirationRequired())
 		if err != nil {
@@ -187,18 +187,18 @@ func AuthMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		ctx := context.WithValue(r.Context(), userIDKey, sub)
-		// 管理者かどうか（ADMIN_EMAILS）を決めるために、ログインのメールアドレスも持っておく（#154）
+		// 管理者かどうか（ADMIN_EMAILS）を決めるために、ログインのメールアドレスも持っておく
 		if email, ok := claims["email"].(string); ok {
 			ctx = context.WithValue(ctx, emailKey, email)
 		}
-		// そのメールアドレスを本人が持っていると確かめられたかも持っておく（#262）
+		// そのメールアドレスを本人が持っていると確かめられたかも持っておく
 		ctx = context.WithValue(ctx, emailVerifiedKey, emailVerifiedFromClaims(claims))
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
 // bearerToken は Authorization の「Bearer トークン」からトークンを取り出す。
-// 「Bearer 」が付いていない・中身が空なら ok=false（#337）。
+// 「Bearer 」が付いていない・中身が空なら ok=false。
 // Bearer の字の大きさは問わない（RFC 6750 / 9110 で大文字小文字を区別しないため）
 func bearerToken(header string) (token string, ok bool) {
 	scheme, token, found := strings.Cut(header, " ")
@@ -218,7 +218,7 @@ func GetUserID(r *http.Request) string {
 // アプリのログイン画面にあるのはこの2つだけ
 var verifiedProviders = map[string]bool{"google": true, "github": true}
 
-// emailVerifiedFromClaims は、トークンのメールアドレスが本人のものと確かめ済みか（#262）。
+// emailVerifiedFromClaims は、トークンのメールアドレスが本人のものと確かめ済みか。
 //
 // user_metadata（email_verified など）は、ログインした本人が supabase.auth.updateUser で
 // 書きかえられるので、それだけでは信じない。本人が書きかえられない app_metadata で、

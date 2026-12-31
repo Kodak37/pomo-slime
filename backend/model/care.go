@@ -8,7 +8,7 @@ import (
 	"pomodoro-slime/db"
 )
 
-// 世話（docs/VISION.md、2026-12-24 23時の見直し「タイマー1回＝世話1回」）。
+// 世話（docs/VISION.md「タイマー1回＝世話1回」）。
 // 始める前に世話を選び、最後まで集中するとその世話が実行される。効き目は集中した時間に比例する（25分で1回分）。
 
 // ErrUnknownCare は知らない世話の種類が指定されたことを表す。
@@ -25,7 +25,7 @@ const (
 
 func validCare(c string) bool { return c == CareFood || c == CarePlay || c == CareTrain }
 
-// moodSQL はごきげんの「今の値」。おなかと同じく 1728秒（28.8分）で1減る（1日で50）
+// moodSQL はごきげんの「今の値」。おなか（effectiveHungerSQL）と同じ速さで減る
 const moodSQL = `GREATEST(0, mood - FLOOR(EXTRACT(EPOCH FROM NOW() - mood_updated_at) / 1728)::int)`
 
 // petWindowMin は、集中を終えてから触れ合える時間（休憩の5分＋少し）。petLimit はその間に触れ合える回数
@@ -75,19 +75,18 @@ func applyCare(care string, hunger, mood, weight, amount int) (int, int, int) {
 	return clamp100(hunger), clamp100(mood), clamp100(weight)
 }
 
-// 集中の量は「分」で数える（#265）。25分で1回分（docs/VISION.md「集中した分だけ効く」）。
-// 以前は5分でも60分でも「1回」と数えていたので、短く刻むほど早く育ち、おきゃくさんも来た。
-// おなか・ごきげん（focusFeed）はもともと分に比例していたので、育ち・おきゃくさん・解放も同じにそろえた。
+// 集中の量は「分」で数える。25分で1回分（docs/VISION.md「集中した分だけ効く」）。
+// 回数で数えると、短く刻むほど早く育ち、おきゃくさんも来てしまう。世話の効き目（focusFeed）・育ち・おきゃくさん・解放をどれも分でそろえる。
 // 1回の集中は5〜60分（ClampDuration）。記録の duration_min も同じ範囲だが、念のため60分で頭打ちにして数える
 const focusUnitMin = 25
 
 // sessionMinSQL は記録1件が何分の集中として数えられるか（pomodoro_logs の行で使う）
 const sessionMinSQL = `LEAST(l.duration_min, 60)`
 
-// 育ち（#139、docs/VISION.md「また開く理由」）。今の姿は、直近7日間（日本時間の日付）の世話の量と内訳で決まる。
+// 育ち（docs/VISION.md「また開く理由」）。今の姿は、直近7日間（日本時間の日付）の世話の量と内訳で決まる。
 // 古い日ほど軽く数える: 今日の1分は7点、昨日は6点 … 6日前は1点、7日前からは0点（点数＝分×日の重み）。
-// 単純に7日分を足すと、1日にまとめてやった分が7日後に一度に抜け、何もしていない日に急に姿が落ちる。重みをつけて、なだらかに変わるようにした。
-// 毎日25分なら 25×(7+6+…+1) = 700点。境目は「25分を1回」として数えていたころの 21回分・70回分と同じ
+// 単純に7日分を足すと、1日にまとめてやった分が7日後に一度に抜け、何もしていない日に急に姿が落ちる。重みをつけて、なだらかに変わるようにする。
+// 毎日25分なら 25×(7+6+…+1) = 700点
 const (
 	growthDays   = 7
 	growthStage1 = 21 * focusUnitMin // これ以上で1段目（今日75分、または毎日25分弱）
@@ -149,7 +148,7 @@ func calcForm(hunger, mood int, growth string) string {
 }
 
 // growthSQL は、直近7日間の世話を重みつきで数える（GetSlime の FROM に LATERAL で付ける）。
-// 日付は日本時間で区切る。1分あたり 今日=7点 … 6日前=1点。m_* は重みなしの分（明日の点数＝点数−分）
+// 日付の区切りと重みは上の「育ち」のとおり。m_* は重みなしの分（明日の点数＝点数−分）
 const growthSQL = `LEFT JOIN LATERAL (
 	SELECT
 		COALESCE(SUM(w * m) FILTER (WHERE care = 'food'), 0)  AS g_food,
@@ -174,7 +173,7 @@ var (
 
 // Pet は休憩中の触れ合い（なでる・話しかける）。集中を終えてから petWindowMin 分の間に、petLimit 回まで。
 // 休憩が延びないよう、回数と時間を絞っている。ごきげんが少しだけ増える。
-// 次の集中を始めていたら断る（集中中はタイマーだけ、docs/VISION.md。別の端末で始めたときも、#328）。
+// 次の集中を始めていたら断る（集中中はタイマーだけ、docs/VISION.md。別の端末で始めたときも）。
 // 途中でやめた回は CancelPomodoro が開始の記録を消すので、休憩の残り時間はまた触れ合える
 func Pet(ctx context.Context, userID string) (*Slime, error) {
 	res, err := db.DB.ExecContext(ctx, `

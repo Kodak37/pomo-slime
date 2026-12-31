@@ -10,7 +10,7 @@ type PomodoroLog struct {
 	ID          int       `json:"id"`
 	DurationMin int       `json:"durationMin"`
 	CompletedAt time.Time `json:"completedAt"`
-	// その回にした世話（food / play / train）。世話を選ぶようになる前の記録は空（#100）
+	// その回にした世話（food / play / train）。世話を選ぶようになる前の記録は空
 	Care string `json:"care"`
 }
 
@@ -33,7 +33,7 @@ func GetLogs(ctx context.Context, userID string, limit int) ([]PomodoroLog, erro
 		}
 		logs = append(logs, l)
 	}
-	// 読む途中で DB との接続が切れたなどのエラーは、ここで分かる（#248）。
+	// 読む途中で DB との接続が切れたなどのエラーは、ここで分かる。
 	// 見ないと、途中までの一覧が「全部」として返ってしまう
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -44,7 +44,7 @@ func GetLogs(ctx context.Context, userID string, limit int) ([]PomodoroLog, erro
 	return logs, nil
 }
 
-// LogSummary は、その人のこれまでの記録の合計（#253）。
+// LogSummary は、その人のこれまでの記録の合計。
 // /api/logs は新しい1000件までしか返さないので、「全期間」の回数・時間はここで数える
 type LogSummary struct {
 	Count   int `json:"count"`

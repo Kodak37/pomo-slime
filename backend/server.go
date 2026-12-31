@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
-// shutdownGrace は止める合図を受けてから、処理中のリクエストを待つ長さ（#323・#324）。
+// shutdownGrace は止める合図を受けてから、処理中のリクエストを待つ長さ。
 //
-// /api/ の上限（apiTimeout）は10秒で、書き込み（POST・PUT）は画面を閉じても上限まで続く（#313）。
+// /api/ の上限（apiTimeout）は10秒で、書き込み（POST・PUT）は画面を閉じても上限まで続く。
 // 待ちも10秒だと、合図の直前に始まった書き込みが上限ぎりぎりまでかかったとき、境目で切られうる。
 // そこで上限より長く、Render が合図のあと待ってくれる長さ（maxShutdownDelaySeconds、
 // render.yaml で決めていないので初めの値の30秒）より短い20秒にする。
@@ -19,11 +19,11 @@ import (
 const shutdownGrace = 20 * time.Second
 
 // runServer は ln でリクエストを受け、ctx が終わったら（SIGTERM など）新しい接続を止めて、
-// 処理中のリクエストの返事が返るまで（最大 grace）待ってから戻る（#323）。
+// 処理中のリクエストの返事が返るまで（最大 grace）待ってから戻る。
 //
-// 以前は Shutdown を別の goroutine で呼び、main は ListenAndServe が戻るとすぐ終わっていた。
+// Shutdown を別の goroutine に任せ、ListenAndServe が戻ったら終わる形にはしない。
 // Shutdown を呼ぶと ListenAndServe はすぐ ErrServerClosed で戻るので、Shutdown が処理中の
-// リクエストを待っている途中でプロセスが終わり、デプロイの瞬間の完了の送信が切れていた。
+// リクエストを待っている途中でプロセスが終わり、デプロイの瞬間の完了の送信が切れる。
 // Go の文書も「Shutdown が戻るまでプログラムを終わらせないこと」と書いている。
 func runServer(ctx context.Context, srv *http.Server, ln net.Listener, grace time.Duration) error {
 	serveErr := make(chan error, 1)

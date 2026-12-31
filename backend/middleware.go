@@ -10,20 +10,20 @@ import (
 	"time"
 )
 
-// サーバーの入口の守り（#226）
+// サーバーの入口の守り
 
-// apiTimeout は、/api/ の1つのリクエストが DB を使ってよい時間の上限（#313）。
+// apiTimeout は、/api/ の1つのリクエストが DB を使ってよい時間の上限。
 // ふだんの読み書きは1秒もかからない。一時停止から戻ったばかりの Supabase の遅さも見込んで長めにし、
 // それでも返らないものだけを止める。http.Server の WriteTimeout（30秒）より短く、
-// 入れ替えのときの待ち（10秒、main.go）の間に終わる長さにする
+// 入れ替えのときの待ち（shutdownGrace、server.go）より短くする
 const apiTimeout = 10 * time.Second
 
-// apiDeadline は /api/ のリクエストに時間の上限をつける（#313）。
+// apiDeadline は /api/ のリクエストに時間の上限をつける。
 // model の関数はこの context を DB に渡すので、上限をすぎた問い合わせは DB 側でも止まる。
 //
 //   - 読むだけ（GET・HEAD）: 送った人が画面を閉じたら、そこで DB への問い合わせも止める
 //   - 書く（POST・PUT など）: 画面を閉じても、上限までは最後までやる。
-//     集中を終えた送信の途中で電波が切れても、世話やごほうびが消えないようにするため
+//     集中を終えた送信の途中で電波が切れても、世話が消えないようにするため
 //     （どの書き込みも1つのトランザクションか1つの文なので、途中で止めても半端には残らないが、なかったことになる）
 func apiDeadline(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -45,7 +45,7 @@ func apiDeadline(next http.Handler) http.Handler {
 // 名前・部屋・着せ替えなどの JSON は数百バイトなので、16KB あれば足りる
 const maxAPIBodyBytes = 16 << 10
 
-// cspBase は CSP（ページで読み込んでよい場所の決まり）のもと。1行に1つの決まり（#273）。
+// cspBase は CSP（ページで読み込んでよい場所の決まり）のもと。1行に1つの決まり。
 // e2e（.github/scripts/e2e.mjs）も同じファイルを読んで、デモに同じ決まりを付けて確かめる
 //
 //   - script-src 'self': スクリプトは自分のサイト（Vite のビルド）だけ。ほかのサイトのスクリプトや、HTML に書かれたスクリプトは動かない
@@ -53,7 +53,7 @@ const maxAPIBodyBytes = 16 << 10
 //     React の style={{}} はブラウザの style を直接さわるので 'unsafe-inline' はいらない
 //   - img-src: 絵は自分のサイト（/slime/ など）だけ
 //   - connect-src: 通信は自分の /api/ と Supabase だけ。Supabase の場所は SUPABASE_URL から足す（contentSecurityPolicy）
-//   - frame-ancestors 'none': ほかのサイトに枠（iframe）で埋め込ませない（#226）
+//   - frame-ancestors 'none': ほかのサイトに枠（iframe）で埋め込ませない
 //   - base-uri・object-src・form-action: 書きかえられやすい残りの入口を閉じる
 //
 // ログイン（Google・GitHub）は Supabase のページへ移るだけなので、ここでは止まらない
