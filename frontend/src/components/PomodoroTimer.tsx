@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useEffectEvent, useRef } from 'react'
 import { isSoundOn, playBeep } from '../lib/sound'
 import { remainingSec, breakEndFor } from '../lib/timerMath'
 import { Icon } from '../art/Icon'
@@ -116,6 +116,10 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
   // 同じ終了時刻で2回フェーズ終了しないための印（再描画の前に次のtickが来ても二重に完了しない）
   const endedForRef = useRef<number | null>(null)
 
+  // ほかのタブで先に終わった回を、こちらでも「終わった」として扱う。
+  // いつも最新の props（今日の回数・長さ）で呼ぶため、effect の外の値を読む useEffectEvent にする（#293）
+  const finishWorkFromOtherTab = useEffectEvent((doneEndAt: number) => finishWork(doneEndAt))
+
   // ほかのタブで始めた・止めた・リセットした・終わったのを、このタブにも映す（#239）。
   // localStorage の storage イベントは、書いたタブ以外にだけ届く
   const current = useRef({ phase, endAt })
@@ -131,7 +135,7 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
       // （送るのは1つのタブだけ。こちらは結果を受け取る側になる、App の handlePomodoroComplete）
       if (cur.phase === 'work' && cur.endAt !== null && t.phase === 'break' && endedForRef.current !== cur.endAt) {
         endedForRef.current = cur.endAt
-        finishWorkRef.current(cur.endAt)
+        finishWorkFromOtherTab(cur.endAt)
       }
       setPhase(t.phase)
       setDurationMin(t.durationMin)
@@ -195,8 +199,6 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
     onPomodoroComplete(pomodoroCount + 1, durationMin, doneEndAt)
     onBreakStart?.()
   }
-  const finishWorkRef = useRef(finishWork)
-  useEffect(() => { finishWorkRef.current = finishWork })
 
   function handlePhaseEnd() {
     // 記録と画面の切りかえを先に、知らせる（通知・音）のは最後にする。

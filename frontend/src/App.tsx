@@ -167,11 +167,32 @@ export default function App() {
     return () => { cancelled = true; unsubscribe?.() }
   }, [initTry])
 
+  // 前のお知らせのタイマーが残っていると、次のお知らせが途中で消えてしまうので、出すたびに前のタイマーを止める（#115）
+  const notifTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const showNotif = useCallback((msg: string, ms = 3000) => {
+    if (notifTimer.current) clearTimeout(notifTimer.current)
+    setNotification(msg)
+    notifTimer.current = setTimeout(() => setNotification(null), ms)
+  }, [])
+
+  // 久しぶりに開いたら、スライムが跳ねて迎える（#106）。弱っていても責めず、また一緒にやろうと誘うだけ。
+  // 開いてから最初にスライムが届いたときに1度だけ見る（自動更新で何度も出さない）。
+  // 届いたときに一緒に決めるので、届いたのを effect で見てから出し直さない（#293）
+  const welcomeBack = useCallback((data: SlimeData) => {
+    if (welcomed.current) return
+    welcomed.current = true
+    if (!data.lastDoneAt || Date.now() - new Date(data.lastDoneAt).getTime() < WELCOME_BACK_MS) return
+    setReaction({ key: Date.now(), text: 'おかえり！', ms: 6000 })
+    playSE('pet')
+    showNotif(`${data.name}はまってたよ。いっしょにやろう`, 6000)
+  }, [showNotif])
+
   const applySlime = useCallback((data: SlimeData) => {
     setSlime(data)
     setSlimeAlert(data.status === 'dying' || data.status === 'hungry')
     setLoadError(null)
-  }, [])
+    welcomeBack(data)
+  }, [welcomeBack])
 
   const fetchSlime = useCallback(async () => {
     try {
@@ -209,6 +230,9 @@ export default function App() {
 
   useEffect(() => {
     if (!session) return
+    // サーバー（外の仕組み）から読む effect。setState は返事が届いてから（await のあと）なので、描きなおしは重ならない。
+    // oxlint は async 関数の中の await の前後を見分けられず、同じ回の setState として数える（#293）
+    // oxlint-disable-next-line react/set-state-in-effect -- サーバーから読み、setState は返事のあと
     loadSlime()
     fetchLook()
     apiJson<{ theme: string }>('/api/room').then(d => setTheme(d.theme)).catch(() => {})
@@ -232,16 +256,6 @@ export default function App() {
   // petsLeft はサーバーが「取り直した時点で時間内か」を見て返す。ここでは、そのあと時間が切れたかだけを見る
   const petOpen = petClosedAt !== openUntil
 
-  // 久しぶりに開いたら、スライムが跳ねて迎える（#106）。弱っていても責めず、また一緒にやろうと誘うだけ
-  useEffect(() => {
-    if (!slime || welcomed.current) return
-    welcomed.current = true
-    if (!slime.lastDoneAt || Date.now() - new Date(slime.lastDoneAt).getTime() < WELCOME_BACK_MS) return
-    setReaction({ key: Date.now(), text: 'おかえり！', ms: 6000 })
-    playSE('pet')
-    showNotif(`${slime.name}はまってたよ。いっしょにやろう`, 6000)
-  }, [slime])
-
   // 育ちの姿が前に開いたときと変わっていたら、理由が分かるように知らせる（#139）。
   // 日付が変わって古い日の世話が軽くなり、何もしていないのに姿が変わることがあるため
   const growth = slime?.growth
@@ -261,7 +275,7 @@ export default function App() {
       : ruleChanged
         ? `集中は「25分で1回分」と数えるようにしたので、${slimeName}は「${name}」になった。集中した時間の分だけ育つよ`
         : `最近は集中が少なめなので、${slimeName}は「${name}」にもどった。また世話をすると育つよ`, 5000), 1200)
-  }, [growth, slimeName])
+  }, [growth, slimeName, showNotif])
 
   // イラスト帳: 今の姿を「見た」として記録する。初めて見た姿なら知らせる
   useEffect(() => {
@@ -271,18 +285,10 @@ export default function App() {
       const name = FORM_BOOK.find(f => f.form === slime.form)?.name
       if (name) setTimeout(() => showNotif(`ずかんに「${name}」がのった`), 3200)
     }
-  }, [slime?.form])
-
-  // 前のお知らせのタイマーが残っていると、次のお知らせが途中で消えてしまうので、出すたびに前のタイマーを止める（#115）
-  const notifTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  function showNotif(msg: string, ms = 3000) {
-    if (notifTimer.current) clearTimeout(notifTimer.current)
-    setNotification(msg)
-    notifTimer.current = setTimeout(() => setNotification(null), ms)
-  }
+  }, [slime?.form, showNotif])
 
   // 子コンポーネントからの通知（lib/api.ts の notify / notifyError）もここで表示する
-  useEffect(() => onNotify(showNotif), [])
+  useEffect(() => onNotify(showNotif), [showNotif])
 
   async function handleWorkStart(durationMin: number) {
     playSE('start')

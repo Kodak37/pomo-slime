@@ -98,8 +98,10 @@ const WEEKS = 12
 function Heatmap({ logs }: { logs: Log[] }) {
   const counts = useMemo(() => countByDay(logs.map(l => l.completedAt)), [logs])
 
-  // 日の区切りはタイマーの「今日」と同じ日本時間（#344）
-  const today = jstStartOfDay(new Date())
+  // 日の区切りはタイマーの「今日」と同じ日本時間（#344）。
+  // 「今日」は画面を開いたときに1度だけ決める。描くたびに作ると、同じ画面の中で今日のマスが変わりうるため（#293）。
+  // 記録も開いたときに1度だけ読むので、それとそろう
+  const [today] = useState(() => jstStartOfDay(new Date()))
   const cols = heatmapWeeks(today, WEEKS).map(week =>
     week.map(day => ({ day, n: counts.get(dayKey(day)) ?? 0, future: day > today })))
   const activeDays = cols.flat().filter(c => c.n > 0).length
