@@ -65,7 +65,9 @@ jobs:
           check /app/favicon-32.png 200 || ok=false   # タブのアイコン（#362）
           check /manifest.webmanifest 200 || ok=false   # ホーム画面に追加するための設定
           check /api/slime 401 || ok=false   # 未ログインで401。鍵がなくても401なので、ログインが動くかは上の health で見る（#324）
-          check /api/logs/summary 401 || ok=false   # きろくの全期間の合計（#253）。道がないと画面のファイルが200で返る
+          check /api/logs/summary 401 || ok=false   # きろくの全期間の合計（#253）。道がないと JSON の 404 になる（#330）
+          check /api/nope 404 || ok=false   # /api/ の下の無い道は画面のファイル（200）でなく JSON の 404（#330）
+          check /slime/none.gif 404 || ok=false   # 無いファイルは 404。上の絵やアイコンの 200 が「ほんとうに配られている」ことの裏づけ（#330）
           check /try/ 200 || ok=false   # ためし用ページ（#184）
           # ためし用ページの中のファイルも届く（/try/assets/… を本番の画面のファイルとまちがえていない）
           js=$(curl -s --max-time 60 "$SITE/try/" | grep -oE '/try/assets/[^"]+\.js' | head -1)

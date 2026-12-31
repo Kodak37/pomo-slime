@@ -78,6 +78,8 @@ func main() {
 		r.Get("/api/admin/feedback", handler.ListFeedback)
 		r.Post("/api/admin/feedback/{id}/done", handler.SetFeedbackDone)
 	})
+	// /api/ の下で道がない・メソッドが合わないときは JSON の 404・405（#330）。API の道をすべて足したあとに置く
+	mountAPIFallback(r)
 
 	// フロントエンド静的ファイル配信
 	// .webmanifest は Go の標準の MIME 表にないことがあるので登録しておく（ホーム画面に追加するための設定ファイル）
