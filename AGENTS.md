@@ -69,6 +69,8 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - 道具は小さくこまめに上げる。古い版にとどまるほど、穴が見つかったときに一度に大きく上げることになり、壊れたときに原因が分かりにくい（#286 では vitest を 3 → 5 に、メジャーを2つ飛ばした）
 - `package.json` の下限（`^8.4.6` の `8.4.6`）は、lock に入っている版にそろえる。下限が古いままだと、穴のある古い版でも「合っている」ことになる
 - `@types/node` のメジャーは、実際に動かす Node（`Dockerfile` と CI の `node-version`、いまは 24）に合わせる。型だけ上げると、Node 24 に無い API を使っても型チェックを通ってしまう。上げるときは Node そのものと同じ PR で上げる（Go の版をそろえた #224 と同じ考え方）。`ncu -u` でまちがえて上げないよう、`frontend/.ncurc.json` の `reject` で外している
+- TypeScript は 7（`tsc` を Go で作り直した版、#292）。7 には 6 までの JavaScript の API（`import ts from 'typescript'` で使う `ts.createProgram` など）が無い。いま `typescript` に頼っているのは `tsc -b` だけ。`typescript` を読み込んで動く道具（typescript-eslint など）を足すときは、7 で動くかを先に確かめる
+- 7 の `tsc` は OS ごとのバイナリ（`@typescript/typescript-linux-x64` など）で配られる。linux のものは静的リンクなので、本番の Docker（`node:24-alpine`、musl）でもそのまま動く。lock から OS ごとの項目を消さない
 
 ## lint の指摘（#293）
 
