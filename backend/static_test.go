@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"github.com/go-chi/chi/v5"
 	"net/http"
 	"net/http/httptest"
@@ -81,9 +82,83 @@ func TestSPAHandler(t *testing.T) {
 		t.Fatalf("/robots.txt は text/plain で返すはず: %d %q %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
 	}
 
-	// ない絵には index.html をキャッシュなしで返す（1日キャッシュさせない）
-	if rec := get("/slime/none.gif"); rec.Header().Get("Cache-Control") != "no-cache" {
-		t.Fatalf("ないファイルの返事はキャッシュさせないはず: %q", rec.Header().Get("Cache-Control"))
+	// 拡張子のあるパスでファイルがないときは 404。index.html（HTML）を 200 で返さない（#330）
+	for _, p := range []string{"/slime/none.gif", "/none.webmanifest", "/app/none.png"} {
+		if rec := get(p); rec.Code != http.StatusNotFound {
+			t.Fatalf("%s はファイルがないので404のはず: %d %q", p, rec.Code, rec.Body.String())
+		}
+	}
+}
+
+// /api/ の下で道がないときは JSON の 404、メソッドが合わないときは JSON の 405（#330）。
+// 画面のファイルを配る /* が index.html を 200 で返さないことも確かめる
+func TestAPIFallback(t *testing.T) {
+	dist := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dist, "index.html"), []byte("<html>top</html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	try := t.TempDir()
+	if err := os.WriteFile(filepath.Join(try, "index.html"), []byte("<html>try</html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ok := func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }
+	// main.go と同じ並び: API の道 → mountAPIFallback → mountStatic
+	r := chi.NewRouter()
+	r.Get("/api/config", ok)
+	r.Group(func(r chi.Router) {
+		r.Get("/api/slime", ok)
+		r.Put("/api/slime/name", ok)
+		r.Post("/api/outfits/{id}/equip", ok)
+		r.Get("/api/look", ok)
+		r.Put("/api/look", ok)
+	})
+	mountAPIFallback(r)
+	mountStatic(r, dist, try)
+	do := func(method, p string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, httptest.NewRequest(method, p, nil))
+		return rec
+	}
+
+	cases := []struct {
+		method, path string
+		status       int
+		code, allow  string
+	}{
+		{http.MethodGet, "/api/nope", http.StatusNotFound, "not_found", ""},
+		{http.MethodPost, "/api/nope", http.StatusNotFound, "not_found", ""},
+		{http.MethodGet, "/api/slime/none", http.StatusNotFound, "not_found", ""},
+		{http.MethodGet, "/api", http.StatusNotFound, "not_found", ""},
+		{http.MethodDelete, "/api/slime", http.StatusMethodNotAllowed, "method_not_allowed", "GET"},
+		{http.MethodPost, "/api/look", http.StatusMethodNotAllowed, "method_not_allowed", "GET, PUT"},
+		{http.MethodGet, "/api/outfits/3/equip", http.StatusMethodNotAllowed, "method_not_allowed", "POST"},
+	}
+	for _, c := range cases {
+		rec := do(c.method, c.path)
+		if rec.Code != c.status {
+			t.Errorf("%s %s の状態 = %d（ほしいのは %d）: %q", c.method, c.path, rec.Code, c.status, rec.Body.String())
+			continue
+		}
+		if got := rec.Header().Get("Content-Type"); got != "application/json" {
+			t.Errorf("%s %s の Content-Type = %q（ほしいのは application/json）", c.method, c.path, got)
+		}
+		var body map[string]string
+		if err := json.NewDecoder(rec.Body).Decode(&body); err != nil || body["error"] != c.code {
+			t.Errorf("%s %s の中身 = %v %v（ほしいのは error=%q）", c.method, c.path, body, err, c.code)
+		}
+		if got := rec.Header().Get("Allow"); got != c.allow {
+			t.Errorf("%s %s の Allow = %q（ほしいのは %q）", c.method, c.path, got, c.allow)
+		}
+	}
+
+	// ある道はそのまま。画面（/・/settings・/try/）も今までどおり開く
+	if rec := do(http.MethodGet, "/api/slime"); rec.Code != http.StatusOK {
+		t.Fatalf("GET /api/slime は道があるので200のはず: %d", rec.Code)
+	}
+	for p, want := range map[string]string{"/": "top", "/settings": "top", "/try/": "try"} {
+		if rec := do(http.MethodGet, p); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("%s は %q を返すはず: %d %q", p, want, rec.Code, rec.Body.String())
+		}
 	}
 }
 
