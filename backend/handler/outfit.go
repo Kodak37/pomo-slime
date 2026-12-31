@@ -16,20 +16,6 @@ func GetOutfits(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, list)
 }
 
-func EquipOutfit(w http.ResponseWriter, r *http.Request) {
-	uid := GetUserID(r)
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	list, err := model.EquipOutfit(r.Context(), uid, id)
-	if err != nil {
-		writeError(w, r, err)
-		return
-	}
-	WriteJSON(w, http.StatusOK, list)
-}
-
 // GetLook は部位ごとの見た目（からだの色・頭の星の色・あたま、#121）を返す
 func GetLook(w http.ResponseWriter, r *http.Request) {
 	look, err := model.GetLook(r.Context(), GetUserID(r))
