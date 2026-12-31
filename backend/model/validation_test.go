@@ -94,3 +94,15 @@ func TestLookFromEquipped(t *testing.T) {
 		t.Fatalf("サンタを着ていたら、赤いからだにサンタのぼうしのはず: %+v", l)
 	}
 }
+
+// INTEGER に入らない id（#326）: DB に聞く前に ErrUnknownLook（400 invalid_input）で断る。前は DB に断られて 500 だった
+func TestLookIDTooBig(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+	const big = 3000000000
+	for _, c := range [][3]int{{big, 0, 0}, {1, big, 0}, {1, 0, big}} {
+		if _, err := SetLook(context.Background(), uid, c[0], c[1], c[2]); err != ErrUnknownLook {
+			t.Errorf("SetLook(%v) err = %v, want ErrUnknownLook", c, err)
+		}
+	}
+}

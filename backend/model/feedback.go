@@ -48,19 +48,30 @@ func cut(s string, n int) string {
 	return string([]rune(s)[:n])
 }
 
-// validFeedback は種類と本文を確かめ、前後の空白を除いた本文を返す
-func validFeedback(kind, message string) (string, error) {
+// validFeedback は種類と本文を確かめ、前後の空白を除いた本文を返す。
+// 本文と page に NUL（文字コード0）があれば断る。PostgreSQL の文字列には NUL を入れられず、
+// そのまま INSERT すると DB に断られて 500 になっていた（#326）
+func validFeedback(kind, message, page string) (string, error) {
 	msg := strings.TrimSpace(message)
-	if !feedbackKinds[kind] || msg == "" || utf8.RuneCountInString(msg) > FeedbackMaxRunes {
+	if !feedbackKinds[kind] || msg == "" || utf8.RuneCountInString(msg) > FeedbackMaxRunes ||
+		strings.ContainsRune(msg, 0) || strings.ContainsRune(page, 0) {
 		return "", ErrInvalidFeedback
 	}
 	return msg, nil
 }
 
+// cleanUserAgent は端末の情報（User-Agent）を DB に入れられる形にする。本人が打つものではないので断らず、
+// UTF-8 として読めないバイトと NUL を落として保存する（#326）。そのあと 300 文字までに切る
+func cleanUserAgent(ua string) string {
+	ua = strings.ToValidUTF8(ua, "")
+	ua = strings.ReplaceAll(ua, "\x00", "")
+	return cut(ua, 300)
+}
+
 // SendFeedback は感想・不具合を保存する。連投の判定と保存は1つのトランザクションで行い、
 // 同じ人の同時の送信は slimes の行のロックで順番にする（同時に送って上限をすり抜けないように）
 func SendFeedback(ctx context.Context, userID, kind, message, page, userAgent string) error {
-	msg, err := validFeedback(kind, message)
+	msg, err := validFeedback(kind, message, page)
 	if err != nil {
 		return err
 	}
@@ -83,7 +94,7 @@ func SendFeedback(ctx context.Context, userID, kind, message, page, userAgent st
 		return ErrTooMany
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO feedback (user_id, kind, message, page, user_agent) VALUES ($1, $2, $3, $4, $5)`,
-		userID, kind, msg, cut(page, 60), cut(userAgent, 300)); err != nil {
+		userID, kind, msg, cut(page, 60), cleanUserAgent(userAgent)); err != nil {
 		return err
 	}
 	return tx.Commit()
