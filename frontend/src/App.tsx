@@ -42,7 +42,7 @@ function Loading() {
 type Tab = 'home' | 'log' | 'settings'
 
 interface SlimeData {
-  id: string; name: string; hunger: number; coins: number
+  id: string; name: string; hunger: number
   pomodoroCount: number; todayCount: number; streak: number
   /** 今日集中した分（#265）。おきゃくさんはこれで決まる */
   todayMin?: number

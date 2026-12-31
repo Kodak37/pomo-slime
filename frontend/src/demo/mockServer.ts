@@ -13,7 +13,7 @@ const minutesAgo = (m: number) => new Date(now - m * 60_000).toISOString()
 
 const state = {
   slime: {
-    id: 'demo-user', name: 'ぷるる', hunger: 72, coins: 340,
+    id: 'demo-user', name: 'ぷるる', hunger: 72,
     // ?count=30 のように指定すると、その回数集中した状態で始まる（部屋の育ち方をスクショで見るため）
     pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: Number(new URLSearchParams(location.search).get('today') ?? 2), streak: 2,
     // 集中の量は分で数える（#265）。仮データは1回25分として始める
@@ -61,7 +61,6 @@ const state = {
   logs: Array.from({ length: 26 }, (_, i) => ({
     id: 100 - i,
     durationMin: i % 5 === 0 ? 30 : 25,
-    coinsEarned: 10 + (i % 4),
     completedAt: minutesAgo(40 + i * 11 * 60 + (i % 3) * 30),
     // 古い記録（世話を選ぶ前）も混ぜる
     care: i >= 22 ? '' : (['food', 'food', 'play', 'train', 'food', 'play'] as const)[i % 6],
@@ -291,7 +290,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   // ほかの端末で始めなおされたあとに、こちらの回が終わった（#242）。本物のサーバーは開始からの時間で断る
   if (method === 'POST' && path === '/api/pomodoro/done' && startedElsewhere && s.pomodoroStartedAt && s.pomodoroPlannedMin
     && Date.now() - Date.parse(s.pomodoroStartedAt) < s.pomodoroPlannedMin * 60_000 - 30_000) return ok({ error: 'pomodoro_too_early' }, 409)
-  if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; startedElsewhere = false; s.streak = nextStreak(s.streak, s.lastDoneAt, s.pomodoroStartedAt); Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null }); s.pomodoroCount += 1; s.todayCount += 1; 
+  if (method === 'POST' && path === '/api/pomodoro/done') { startedElsewhere = false; s.streak = nextStreak(s.streak, s.lastDoneAt, s.pomodoroStartedAt); Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null }); s.pomodoroCount += 1; s.todayCount += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight, pendingDuration)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
     // 集中した分だけ数える（#265）。サーバーと同じく60分で頭打ち
@@ -306,7 +305,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     s.unlocks = unlocksFor(Math.floor(s.focusMin / U)); visitGuest()
     // 本物のサーバーと同じく、きろく（/api/logs）にも今回分を足す（#207）。
     // 時刻は new Date()（ためし用ページでは早送りした時計）で作り、きろくの「今日」の判定とそろえる
-    state.logs.unshift({ id: Math.max(0, ...state.logs.map(l => l.id)) + 1, durationMin: pendingDuration, coinsEarned: 10, completedAt: new Date().toISOString(), care: pendingCare as typeof state.logs[number]['care'] })
+    state.logs.unshift({ id: Math.max(0, ...state.logs.map(l => l.id)) + 1, durationMin: pendingDuration, completedAt: new Date().toISOString(), care: pendingCare as typeof state.logs[number]['care'] })
     if (failParam === 'done-lost' && !doneLost) { doneLost = true; return ok({ error: 'internal' }, 503) }
     return ok(slimeOut(s)) }
   if (method === 'POST' && path === '/api/pet') {

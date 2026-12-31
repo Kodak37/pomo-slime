@@ -87,7 +87,7 @@ func PomodoroCancel(w http.ResponseWriter, r *http.Request) {
 // 作業時間はクライアントから受け取らず、開始時にサーバーが記録した値を使う。
 func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
-	s, err := model.AddPomodoroCoins(r.Context(), uid)
+	s, err := model.CompletePomodoro(r.Context(), uid)
 	if err != nil {
 		writeError(w, r, err)
 		return
