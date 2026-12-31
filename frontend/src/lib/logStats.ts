@@ -1,6 +1,6 @@
-// ログタブの集計。画面から切り離してテストできるようにしている（src/lib/logStats.test.ts）
+// きろくの集計。画面から切り離してテストできるようにしている（src/lib/logStats.test.ts）
 //
-// 日の区切りは日本時間（#344）。タイマーの「今日○回」・育ち・おきゃくさん・連続日数は
+// 日の区切りは日本時間。タイマーの「今日○回」・育ち・おきゃくさん・連続日数は
 // サーバーが日本時間で数えているので、きろくのマス・期間・連続も日本時間にそろえる。
 // そろえないと、日本の外の端末では「タイマーは今日1回、きろくの今日のマスは3回」のように食いちがう。
 // 時間帯と曜日のグラフ・履歴の時刻は、本人の生活の時刻で見るものなので端末の時刻のまま（PomodoroLog.tsx）。
@@ -68,7 +68,7 @@ export function heatmapWeeks(today: Date, weeks: number): Date[][] {
     Array.from({ length: 7 }, (_, d) => new Date(start + (w * 7 + d) * DAY_MS)))
 }
 
-/** 世話ごとの回数（#100）。世話を選ぶようになる前の記録（空）は数えない */
+/** 世話ごとの回数。世話を選ぶようになる前の記録（空）は数えない */
 export function careCounts(cares: string[]): { food: number; play: number; train: number; total: number } {
   const c = { food: 0, play: 0, train: 0, total: 0 }
   for (const v of cares) {
@@ -80,9 +80,9 @@ export function careCounts(cares: string[]): { food: number; play: number; train
 export type Period = 'today' | 'week' | 'month' | 'all'
 
 /**
- * きろくの期間の始まり（日本時間で、その日の0時。#344）。
- * 「今週」は月曜はじまり（#253）。12週間の記録マスと曜日別のグラフが月曜はじまりなので、
- * マスの今週の列と回数が合うようにしている（前は「今日を含む直近7日間」だった）
+ * きろくの期間の始まり（日本時間で、その日の0時）。
+ * 「今週」は月曜はじまり。12週間の記録マスと曜日別のグラフが月曜はじまりなので、
+ * マスの今週の列と回数が合うようにしている
  */
 export function periodStart(p: Period, now: Date = new Date()): Date {
   const t = jstParts(now)

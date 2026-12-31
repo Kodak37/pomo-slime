@@ -15,9 +15,9 @@ const BASE_FILTER = slimeColorFilter('#4ade80')
 // ずかんで、まだ見ていない姿の影（SlimeBook と同じ）
 const SILHOUETTE = 'brightness(0) opacity(0.45)'
 
-// 初めての人向けの案内（#69・#259）。いまの遊び方の流れ（README の「遊び方」と同じ順）を4枚で伝える:
+// 初めての人向けの案内。いまの遊び方の流れ（README の「遊び方」と同じ順）を4枚で伝える:
 // 世話を選んで集中 → 最近の世話で姿が育つ → ずかん・おきゃくさん → 放っておくと弱るが、すぐ戻る。
-// 絵はアプリの中と同じ自作のドット絵（SlimeFigure）。以前は最初の素材の GIF で、ログインして中に入ると見た目が変わっていた（#259）
+// 絵はアプリの中と同じ自作のドット絵（SlimeFigure）。ログインして中に入っても見た目が変わらないように
 // せっていの「使い方をもう一度見る」からも開ける
 type Visual = { form: Form } | 'book'
 const PAGES: { icon: IconName; title: string; body: string; visual: Visual }[] = [
@@ -74,7 +74,7 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
   const [i, setI] = useState(0)
   const page = PAGES[i]
   const last = i === PAGES.length - 1
-  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる（「とばす」と同じ）・閉じたら元の場所に戻る（#230）
+  // 開いたら窓の中にフォーカス・Tab は窓の中で回る・Escape で閉じる（「とばす」と同じ）・閉じたら元の場所に戻る
   const dialogRef = useDialog(onDone)
   return (
     <div ref={dialogRef} tabIndex={-1} className="onb-overlay" role="dialog" aria-modal="true" aria-label="ポモスライムの使い方">

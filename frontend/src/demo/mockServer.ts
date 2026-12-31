@@ -16,28 +16,28 @@ const state = {
     id: 'demo-user', name: 'ぷるる', hunger: 72,
     // ?count=30 のように指定すると、その回数集中した状態で始まる（部屋の育ち方をスクショで見るため）
     pomodoroCount: Number(new URLSearchParams(location.search).get('count') ?? 7), todayCount: Number(new URLSearchParams(location.search).get('today') ?? 2), streak: 2,
-    // 集中の量は分で数える（#265）。仮データは1回25分として始める
+    // 集中の量は分で数える。仮データは1回25分として始める
     focusMin: Number(new URLSearchParams(location.search).get('count') ?? 7) * U, todayMin: Number(new URLSearchParams(location.search).get('today') ?? 2) * U, happinessBonus: 6, updatedAt: minutesAgo(3), status: 'slightly_happy',
     mood: 64, weight: 50, form: 'round', care: { food: 4, play: 2, train: 1 }, lastCare: 'food',
-    // 育ち（#139）: 直近7日間の世話の点数（1分あたり 今日=7点…6日前=1点）と、重みなしの分、そこから決まる姿
+    // 育ち: 直近7日間の世話の点数（1分あたり 今日=7点…6日前=1点）と、重みなしの分、そこから決まる姿
     week: { food: 12 * U, play: 10 * U, train: 9 * U }, weekMin: { food: 2 * U, play: 2 * U, train: 2 * U }, growth: 'round',
     // ?pet=1 で休憩中（触れ合える）状態から始まる
     petsLeft: new URLSearchParams(location.search).get('pet') ? 3 : 0,
-    // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり、#106）
-    // ?pet=1 のときは2分前に終えたことにする（触れ合える10分の中、#176）
-    // ふつうは20分前に終えたことにする（連続2回がまだ続いている30分の中、#334）
+    // ?away=3 で、3日ぶりに開いた状態から始まる（おかえり）
+    // ?pet=1 のときは2分前に終えたことにする（触れ合える10分の中）
+    // ふつうは20分前に終えたことにする（連続2回がまだ続いている30分の中）
     lastDoneAt: minutesAgo(new URLSearchParams(location.search).get('pet') ? 2 : Number(new URLSearchParams(location.search).get('away') ?? 0) * 24 * 60 + 20) as string | null,
-    // ずかん（#118）: アカウントに残っている、これまでに見た姿
+    // ずかん: アカウントに残っている、これまでに見た姿
     seenForms: ['nonbiri', 'round', 'hungry'] as string[],
-    // おきゃくさん（#136）: 今日3回集中すると来る。?today=3 で来ている状態から始まる
+    // おきゃくさん: 今日合わせて75分集中すると来る。仮データは1回25分なので ?today=3 で来ている状態から始まる
     guest: '' as string,
     seenGuests: ['turtle', 'ghost'] as string[],
-    // 進行中の集中（#242）。?other=10 で、ほかの端末が10分前に25分の集中を始めた状態から始まる
+    // 進行中の集中。?other=10 で、ほかの端末が10分前に25分の集中を始めた状態から始まる
     pomodoroStartedAt: (new URLSearchParams(location.search).get('other') ? minutesAgo(Number(new URLSearchParams(location.search).get('other'))) : null) as string | null,
     pomodoroPlannedMin: (new URLSearchParams(location.search).get('other') ? 25 : null) as number | null,
     result: undefined as undefined | { care: string; hunger: number; mood: number; weight: number },
   },
-  // 届いた声（#154）。デモの仮データ
+  // 届いた声。デモの仮データ
   feedback: [
     { id: 3, name: 'もちもち', kind: 'bug', message: 'ずかんを開いたら画面が茶色になって動かなくなった', userAgent: 'demo', done: false, createdAt: minutesAgo(30) },
     { id: 2, name: 'ぷにお', kind: 'idea', message: '帽子をもっと増やしてほしい！ねこみみかわいい', userAgent: 'demo', done: false, createdAt: minutesAgo(180) },
@@ -67,7 +67,7 @@ const state = {
   })),
 }
 
-// きろくの合計（#253）。本物のサーバーと同じく、一覧（新しい1000件まで）とは別に全部を数える。
+// きろくの合計。本物のサーバーと同じく、一覧（新しい1000件まで）とは別に全部を数える。
 // ?older=1200 のように指定すると、一覧に入らない古い記録（25分・世話なし）がそれだけあることにする
 const olderLogs = Number(new URLSearchParams(location.search).get('older') ?? 0)
 function logSummary() {
@@ -83,7 +83,7 @@ function logSummary() {
 // ?form=melted のように指定すると、その姿で始まる（姿ごとの絵をスクショで見るため）
 // 様子（とけた・はらぺこ・しょんぼり）は、おなか・ごきげんで決まる
 const CONDITION_STATE: Record<string, [number, number]> = { melted: [8, 50], hungry: [25, 50], sulky: [60, 15] }
-// 育ちの姿（#139）は、直近7日間の世話の点数で決まる
+// 育ちの姿は、直近7日間の世話の点数で決まる
 const GROWTH_WEEK: Record<string, [number, number, number]> = {
   nonbiri: [5, 4, 3], muscle: [5, 4, 20], chubby: [20, 5, 4], bouncy: [5, 20, 4], round: [12, 10, 9],
   gorigori: [10, 10, 60], dossiri: [60, 10, 10], kirakira: [10, 60, 10], king: [25, 25, 25],
@@ -96,14 +96,14 @@ function setForm(form: string) {
   if (GROWTH_WEEK[form]) {
     const [food, play, train] = GROWTH_WEEK[form]
     const n = (v: number) => Math.round(v / 5) * U
-    // 育ちの姿にするときは、おなか・ごきげんも元気な値にもどす（でないと、はらぺこのまま見えない）
+    // 育ちの姿にするときは、おなか・ごきげんもふつうの値にもどす（でないと、はらぺこのまま見えない）
     if (state.slime.hunger < 35 || state.slime.mood < 30) Object.assign(state.slime, { hunger: 72, mood: 64 })
     Object.assign(state.slime, { week: { food: food * U, play: play * U, train: train * U }, weekMin: { food: n(food), play: n(play), train: n(train) }, growth: form, form })
   }
 }
 const formParam = new URLSearchParams(location.search).get('form')
 if (formParam) setForm(formParam)
-// ?decline=1 で、今日まだ集中しておらず、明日は手前の姿にもどりそうな状態にする（#137）
+// ?decline=1 で、今日まだ集中しておらず、明日は手前の姿にもどりそうな状態にする
 if (new URLSearchParams(location.search).get('decline')) {
   Object.assign(state.slime, { week: { food: 0, play: 0, train: 22 * U }, weekMin: { food: 0, play: 0, train: 4 * U }, growth: 'muscle', form: 'muscle', todayCount: 0, todayMin: 0, lastCare: 'train' })
 }
@@ -115,7 +115,7 @@ if (new URLSearchParams(location.search).get('seen') === 'all') {
 // ?outfit=5 のように指定すると、その着せ替えを着た状態で始まる（帽子の見え方をスクショで見るため）
 const outfitParam = Number(new URLSearchParams(location.search).get('outfit') ?? 0)
 if (outfitParam) state.outfits.forEach(o => { o.equipped = o.id === outfitParam })
-// 見た目（#121）。?outfit= の着せ替えから決める（その色のからだ、帽子があればあたまに）
+// 見た目。?outfit= の着せ替えから決める（その色のからだ、帽子があればあたまに）
 const eq = state.outfits.find(o => o.equipped) ?? state.outfits[0]
 const lookState = { body: eq.id, star: 0, hat: eq.hatType !== 'none' ? eq.id : 0 }
 // ?look=2-6-5 で「からだ-ほし-あたま」を直接決める（部位を組み合わせた見た目をスクショで見るため）
@@ -136,7 +136,7 @@ function applyCare(care: string, h: number, m: number, w: number, a = 25): [numb
   if (care === 'train') { w -= Math.floor(a / 2); h -= Math.floor(a / 3); m += Math.floor(a / 5) }
   return [clamp(h), clamp(m), clamp(w)]
 }
-// 今日合わせて75分集中したら、おきゃくさん（デモではいつも「ねこ」）が来る（#265）
+// 今日合わせて75分集中したら、おきゃくさん（デモではいつも「ねこ」）が来る（art/guests.ts の GUEST_MINUTES）
 function visitGuest() {
   const s = state.slime
   if (s.todayMin >= 3 * U) { s.guest = 'cat'; if (!s.seenGuests.includes('cat')) s.seenGuests.push('cat') }
@@ -151,7 +151,7 @@ function ok(body: Json, status = 200): Response {
 }
 
 // おなか・ごきげんは、サーバーと同じく 28.8分で1ずつ減る（backend/model/slime.go・care.go、lib/hunger.ts）。
-// 以前の仮データは減らなかったので、ためし用ページ（/try）で「+1日」しても、はらぺこにならなかった（#196）
+// ためし用ページ（/try）で「+1日」したときに、はらぺこになるのを見られるようにするため
 const DECAY_MS = 28.8 * 60_000
 function decay() {
   const s = state.slime
@@ -168,14 +168,14 @@ const touch = () => { state.slime.updatedAt = new Date().toISOString() }
 
 const failParam = new URLSearchParams(location.search).get('fail')
 let doneLost = false
-// ?fail=config・?fail=slime（#213）: 開いたときの読み込みを、自動の送り直し（1回目＋4回）が全部失敗するまで落とす。
+// ?fail=config・?fail=slime: 開いたときの読み込みを、自動の送り直し（1回目＋4回）が全部失敗するまで落とす。
 // そのあと「もう一度」を押すと通る
 const LOAD_FAILS = 5
 let loadFailed = 0
 const failLoad = (what: string) => failParam === what && loadFailed++ < LOAD_FAILS
 
 const STARTED_KEY = 'pomo-slime:demo-started'
-// 保存できないブラウザ（#347）でも仮サーバーが動くように、保存できないときはこのタブの中だけで覚える
+// 保存できないブラウザでも仮サーバーが動くように、保存できないときはこのタブの中だけで覚える
 let startedMem: string | null = null
 function getStarted(): string | null {
   try { return localStorage.getItem(STARTED_KEY) } catch { return startedMem }
@@ -186,7 +186,7 @@ function setStarted(v: string | null) {
     else localStorage.setItem(STARTED_KEY, v)
   } catch { startedMem = v }
 }
-/** 進行中の回を、このブラウザではなく「ほかの端末」が始めたか（#242）。本物のサーバーと同じく、早すぎる終わりを断る */
+/** 進行中の回を、このブラウザではなく「ほかの端末」が始めたか。本物のサーバーと同じく、早すぎる終わりを断る */
 let startedElsewhere = !!new URLSearchParams(location.search).get('other')
 /**
  * この回の「終わった」をまだ誰も数えていなければ true。始めた印（その回の番号）は localStorage でタブの間で共有し、
@@ -206,7 +206,7 @@ async function takeStarted(): Promise<boolean> {
   })
 }
 
-// 連続は、前に終えてから30分より空けて始めると途切れる（サーバーの streakGap・nextStreak と同じ、backend/model/slime.go、#334）
+// 連続は、前に終えてから30分より空けて始めると途切れる（サーバーの streakGap・nextStreak と同じ、backend/model/slime.go）
 const STREAK_GAP_MS = 30 * 60_000
 function nextStreak(prev: number, lastDoneAt: string | null, startedAt: string | null): number {
   if (!lastDoneAt || !startedAt || Date.parse(startedAt) - Date.parse(lastDoneAt) > STREAK_GAP_MS) return 1
@@ -221,7 +221,7 @@ function shownStreak(s: { streak: number; lastDoneAt: string | null; pomodoroSta
   return 0
 }
 
-// 返すスライム（サーバーの GetSlime と同じ）。次の集中を始めていたら触れ合えない（#328）
+// 返すスライム（サーバーの GetSlime と同じ）。次の集中を始めていたら触れ合えない
 function slimeOut(s: typeof state.slime) {
   return { ...s, streak: shownStreak(s), petsLeft: s.pomodoroStartedAt ? 0 : s.petsLeft }
 }
@@ -245,7 +245,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     Object.assign(lookState, { body: b.body, star: b.star, hat: b.hat })
     return ok(lookOut())
   }
-  // ひとこと送る（#154）。?admin=1 で管理者として、届いた声の一覧も見られる
+  // ひとこと送る。?admin=1 で管理者として、届いた声の一覧も見られる
   if (method === 'POST' && path === '/api/feedback') {
     const msg = String(body.message ?? '').trim()
     if (!msg || [...msg].length > 1000) return ok({ error: 'invalid_input' }, 400)
@@ -264,8 +264,8 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(slimeOut(s)) }
-  // 数えられなかったときの状態コードは本物（backend/handler/errors.go）と同じ 409 にそろえる（#339）
-  // 送信の失敗を試す（#205）。?fail=start: 始めがずっと失敗 / ?fail=done: 終わりがずっと失敗 /
+  // 数えられなかったときの状態コードは本物（backend/handler/errors.go）と同じ 409 にそろえる
+  // 送信の失敗を試す。?fail=start: 始めがずっと失敗 / ?fail=done: 終わりがずっと失敗 /
   // ?fail=done-lost: 終わりの1回目はサーバーで数えたのに返事が届かない（送り直すと「開始記録がない」）
   if (method === 'POST' && path === '/api/pomodoro/start' && failParam === 'start') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done') return ok({ error: 'internal' }, 503)
@@ -277,7 +277,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     Object.assign(s, { pomodoroStartedAt: new Date().toISOString(), pomodoroPlannedMin: pendingDuration })
     return ok({ startedAt: s.pomodoroStartedAt, durationMin: pendingDuration })
   }
-  // 途中でやめた回の開始を消す（#328）。本物と同じく、送られた開始時刻が今の回と同じときだけ
+  // 途中でやめた回の開始を消す。本物と同じく、送られた開始時刻が今の回と同じときだけ
   if (method === 'POST' && path === '/api/pomodoro/cancel') {
     const at = Date.parse(String(body.startedAt ?? ''))
     if (!Number.isFinite(at)) return ok({ error: 'invalid_input' }, 400)
@@ -287,13 +287,13 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     }
     return ok(slimeOut(s))
   }
-  // ほかの端末で始めなおされたあとに、こちらの回が終わった（#242）。本物のサーバーは開始からの時間で断る
+  // ほかの端末で始めなおされたあとに、こちらの回が終わった。本物のサーバーは開始からの時間で断る
   if (method === 'POST' && path === '/api/pomodoro/done' && startedElsewhere && s.pomodoroStartedAt && s.pomodoroPlannedMin
     && Date.now() - Date.parse(s.pomodoroStartedAt) < s.pomodoroPlannedMin * 60_000 - 30_000) return ok({ error: 'pomodoro_too_early' }, 409)
   if (method === 'POST' && path === '/api/pomodoro/done') { startedElsewhere = false; s.streak = nextStreak(s.streak, s.lastDoneAt, s.pomodoroStartedAt); Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null }); s.pomodoroCount += 1; s.todayCount += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight, pendingDuration)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
-    // 集中した分だけ数える（#265）。サーバーと同じく60分で頭打ち
+    // 集中した分だけ数える。サーバーと同じく60分で頭打ち
     const min = Math.min(pendingDuration, 60)
     s.week[pendingCare as 'food'] += 7 * min
     s.weekMin[pendingCare as 'food'] += min
@@ -303,7 +303,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     touch()
     s.care[pendingCare as 'food'] += 1
     s.unlocks = unlocksFor(Math.floor(s.focusMin / U)); visitGuest()
-    // 本物のサーバーと同じく、きろく（/api/logs）にも今回分を足す（#207）。
+    // 本物のサーバーと同じく、きろく（/api/logs）にも今回分を足す。
     // 時刻は new Date()（ためし用ページでは早送りした時計）で作り、きろくの「今日」の判定とそろえる
     state.logs.unshift({ id: Math.max(0, ...state.logs.map(l => l.id)) + 1, durationMin: pendingDuration, completedAt: new Date().toISOString(), care: pendingCare as typeof state.logs[number]['care'] })
     if (failParam === 'done-lost' && !doneLost) { doneLost = true; return ok({ error: 'internal' }, 503) }
@@ -315,7 +315,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   return ok({ error: 'not found in demo' }, 404)
 }
 
-// ためし用ページ（/try、#184）のパネルから、仮データを好きな状態に変える
+// ためし用ページ（/try）のパネルから、仮データを好きな状態に変える
 export const tryControls = {
   forms: [...Object.keys(GROWTH_WEEK), ...Object.keys(CONDITION_STATE)],
   get: () => { decay(); return state.slime },
@@ -329,17 +329,16 @@ export const tryControls = {
     if (s.todayMin < 3 * U) s.guest = ''
     visitGuest()
   },
-  /** ほかの端末（スマホなど）で、今から25分の集中を始めたことにする（#242） */
+  /** ほかの端末（スマホなど）で、今から25分の集中を始めたことにする */
   startElsewhere() {
     startedElsewhere = true
     Object.assign(state.slime, { pomodoroStartedAt: new Date().toISOString(), pomodoroPlannedMin: 25 })
   },
   /** 集中を終えたばかり（休憩中に触れ合える）状態にする */
   openPet() { Object.assign(state.slime, { petsLeft: 3, lastDoneAt: new Date().toISOString() }) },
-  /** 次の日になったことにする（今日の回数とおきゃくさんを0から） */
   /**
    * 次の日になったことにする（今日の回数とおきゃくさんを0から）。
-   * 育ちの点数は「今日の1分=7点、1日前=6点…」なので、1日たつと1分につき1点ずつ減る（#199）。
+   * 育ちの点数は「今日の1分=7点、1日前=6点…」なので、1日たつと1分につき1点ずつ減る。
    * 仮データは日ごとの記録を持っていないので、分の数だけ減らす近い計算にしている（7日たてばほぼ0）
    */
   nextDay() {
@@ -365,14 +364,14 @@ export function installMockServer() {
     const method = (init?.method ?? 'GET').toUpperCase()
     let body: Record<string, unknown> = {}
     try { body = init?.body ? JSON.parse(String(init.body)) : {} } catch { /* 空のまま */ }
-    // ログインの合言葉が切れていたとき（#256）。?fail=done-401: はじめのトークン（demo-token）で送った終わりだけを断る。
+    // ログインの合言葉が切れていたとき。?fail=done-401: はじめのトークン（demo-token）で送った終わりだけを断る。
     // 取り直したトークン（demo-token-1 など）なら通る / ?fail=done-401-always: 本当にログインが切れていて、ずっと断る
     if (method === 'POST' && url.pathname === '/api/pomodoro/done') {
       const auth = new Headers(init?.headers).get('Authorization')
       if (failParam === 'done-401-always' || (failParam === 'done-401' && auth === 'Bearer demo-token')) return ok({ error: 'unauthorized' }, 401)
     }
     // 本物のサーバーと同じく「始めた」がないと数えず、同じ回を2回は数えない。同じブラウザのタブで共有する。
-    // 2つのタブで開いて両方が「終わった」を送ると、2つ目は断られる（#239 を e2e で確かめるため）
+    // 2つのタブで開いて両方が「終わった」を送ると、2つ目は断られる（e2e で確かめるため）
     if (method === 'POST' && url.pathname === '/api/pomodoro/done' && !failParam && !(await takeStarted())) return ok({ error: 'pomodoro_not_started' }, 409)
     return route(method, url.pathname, body)
   }

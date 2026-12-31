@@ -18,7 +18,7 @@ export function createFakeSupabase(): SupabaseAuth {
       listeners.push(cb)
       return { data: { subscription: { unsubscribe() {} } } }
     },
-    // トークンの取り直し（#256）。仮サーバーの ?fail=done-401 は、はじめのトークン（demo-token）だけを断る
+    // トークンの取り直し。仮サーバーの ?fail=done-401 は、はじめのトークン（demo-token）だけを断る
     refreshSession: async () => {
       if (!session) return { data: { session: null, user: null }, error: { message: 'ログインしていません' } }
       session = { ...session, access_token: `demo-token-${++refreshed}` }

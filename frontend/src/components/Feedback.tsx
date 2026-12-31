@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ApiError, apiJson } from '../lib/api'
 
-// ひとこと送る（#154）: 感想や不具合を、アプリの中から送る。GitHub を知らない友達でも送れるように。
+// ひとこと送る: 感想や不具合を、アプリの中から送る。GitHub を知らない友達でも送れるように。
 // 管理者（サーバーの環境変数 ADMIN_EMAILS の人）には、届いた声の一覧も出す
 
 const KINDS = [

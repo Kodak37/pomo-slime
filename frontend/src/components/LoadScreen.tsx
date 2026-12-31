@@ -2,9 +2,8 @@ import { useEffect, useRef } from 'react'
 import { ApiError } from '../lib/api'
 
 /**
- * 開いたときの読み込み中・読み込めなかったときの画面（#213）。
- * 以前は失敗しても「よみこみ中…」のまま、理由もやりなおす方法も出なかった。
- * 外側は <main> にして、読み上げで「主な中身」として飛べるようにする（#307）。
+ * 開いたときの読み込み中・読み込めなかったときの画面。失敗したら理由とやりなおす方法を出す。
+ * 外側は <main> にして、読み上げで「主な中身」として飛べるようにする。
  * 知らせる役（status・alert）は、中の文に付ける
  */
 export function LoadScreen({ error, slow, onRetry }: {
@@ -16,7 +15,7 @@ export function LoadScreen({ error, slow, onRetry }: {
 }) {
   const retryRef = useRef<HTMLButtonElement>(null)
   const failed = !!error
-  // 失敗した画面を開いたら「もう一度」にフォーカスを置く。キーボードの人がすぐ押せるように（#307）
+  // 失敗した画面を開いたら「もう一度」にフォーカスを置く。キーボードの人がすぐ押せるように
   useEffect(() => {
     if (failed) retryRef.current?.focus()
   }, [failed])

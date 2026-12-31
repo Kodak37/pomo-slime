@@ -1,11 +1,11 @@
 import { FORM_GIF_SIZE, FORM_HEAD } from './slimeForms'
 import type { Form } from '../lib/care'
 
-// スライムの絵の選び方（#87）。状態ごとの絵は scripts/gen_slime_forms.py が元の GIF を変形して作る。
-// 以前は状態を透明度・灰色化のフィルターだけで表していた（Kodak の指摘で、絵そのものを変えるようにした）
+// スライムの絵の選び方。状態は透明度や灰色化のフィルターでなく、絵そのもので表す。
+// 状態ごとの絵は scripts/gen_slime_forms.py が元の GIF を変形して作る。
 
 export interface SlimeArt {
-  /** 1枚絵（public/slime/sprites/{sprite}.png）の名前。コマの切り替えは SlimeFigure が行う（#97） */
+  /** 1枚絵（public/slime/sprites/{sprite}.png）の名前。コマの切り替えは SlimeFigure が行う */
   sprite: string
   /** 絵の縦横比（幅÷高さ） */
   aspect: number
@@ -22,7 +22,7 @@ export function originalArt(name: 'idle' | 'jump' | 'move'): SlimeArt {
 }
 
 // 描いてある姿の絵（public/slime/sprites/form-*.png）
-// 育ちの姿（#139）は、scripts/gen_slime_forms.py が姿ごとに描き起こしている（#140）
+// 育ちの姿は、scripts/gen_slime_forms.py が姿ごとに描き起こしている
 type DrawnForm = Form | 'normal' | 'fit'
 
 const ART_OF: Record<Form, DrawnForm | 'move'> = {
@@ -38,7 +38,7 @@ export function drawnArt(form: DrawnForm): SlimeArt {
   return { sprite: `form-${form}`, aspect: FORM_GIF_SIZE.w / FORM_GIF_SIZE.h, ...head }
 }
 
-/** 姿の絵（止まっているとき） */
+/** 姿の絵。元のスライムの絵（'move'）にする姿だけ、moving で動く絵とジャンプの絵を分ける */
 export function formArt(form: Form, moving = false): SlimeArt {
   const a = ART_OF[form] ?? 'normal'
   if (a === 'move') return originalArt(moving ? 'move' : 'jump')
@@ -48,13 +48,13 @@ export function formArt(form: Form, moving = false): SlimeArt {
 /**
  * 今の姿と、動いているかから、使う絵を決める。
  * 世話・話しかけたときの反応でも絵は今の姿のまま（跳ねる動きは SlimeRoom の .slime-react で足す）。
- * 以前は反応中だけ元のスライムのジャンプの絵にしていて、ムキムキなど育ちの姿でも3.5秒だけ元の見た目に戻っていた（Kodak の指摘）
+ * 反応中だけ元の絵にすると、育ちの姿が一瞬もとの見た目に戻ってしまうため。
  */
 export function slimeArtFor(form: Form, moving: boolean): SlimeArt {
   return formArt(form, moving)
 }
 
-// ずかん（#87・#139）に並べる姿。説明は「どうするとこの姿になるか」のヒント。
+// ずかんに並べる姿。説明は「どうするとこの姿になるか」のヒント。
 // 育ちの姿は直近7日間の世話で決まる（今日の1回が一番重く、古い日ほど軽い）
 export const FORM_BOOK: { form: Form; name: string; how: string }[] = [
   { form: 'nonbiri',  name: 'のんびり',         how: 'さいしょの姿。集中が少ない週はここに戻る' },

@@ -5,7 +5,7 @@ export function setAuthToken(token: string) {
   _token = token
 }
 
-// ─── ログインの合言葉（トークン）の取り直し（#256） ───
+// ─── ログインの合言葉（トークン）の取り直し ───
 // トークンは1時間で切れ、Supabase のログインの部品（auth-js）が裏で取り替える。ただ、ノートPCのスリープやスマホでアプリを裏に回している間は
 // 取り替えのタイマーも止まるので、戻った直後の送信が切れたトークンのまま届き、401 になることがある。
 // 集中の終わりの送信がそれに当たると、その回が数えられなかった。
@@ -50,17 +50,17 @@ const ERROR_MESSAGES: Record<string, string> = {
   pet_not_now:          '触れ合えるのは、集中を終えたあとの休憩中です',
   pomodoro_not_started: '開始が記録されていないため、今回は数えられませんでした',
   pomodoro_too_early:   'まだ時間が経っていないため、今回は数えられませんでした',
-  // サーバーが返すコードではなく、pomodoro_too_early の理由が分かったときに画面側で使う（#242）
+  // サーバーが返すコードではなく、pomodoro_too_early の理由が分かったときに画面側で使う
   pomodoro_restarted_elsewhere: 'ほかの画面で始めなおしたため、この回は数えられませんでした',
   invalid_input:        '入力が正しくありません',
   too_many:             '送れる数を超えました。少し時間をおいてから送ってください',
   forbidden:            'この画面は管理者だけが見られます',
   not_found:            '見つかりませんでした',
   unauthorized:         'ログインし直してください',
-  // サーバーがログインの確かめに使う鍵をまだ Supabase から取れていない（#324）。ログインが切れたのではない
+  // サーバーがログインの確かめに使う鍵をまだ Supabase から取れていない。ログインが切れたのではない
   auth_unavailable:     'ログインの確かめが今できません。少し待ってからもう一度ためしてください',
   internal:             'サーバーでエラーが起きました',
-  // サーバーが混んでいて、決まった時間（10秒）のうちに終わらなかった（#313）
+  // サーバーが混んでいて、決まった時間（10秒）のうちに終わらなかった
   timeout:              'サーバーが混んでいて終わりませんでした。少し待ってからもう一度ためしてください',
   network:              '通信に失敗しました。電波を確かめてください',
 }
@@ -78,15 +78,14 @@ export class ApiError extends Error {
 
 /**
  * apiFetch して JSON を返す。失敗（通信エラー・4xx・5xx）なら ApiError を投げる。
- * 以前は r.json() をそのまま呼んでいたため、エラー時に例外が握りつぶされたり、
- * エラー文字列が画面のデータとして入ったりしていた。
+ * エラーの返事を画面のデータとして扱わないよう、r.json() をそのまま呼ばずにここを通す。
  */
 export async function apiJson<T>(url: string, options?: RequestInit): Promise<T> {
   const used = _token
   let res: Response
   try {
     res = await send(url, options, used)
-    // 401 はサーバーが中身を見る前に断ったもの（数えてはいない）ので、同じ送信をやり直してよい（#256）。
+    // 401 はサーバーが中身を見る前に断ったもの（数えてはいない）ので、同じ送信をやり直してよい。
     // トークンなし（ログイン前）や、取り直しても同じトークンしかないときは、今までどおり「ログインし直してください」
     if (res.status === 401 && used) {
       const fresh = await refreshToken(used)
@@ -122,7 +121,7 @@ export function onNotify(cb: (message: string) => void): () => void {
   return () => window.removeEventListener(NOTIFY_EVENT, h)
 }
 
-// ─── 送り直し（#205） ───
+// ─── 送り直し ───
 // 集中の始め・終わりの送信は、1回失敗するとその回が数えられなくなる。
 // Render の起動待ちや電波の切れ目で落ちることがあるので、少し間をあけて送り直す。
 
@@ -167,7 +166,7 @@ export const START_RETRY: RetryOptions = { delays: [2_000, 5_000, 10_000], withi
 export const DONE_RETRY: RetryOptions = { delays: [2_000, 5_000, 15_000] }
 
 /**
- * 開いたときの最初の読み込み（設定・スライム）の送り直し（#213）。
+ * 開いたときの最初の読み込み（設定・スライム）の送り直し。
  * Render の無料プランは眠っていると起きるまで時間がかかるので、合わせて30秒ほど待つ。
  * それでもだめなら「もう一度」ボタンを出す
  */

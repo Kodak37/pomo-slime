@@ -12,7 +12,7 @@ interface Log {
   care?: string
 }
 
-/** これまでの記録の合計（#253）。/api/logs は新しい1000件までなので、「全期間」の数字はサーバーで数えたこれを出す */
+/** これまでの記録の合計。/api/logs は新しい1000件までなので、「全期間」の数字はサーバーで数えたこれを出す */
 interface LogSummary {
   count: number
   minutes: number
@@ -23,7 +23,7 @@ type CareCount = ReturnType<typeof careCounts>
 
 const CARE_BY_ID = Object.fromEntries(CARES.map(c => [c.id, c]))
 
-// ── 世話の内訳（#100）: どの世話をどれだけしたか。姿は世話の偏りで変わるので、育て方の振り返りになる ──
+// ── 世話の内訳: どの世話をどれだけしたか。姿は世話の偏りで変わるので、育て方の振り返りになる ──
 function CareBreakdown({ counts }: { counts: CareCount }) {
   const top = CARES.reduce((a, b) => (counts[b.id] > counts[a.id] ? b : a))
   return (
@@ -97,8 +97,8 @@ const WEEKS = 12
 function Heatmap({ logs }: { logs: Log[] }) {
   const counts = useMemo(() => countByDay(logs.map(l => l.completedAt)), [logs])
 
-  // 日の区切りはタイマーの「今日」と同じ日本時間（#344）。
-  // 「今日」は画面を開いたときに1度だけ決める。描くたびに作ると、同じ画面の中で今日のマスが変わりうるため（#293）。
+  // 日の区切りはタイマーの「今日」と同じ日本時間。
+  // 「今日」は画面を開いたときに1度だけ決める。描くたびに作ると、同じ画面の中で今日のマスが変わりうるため。
   // 記録も開いたときに1度だけ読むので、それとそろう
   const [today] = useState(() => jstStartOfDay(new Date()))
   const cols = heatmapWeeks(today, WEEKS).map(week =>
@@ -154,21 +154,21 @@ export function PomodoroLog() {
   // ストリーク（全ログ対象・今日から遡る）
   const streak = useMemo(() => streakDays(logs.map(l => l.completedAt)), [logs])
 
-  // 時間帯別（0〜23時）。本人の生活の時刻で見るので、端末の時刻のまま（#344）
+  // 時間帯別（0〜23時）。本人の生活の時刻で見るので、端末の時刻のまま
   const hourData = useMemo(() => {
     const arr = Array(24).fill(0)
     filtered.forEach(l => { arr[new Date(l.completedAt).getHours()]++ })
     return arr
   }, [filtered])
 
-  // 曜日別（月〜日）。同じく端末の時刻のまま（#344）
+  // 曜日別（月〜日）。同じく端末の時刻のまま
   const dowData = useMemo(() => {
     const arr = Array(7).fill(0)
     filtered.forEach(l => { arr[new Date(l.completedAt).getDay()]++ })
     return [1,2,3,4,5,6,0].map(i => arr[i])
   }, [filtered])
 
-  // 「全期間」はサーバーで数えた合計を使う（一覧は新しい1000件までなので、数えると1000回で止まる。#253）
+  // 「全期間」はサーバーで数えた合計を使う（一覧は新しい1000件までなので、数えると1000回で止まる）
   const useSummary    = period === 'all' && summary !== null
   const totalSessions = useSummary ? summary.count : filtered.length
   const totalMin      = useSummary ? summary.minutes : filtered.reduce((s, l) => s + l.durationMin, 0)
