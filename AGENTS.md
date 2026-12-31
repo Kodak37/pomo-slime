@@ -99,6 +99,7 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - 同じ人の同時のリクエストを順番にするロックは、行がまだない人にも効くものにする（#333）。`SELECT ... FOR UPDATE` は返った行しかロックしないので、行がない人には何も効かない。そういうときはユーザーごとの advisory lock（`pg_advisory_xact_lock(種類の番号, hashtext(user_id))`、トランザクションの終わりで外れる）を使う。同時のテストは `concurrently`（`model/concurrency_test.go`）で、行がある人とない人の両方を確かめる
   - 失敗例（#333）: ひとことの連投の上限（1時間に5件）を slimes の行のロックで守っていたので、まだスライムを開いていない人が12件同時に送ると6〜8件保存されていた
 - スライムの行は最初の `GET /api/slime` で作られる。まだ行がない人には、読む道（`GET /api/look`・`GET /api/room` など）は初めの値を返し、書きこむ道は `sql.ErrNoRows`（404 `not_found`）で断って何も保存しない（#342、`model/no_slime_test.go`）。新しい道を足したら、このテストにも足す
+- サーバーと画面の両方に同じ値を書く決まり（解放の表・育ちの境目・触れ合える時間・おなかとごきげんの減る速さ・おきゃくさん・部屋のテーマ・名前の長さ）は、`frontend/src/sharedRules.test.ts` が Go のファイルを読んで画面の値と比べる（#331）。片方だけ変えると CI の frontend が落ちる。両方を同じ PR で変え、こうした決まりを新しく足したらこのテストにも足す。部屋のテーマの一覧はサーバーでは `model/unlocks.go` の `themeUnlocks` だけに置く
 - ページで読み込んでよい場所（CSP）は `backend/csp.txt` に1行1つで書く。外のサイト（フォント・絵・通信先など）を新しく使うときは、ここに足さないと本番で止められる。e2e も同じファイルで確かめ、違反が1件でもあれば落ちる（#273）
   - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
 - 画面のファイルのキャッシュは `backend/static.go` で決める（#356）。`index.html`・`sw.js` はキャッシュさせない、`/assets/`（名前に中身の印がある）は1年、`frontend/public` のほかのファイル（スライムの絵・アイコンなど）は1日。すぐ届かないと困るファイルを `public` に足すときは、`no-cache` の側に入れる。圧縮はサーバーではせず、本番は Render の手前（Cloudflare）が brotli でしている。止まっていないかは Deploy check が見る
