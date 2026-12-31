@@ -84,22 +84,41 @@ type CareCount struct {
 	Train int `json:"train"`
 }
 
-// GetOrCreateSlime は初回ログイン時にスライムを作成する
+// GetOrCreateSlime はスライムを返す。まだいない人（初回ログイン）にだけ作ってから返す。
+// 画面は開いているあいだ1分ごとに取り直すので、先に読み、行がないときだけ INSERT を流す（#332）。
+// 作るのは「スライム」と「最初の着せ替え（id=1）」の2行で、片方だけ入って残らないよう1つのトランザクションにする。
+// ON CONFLICT DO NOTHING は残す。初めての人が2つの画面で同時に開いても、どちらもエラーにならないように
 func GetOrCreateSlime(ctx context.Context, userID string) (*Slime, error) {
-	if _, err := db.DB.ExecContext(ctx, `
-		INSERT INTO slimes (user_id) VALUES ($1)
-		ON CONFLICT DO NOTHING
-	`, userID); err != nil {
-		return nil, err
+	s, err := GetSlime(ctx, userID)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return s, err
 	}
-	// デフォルト衣装（id=1）を付与
-	if _, err := db.DB.ExecContext(ctx, `
-		INSERT INTO user_outfits (user_id, outfit_id, equipped) VALUES ($1, 1, TRUE)
-		ON CONFLICT DO NOTHING
-	`, userID); err != nil {
+	if err := createSlime(ctx, userID); err != nil {
 		return nil, err
 	}
 	return GetSlime(ctx, userID)
+}
+
+// createSlime は初めての人のスライムとデフォルト衣装（id=1）を作る
+func createSlime(ctx context.Context, userID string) error {
+	tx, err := db.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO slimes (user_id) VALUES ($1)
+		ON CONFLICT DO NOTHING
+	`, userID); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO user_outfits (user_id, outfit_id, equipped) VALUES ($1, 1, TRUE)
+		ON CONFLICT DO NOTHING
+	`, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // lastDoneSQL は、最後に集中を終えた時刻を1回だけ引く（GetSlime の FROM に LATERAL で付ける、#231）。
