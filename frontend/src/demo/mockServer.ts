@@ -312,13 +312,6 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     if (s.petsLeft <= 0 || s.pomodoroStartedAt) return ok({ error: 'pet_not_now' }, 409)
     s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); touch(); return ok(slimeOut(s))
   }
-  if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/equip$/))) {
-    const id = Number(m[1])
-    // 以前買ったものか、集中した回数で解放されたものだけ着られる（サーバーと同じ）
-    if (!state.outfits.some(o => o.id === id && (o.owned || s.unlocks.outfits.includes(id)))) return ok({ error: 'not_owned' }, 409)
-    state.outfits.forEach(o => { o.equipped = o.id === id })
-    return ok(state.outfits)
-  }
   return ok({ error: 'not found in demo' }, 404)
 }
 

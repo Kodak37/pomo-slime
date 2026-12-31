@@ -108,7 +108,7 @@ func TestAPIFallback(t *testing.T) {
 	r.Group(func(r chi.Router) {
 		r.Get("/api/slime", ok)
 		r.Put("/api/slime/name", ok)
-		r.Post("/api/outfits/{id}/equip", ok)
+		r.Post("/api/admin/feedback/{id}/done", ok)
 		r.Get("/api/look", ok)
 		r.Put("/api/look", ok)
 	})
@@ -131,7 +131,7 @@ func TestAPIFallback(t *testing.T) {
 		{http.MethodGet, "/api", http.StatusNotFound, "not_found", ""},
 		{http.MethodDelete, "/api/slime", http.StatusMethodNotAllowed, "method_not_allowed", "GET"},
 		{http.MethodPost, "/api/look", http.StatusMethodNotAllowed, "method_not_allowed", "GET, PUT"},
-		{http.MethodGet, "/api/outfits/3/equip", http.StatusMethodNotAllowed, "method_not_allowed", "POST"},
+		{http.MethodGet, "/api/admin/feedback/3/done", http.StatusMethodNotAllowed, "method_not_allowed", "POST"},
 	}
 	for _, c := range cases {
 		rec := do(c.method, c.path)
