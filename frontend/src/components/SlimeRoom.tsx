@@ -59,6 +59,8 @@ interface Props {
 // ────────────── 定数 ──────────────
 const WALL_RATIO  = 0.65
 const FLOOR_MAX_Y = 88  // 床エリアの下限（%）。ボトムバー分を除く
+// 「動きを減らす」設定のときに止まっている場所（床の真ん中あたり、#215）
+const REDUCED_MOTION_POS = { x: 45, y: (WALL_RATIO * 100 + 5 + FLOOR_MAX_Y) / 2 }
 
 // 姿ごとの歩く速さ。とけているときはほとんど動かない
 const SPEED: Record<Form, number> = {
@@ -252,8 +254,12 @@ export function SlimeRoom({
   const isDraggingRef               = useRef(false)
 
   const floorY = WALL_RATIO * 100 + 5
-  const [pos, setPos]         = useState({ x: 45, y: floorY })
-  const posRef                = useRef({ x: 45, y: floorY })
+  // 端末の「動きを減らす」設定（#215）。入っていれば歩きまわらず、床の真ん中あたりで止まっている。
+  // ドラッグで動かすのはそのまま。開いたまま設定を変えても反映する
+  const [reduceMotion, setReduceMotion] = useState(() => prefersReducedMotion())
+  const startPos = reduceMotion ? REDUCED_MOTION_POS : { x: 45, y: floorY }
+  const [pos, setPos]         = useState(startPos)
+  const posRef                = useRef(startPos)
   const [target, setTarget]   = useState({ x: 65, y: floorY })
   const [facingLeft, setFacingLeft] = useState(false)
   const [isIdle, setIsIdle]   = useState(false)
@@ -270,24 +276,26 @@ export function SlimeRoom({
   const segs   = 12
 
   // 世話・触れ合いの反応: しばらくひとことを出して跳ねる
-  const [reacting, setReacting] = useState<string | null>(null)
+  // 新しい反応が来たらすぐ出し、時間がたったら「出し終えた反応」として覚えて消す。
+  // 出す・出さないは反応と「出し終えた反応」から決まるので、effect の中で出す側の setState をしない（#293）
+  const [shownReaction, setShownReaction] = useState<Props['reaction']>()
+  const reacting = reaction && reaction !== shownReaction ? reaction.text : null
   useEffect(() => {
     if (!reaction) return
-    setReacting(reaction.text)
-    const id = setTimeout(() => setReacting(null), reaction.ms ?? 2200)
+    const id = setTimeout(() => setShownReaction(reaction), reaction.ms ?? 2200)
     return () => clearTimeout(id)
   }, [reaction])
 
-  // 端末の「動きを減らす」設定（#215）。入っていれば歩きまわらず、床の真ん中あたりで止まっている。
-  // ドラッグで動かすのはそのまま。開いたまま設定を変えても反映する
-  const [reduceMotion, setReduceMotion] = useState(() => prefersReducedMotion())
-  useEffect(() => watchReducedMotion(setReduceMotion), [])
-  useEffect(() => {
-    if (!reduceMotion) return
-    const center = { x: 45, y: (floorY + FLOOR_MAX_Y) / 2 }
-    posRef.current = center
-    setPos(center)
-  }, [reduceMotion, floorY])
+  // 開いたまま「動きを減らす」を入れたら、床の真ん中に置く。歩いている途中でも、その場の待機の絵にする。
+  // 端末の設定が変わったという知らせを受けたときに変える（effect の中で setState しない、#293）
+  useEffect(() => watchReducedMotion(reduce => {
+    setReduceMotion(reduce)
+    setIsIdle(false)
+    if (reduce) {
+      posRef.current = REDUCED_MOTION_POS
+      setPos(REDUCED_MOTION_POS)
+    }
+  }), [])
 
   const pickTarget = useCallback(() => {
     setTarget({
@@ -299,9 +307,8 @@ export function SlimeRoom({
   useEffect(() => {
     idleScheduled.current = false
     if (idleTimer.current) { clearTimeout(idleTimer.current); idleTimer.current = null }
-    // 動きを減らす設定のときは歩かない。その場の待機の絵（まばたきなど小さなコマ送り）だけにする
-    if (reduceMotion) { setIsIdle(true); return }
-    setIsIdle(false)
+    // 動きを減らす設定のときは歩かない。その場の待機の絵（まばたきなど小さなコマ送り）だけにする（下の idle）
+    if (reduceMotion) return
 
     const TICK = 50
     const interval = setInterval(() => {
@@ -339,7 +346,9 @@ export function SlimeRoom({
   }, [target, speed, pickTarget, floorY, reduceMotion])
 
   // idle 中・dying・hungry は待機。happy は歩き、slightly_happy はジャンプ。
-  const art = slimeArtFor(form, !isIdle)
+  // 動きを減らす設定のときは、つまんで動かしている間のほかは待機の絵
+  const idle = !isDragging && (reduceMotion || isIdle)
+  const art = slimeArtFor(form, !idle)
 
   function handleSlimePointerDown(e: React.PointerEvent) {
     playSE('squish')
@@ -489,7 +498,7 @@ export function SlimeRoom({
           filter={imgFilter}
           starFilter={starColorFilter(starColor)}
           cheekFilter={cheekColorFilter(starColor)}
-          flip={facingLeft && !isIdle}
+          flip={facingLeft && !idle}
           hatType={hatType}
         />
 

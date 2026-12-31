@@ -260,11 +260,12 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
   if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok({ ...s, streak: shownStreak(s) }) }
+  // 数えられなかったときの状態コードは本物（backend/handler/errors.go）と同じ 409 にそろえる（#339）
   // 送信の失敗を試す（#205）。?fail=start: 始めがずっと失敗 / ?fail=done: 終わりがずっと失敗 /
   // ?fail=done-lost: 終わりの1回目はサーバーで数えたのに返事が届かない（送り直すと「開始記録がない」）
   if (method === 'POST' && path === '/api/pomodoro/start' && failParam === 'start') return ok({ error: 'internal' }, 503)
   if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done') return ok({ error: 'internal' }, 503)
-  if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done-lost' && doneLost) return ok({ error: 'pomodoro_not_started' }, 400)
+  if (method === 'POST' && path === '/api/pomodoro/done' && failParam === 'done-lost' && doneLost) return ok({ error: 'pomodoro_not_started' }, 409)
   if (method === 'POST' && path === '/api/pomodoro/start') {
     setStarted(String(performance.timeOrigin + performance.now()))
     pendingCare = String(body.care ?? 'food'); pendingDuration = Number(body.durationMin ?? 25)
@@ -274,7 +275,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   }
   // ほかの端末で始めなおされたあとに、こちらの回が終わった（#242）。本物のサーバーは開始からの時間で断る
   if (method === 'POST' && path === '/api/pomodoro/done' && startedElsewhere && s.pomodoroStartedAt && s.pomodoroPlannedMin
-    && Date.now() - Date.parse(s.pomodoroStartedAt) < s.pomodoroPlannedMin * 60_000 - 30_000) return ok({ error: 'pomodoro_too_early' }, 400)
+    && Date.now() - Date.parse(s.pomodoroStartedAt) < s.pomodoroPlannedMin * 60_000 - 30_000) return ok({ error: 'pomodoro_too_early' }, 409)
   if (method === 'POST' && path === '/api/pomodoro/done') { s.coins += 10; startedElsewhere = false; s.streak = nextStreak(s.streak, s.lastDoneAt, s.pomodoroStartedAt); Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null }); s.pomodoroCount += 1; s.todayCount += 1; 
     const [h, mo, w] = applyCare(pendingCare, s.hunger, s.mood, s.weight, pendingDuration)
     s.result = { care: pendingCare, hunger: h - s.hunger, mood: mo - s.mood, weight: w - s.weight }
@@ -365,7 +366,7 @@ export function installMockServer() {
     }
     // 本物のサーバーと同じく「始めた」がないと数えず、同じ回を2回は数えない。同じブラウザのタブで共有する。
     // 2つのタブで開いて両方が「終わった」を送ると、2つ目は断られる（#239 を e2e で確かめるため）
-    if (method === 'POST' && url.pathname === '/api/pomodoro/done' && !failParam && !(await takeStarted())) return ok({ error: 'pomodoro_not_started' }, 400)
+    if (method === 'POST' && url.pathname === '/api/pomodoro/done' && !failParam && !(await takeStarted())) return ok({ error: 'pomodoro_not_started' }, 409)
     return route(method, url.pathname, body)
   }
 }

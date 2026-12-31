@@ -1,4 +1,4 @@
-// 集中した回数で増えていくもの。サーバー（backend/model/unlocks.go）と同じ表。
+// 集中した回数で増えていくもの。サーバー（backend/model/unlocks.go）と同じ表。片方だけ変えると src/sharedRules.test.ts が落とす（#331）。
 // 本当に解放されているかはサーバーが決める（GET /api/slime の unlocks）。こちらは「あと何回で何が増えるか」の一覧表示と、デモ用。
 
 export type UnlockKind = 'furniture' | 'outfit' | 'theme'

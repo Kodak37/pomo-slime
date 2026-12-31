@@ -70,6 +70,12 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - `package.json` の下限（`^8.4.6` の `8.4.6`）は、lock に入っている版にそろえる。下限が古いままだと、穴のある古い版でも「合っている」ことになる
 - `@types/node` のメジャーは、実際に動かす Node（`Dockerfile` と CI の `node-version`、いまは 24）に合わせる。型だけ上げると、Node 24 に無い API を使っても型チェックを通ってしまう。上げるときは Node そのものと同じ PR で上げる（Go の版をそろえた #224 と同じ考え方）。`ncu -u` でまちがえて上げないよう、`frontend/.ncurc.json` の `reject` で外している
 
+## lint の指摘（#293）
+
+- `npm run lint`（oxlint）の指摘は0件に保つ。warning は CI を落とさないが、出たままにすると本当に見るべき新しい指摘がうもれる
+- React の規則（`react/purity`・`react/immutability`・`react/set-state-in-effect` など）は、規則ごと `.oxlintrc.json` で切らない。まず直す（描くたびに変わる値は `useState` の初期化で1度だけ作る、effect から呼ぶ最新の関数は `useEffectEvent`、届いた・変わったときに決まる値はその知らせの中で setState する、ほかの値から決まるものは描くときに計算する）
+- 直せないもの（サーバーから読むなど、外の仕組みに合わせる effect で、いまの書き方が正しいもの）だけ、その行に `// oxlint-disable-next-line 規則 -- 理由` を書いて外す
+
 ## Go の版
 
 - `backend/go.mod` の `go`・`Dockerfile` の `golang:…-alpine`・CI（backend と audit。どちらも go.mod を読む）は同じ版にする。上げるときは go.mod と Dockerfile を同じ PR で変える
@@ -99,6 +105,7 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - 同じ人の同時のリクエストを順番にするロックは、行がまだない人にも効くものにする（#333）。`SELECT ... FOR UPDATE` は返った行しかロックしないので、行がない人には何も効かない。そういうときはユーザーごとの advisory lock（`pg_advisory_xact_lock(種類の番号, hashtext(user_id))`、トランザクションの終わりで外れる）を使う。同時のテストは `concurrently`（`model/concurrency_test.go`）で、行がある人とない人の両方を確かめる
   - 失敗例（#333）: ひとことの連投の上限（1時間に5件）を slimes の行のロックで守っていたので、まだスライムを開いていない人が12件同時に送ると6〜8件保存されていた
 - スライムの行は最初の `GET /api/slime` で作られる。まだ行がない人には、読む道（`GET /api/look`・`GET /api/room` など）は初めの値を返し、書きこむ道は `sql.ErrNoRows`（404 `not_found`）で断って何も保存しない（#342、`model/no_slime_test.go`）。新しい道を足したら、このテストにも足す
+- サーバーと画面の両方に同じ値を書く決まり（解放の表・育ちの境目・触れ合える時間・おなかとごきげんの減る速さ・おきゃくさん・部屋のテーマ・名前の長さ）は、`frontend/src/sharedRules.test.ts` が Go のファイルを読んで画面の値と比べる（#331）。片方だけ変えると CI の frontend が落ちる。両方を同じ PR で変え、こうした決まりを新しく足したらこのテストにも足す。部屋のテーマの一覧はサーバーでは `model/unlocks.go` の `themeUnlocks` だけに置く
 - ページで読み込んでよい場所（CSP）は `backend/csp.txt` に1行1つで書く。外のサイト（フォント・絵・通信先など）を新しく使うときは、ここに足さないと本番で止められる。e2e も同じファイルで確かめ、違反が1件でもあれば落ちる（#273）
   - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
 - 画面のファイルのキャッシュは `backend/static.go` で決める（#356）。`index.html`・`sw.js` はキャッシュさせない、`/assets/`（名前に中身の印がある）は1年、`frontend/public` のほかのファイル（スライムの絵・アイコンなど）は1日。すぐ届かないと困るファイルを `public` に足すときは、`no-cache` の側に入れる。圧縮はサーバーではせず、本番は Render の手前（Cloudflare）が brotli でしている。止まっていないかは Deploy check が見る
