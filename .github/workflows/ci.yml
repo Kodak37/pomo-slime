@@ -184,3 +184,24 @@ jobs:
           fi
       - name: テスト
         run: go test ./...
+
+  # Windows で開発する人の手元でも、同じテストが通るか（#336）。
+  # 本番と上の backend は Linux なので、パスの区切り（/ と \）のちがいはここでしか見つからない。
+  # DB を使うテストは TEST_DATABASE_URL がないので飛ばされる
+  backend-windows:
+    name: バックエンド（Windows で build・test、#336）
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - name: ビルド
+        run: go build ./...
+      - name: テスト
+        run: go test ./...
