@@ -83,7 +83,7 @@ func PomodoroCancel(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, s)
 }
 
-// PomodoroComplete はポモドーロ完了の報酬を付与する。
+// PomodoroComplete は、最後まで集中した回を数え、選んでいた世話をする。
 // 作業時間はクライアントから受け取らず、開始時にサーバーが記録した値を使う。
 func PomodoroComplete(w http.ResponseWriter, r *http.Request) {
 	uid := GetUserID(r)
