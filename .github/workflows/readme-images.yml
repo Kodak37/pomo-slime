@@ -1,4 +1,4 @@
-# README の絵（docs/images/*.png）を、いまのデモの画面から撮り直してコミットする（#268）。
+# README の絵（docs/images/*.png）を、いまのデモの画面から撮り直してコミットする。
 # 手元に Playwright のブラウザを入れられないとき用。手元で撮れるなら bash scripts/readme-images.sh でよい。
 #
 # 動かし方: PR に「readme-images」ラベルを付ける（そのPRのブランチに絵のコミットが1つ増える）。

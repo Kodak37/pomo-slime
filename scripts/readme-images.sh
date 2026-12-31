@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# README の絵（docs/images/*.png）を、いまのデモの画面から撮り直す（#268）。
+# README の絵（docs/images/*.png）を、いまのデモの画面から撮り直す。
 # 画面を変えたら実行して、docs/images/ の変更を同じ PR に入れる。
 #
 # 使い方（リポジトリのいちばん上で）: bash scripts/readme-images.sh
