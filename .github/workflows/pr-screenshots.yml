@@ -12,7 +12,7 @@ permissions:
   pull-requests: write
 
 # PRごとに1本ずつ動かす（同じPRに続けてpushしたら古い実行は取り消す）。
-# 以前は全体で1グループにしていたため、待ち行列で別のPRの実行に置き換えられて取り消されていた。
+# 全体で1グループにすると、待ち行列で別のPRの実行に置き換えられて取り消されてしまう。
 # pr-screenshots ブランチへの push の競合は、下の push のリトライ（pull --rebase）で吸収する
 concurrency:
   group: pr-screenshots-${{ github.event.pull_request.number || github.ref }}
@@ -22,7 +22,7 @@ jobs:
   screenshots:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    # 撮影だけで14分ほどかかり、Playwright の用意が遅い日（7分かかった、#209）は20分を超えて途中で止まったので30分にする
+    # 撮影だけで14分ほどかかり、Playwright の用意が遅い日は7分ほどかかって20分を超えることがあるので30分にする
     timeout-minutes: 30
     env:
       PR: ${{ github.event.pull_request.number }}

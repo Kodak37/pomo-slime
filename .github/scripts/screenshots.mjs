@@ -1,7 +1,7 @@
 // デモモードのビルドを開いて、主要画面のスクリーンショットを撮る。
 // 使い方: node screenshots.mjs <URL> <保存先フォルダ>
 // 撮った画面の一覧を JSON で標準出力に出す（PRコメント作成で使う）。
-// README の絵だけを撮るとき（#268）: node screenshots.mjs --readme <URL> <保存先フォルダ>
+// README の絵だけを撮るとき: node screenshots.mjs --readme <URL> <保存先フォルダ>
 //   下の README_SHOTS の画面を、スマホの幅で <名前>.png として書き出す（ふつうは scripts/readme-images.sh から呼ぶ）
 import { chromium } from 'playwright'
 import fs from 'node:fs'
@@ -32,25 +32,25 @@ const readmeName = Object.fromEntries(Object.entries(README_SHOTS).map(([name, i
 // 画面ごとの開き方。tab はヘッダーのタブボタンの文字の一部。
 const SCREENS = [
   { id: 'login',    label: 'ログイン',     query: '?demo=logged-out' },
-  // 描画で失敗したとき（#150）。画面全体が消えずに知らせが出る
+  // 描画で失敗したとき。画面全体が消えずに知らせが出る
   { id: 'crash',    label: '表示に失敗したとき', query: '?crash=1' },
   { id: 'onboarding', label: '初めての案内', fresh: true },
-  // 使い方は4枚（#259）: 世話を選んで集中 → 姿が育つ → ずかん・おきゃくさん → 弱るけどすぐ戻る
+  // 使い方は4枚: 世話を選んで集中 → 姿が育つ → ずかん・おきゃくさん → 弱るけどすぐ戻る
   { id: 'onboarding-2', label: '初めての案内（2枚目・姿が育つ）', fresh: true, click: ['つぎへ'] },
   { id: 'onboarding-3', label: '初めての案内（3枚目・ずかん）', fresh: true, click: ['つぎへ', 'つぎへ'] },
   { id: 'onboarding-4', label: '初めての案内（4枚目・弱るけどすぐ戻る）', fresh: true, click: ['つぎへ', 'つぎへ', 'つぎへ'] },
   { id: 'home',     label: 'ホーム',       tab: 'ホーム', fullPage: true },
-  // 開いた直後の1画面。「はじめる」が画面の外なら下に帯が出る（#133）
+  // 開いた直後の1画面。「はじめる」が画面の外なら下に帯が出る
   { id: 'home-first', label: 'ホーム（開いた直後の1画面）', tab: 'ホーム' },
-  // 端末の「動きを減らす」設定（#215）: スライムは歩きまわらず、床の真ん中あたりで止まっている
+  // 端末の「動きを減らす」設定: スライムは歩きまわらず、床の真ん中あたりで止まっている
   { id: 'home-reduced-motion', label: 'ホーム（動きを減らす設定）', tab: 'ホーム', reducedMotion: true },
   { id: 'log',      label: 'きろく',       tab: 'きろく' },
-  // 記録が1000回より多いとき（#253）: 全期間の回数はサーバーで数えた合計。グラフと履歴は新しい分だけと一言そえる
+  // 記録が1000回より多いとき: 全期間の回数はサーバーで数えた合計。グラフと履歴は新しい分だけと一言そえる
   { id: 'log-all',  label: 'きろく（全期間・記録が1000回より多いとき）', query: '?older=1200', tab: 'きろく', click: '全期間', fullPage: true },
   { id: 'settings', label: 'せってい',     tab: 'せってい', fullPage: true },
-  // 通知が出せない端末（Android の Chrome など、#316）: 「許可する」は出さず、音で知らせると書く
+  // 通知が出せない端末（Android の Chrome など）: 「許可する」は出さず、音で知らせると書く
   { id: 'settings-no-notify', label: 'せってい（通知が出せない端末）', tab: 'せってい', noNotify: true },
-  // ひとこと送る（#154）: 送ったあと・管理者に出る「とどいた声」
+  // ひとこと送る: 送ったあと・管理者に出る「とどいた声」
   { id: 'feedback-sent',  label: 'ひとこと送る（送ったあと）', tab: 'せってい', fill: [['.fb-text', 'ずかんの絵がかわいい！']], click: '送る' },
   { id: 'feedback-admin', label: 'とどいた声（管理者だけ）', query: '?admin=1', tab: 'せってい', fullPage: true },
   { id: 'outfit',   label: '着せ替え（からだの色）', tab: 'ホーム', click: 'きせかえ' },
@@ -64,20 +64,20 @@ const SCREENS = [
   { id: 'welcome-back', label: '3日ぶりに開いたとき（おかえり）', query: '?away=3&form=hungry', tab: 'ホーム' },
   { id: 'break-pet',  label: '休憩中（なでられる）',       query: '?pet=1', tab: 'ホーム', click: 'なでる' },
   { id: 'try-fab',   label: 'ためし用ページ（/try）のボタン',  query: '?try=1', tab: 'ホーム' },
-  // ほかの端末（スマホなど）で集中中に、こちらで「はじめる」を押したときの確かめる窓（#242）
+  // ほかの端末（スマホなど）で集中中に、こちらで「はじめる」を押したときの確かめる窓
   { id: 'start-elsewhere', label: 'ほかの端末で集中中に「はじめる」を押した', query: '?other=10', tab: 'ホーム', clickSelector: '.timer-card .timer-main' },
   { id: 'try-panel', label: 'ためすパネル', query: '?try=1', tab: 'ホーム', clickSelector: '.try-fab' },
   { id: 'try-next-day', label: 'ためすパネルで1日すすめた（おなかが減る）', query: '?try=1', tab: 'ホーム', clickSelector: '.try-fab', click: '+1日' },
   { id: 'break-talk', label: '休憩中に話しかけた（はらぺこ）', query: '?pet=1&form=hungry', tab: 'ホーム', click: '話しかける' },
   { id: 'break-talk-muscle', label: '休憩中に話しかけた（ムキムキ）', query: '?pet=1&form=muscle', tab: 'ホーム', click: '話しかける' },
-  // スライムの姿（#87）と、ずかん
+  // スライムの姿と、ずかん
   { id: 'form-melted', label: '様子: とけちゃった', query: '?form=melted', tab: 'ホーム' },
   { id: 'form-hungry', label: '様子: はらぺこ',     query: '?form=hungry', tab: 'ホーム' },
   { id: 'form-sulky',  label: '様子: しょんぼり',   query: '?form=sulky', tab: 'ホーム' },
-  // 次に起きること（#137）: 部屋のおなか・ごきげんの下に1行
+  // 次に起きること: 部屋のおなか・ごきげんの下に1行
   { id: 'growth-next',    label: '次に起きること（トレーニングを選んだとき）', tab: 'ホーム', clickSelector: '[role=radio]:has-text("トレーニング")' },
   { id: 'growth-decline', label: '次に起きること（明日もどりそうなとき）', query: '?decline=1', tab: 'ホーム' },
-  // 育ちの姿（#139・#140）: 直近7日間の世話で決まる
+  // 育ちの姿: 直近7日間の世話で決まる
   { id: 'form-nonbiri',  label: '育ち: のんびり',     query: '?form=nonbiri', tab: 'ホーム' },
   { id: 'form-muscle',   label: '育ち: ムキムキ',     query: '?form=muscle', tab: 'ホーム' },
   { id: 'form-chubby',   label: '育ち: ぽっちゃり',   query: '?form=chubby&outfit=5', tab: 'ホーム' },
@@ -88,13 +88,13 @@ const SCREENS = [
   { id: 'form-kirakira', label: '育ち: きらきら',     query: '?form=kirakira&outfit=8', tab: 'ホーム' },
   { id: 'form-king',     label: '育ち: まんまるキング', query: '?form=king&outfit=5', tab: 'ホーム' },
   { id: 'book',        label: 'スライムずかん（全部見た）', query: '?seen=all', tab: 'ホーム', click: 'ずかん' },
-  // 同じブラウザで先に ?seen=all を撮るので、この端末の記録を消してから撮る（アカウントの記録だけが出る、#118）
-  // キーボードで使うとき（#230）: 窓の中で Tab を押すと「とじる」に枠が出て、後ろの画面には進まない
+  // 同じブラウザで先に ?seen=all を撮るので、この端末の記録を消してから撮る（アカウントの記録だけが出る）
+  // キーボードで使うとき: 窓の中で Tab を押すと「とじる」に枠が出て、後ろの画面には進まない
   { id: 'book-keyboard', label: 'スライムずかん（キーボードで Tab を押したとき）', tab: 'ホーム', click: 'ずかん', keys: ['Tab'] },
   { id: 'book-first',  label: 'スライムずかん（この端末では初めて）', tab: 'ホーム', click: 'ずかん', clearSeen: true },
   // 名前の変更（キーボードでも開けるボタン）。入力欄は16px（iPhoneで拡大されない）
   { id: 'name-edit',   label: '名前を変える', tab: 'ホーム', clickSelector: '.name-btn' },
-  // おきゃくさん（#136）: 今日3回集中した日だけ部屋に来る。触るとひとこと。会ったものはずかんに残る
+  // おきゃくさん: 今日合わせて75分集中した日だけ部屋に来る。触るとひとこと。会ったものはずかんに残る
   { id: 'guest',       label: 'おきゃくさん（今日75分集中した日）', query: '?today=3', tab: 'ホーム' },
   { id: 'guest-talk',  label: 'おきゃくさんに触ったとき', query: '?today=3', tab: 'ホーム', clickSelector: '[data-testid=guest]' },
   { id: 'guest-hint',  label: 'おきゃくさんまであと25分', query: '?today=2', tab: 'ホーム' },
@@ -106,7 +106,7 @@ const SCREENS = [
   { id: 'hat-ribbon',  label: '着せ替え: リボン',   query: '?outfit=8', tab: 'ホーム' },
   { id: 'hat-leaf',    label: '着せ替え: ふたば',   query: '?outfit=9', tab: 'ホーム' },
   { id: 'hat-catears', label: '着せ替え: ねこみみ', query: '?outfit=10', tab: 'ホーム' },
-  // 動き（#97）: スライムの絵を連続で撮って GIF にする（帽子が頭と一緒に上下するか）。PCだけ
+  // 動き: スライムの絵を連続で撮って GIF にする（帽子が頭と一緒に上下するか）。PCだけ
   { id: 'motion-crown',  label: '動き: おうじさま（ジャンプ）',   query: '?outfit=5', tab: 'ホーム', click: 'きせかえ', motion: '.wd-slime' },
   { id: 'motion-santa',  label: '動き: サンタ（ジャンプ）',       query: '?outfit=6', tab: 'ホーム', click: 'きせかえ', motion: '.wd-slime' },
   { id: 'motion-helmet', label: '動き: うちゅうじん（ジャンプ）', query: '?outfit=7', tab: 'ホーム', click: 'きせかえ', motion: '.wd-slime' },
@@ -119,12 +119,12 @@ const SCREENS = [
   { id: 'theme-ocean',  label: 'テーマ: 海辺',     query: '?theme=ocean&count=30',   tab: 'ホーム' },
   { id: 'theme-sakura', label: 'テーマ: 桜の部屋', query: '?theme=sakura&count=60',  tab: 'ホーム' },
   { id: 'theme-night',  label: 'テーマ: 宇宙',     query: '?theme=night&count=100',  tab: 'ホーム' },
-  // 開いたときの読み込みが失敗したとき（#213）。1回目が落ちて送り直している間と、送り直し（2・5・10・15秒）が全部だめだったとき
+  // 開いたときの読み込みが失敗したとき。1回目が落ちて送り直している間と、送り直し（2・5・10・15秒）が全部だめだったとき
   { id: 'load-slow',   label: '開いたときの読み込みを送り直している間', query: '?fail=slime', wait: 3_000 },
   { id: 'load-failed', label: '開いたときに読み込めなかったとき（もう一度）', query: '?fail=slime', wait: 36_000 },
   // タイマーを動かすと localStorage に残ってタブがロックされるので、必ず最後に撮る
   { id: 'running',  label: '集中中',       tab: 'ホーム', click: 'はじめる' },
-  // 集中の開始を送り直しても記録できなかったとき（#205）。送り直し（2秒・5秒・10秒）を待ってから撮る。
+  // 集中の開始を送り直しても記録できなかったとき。送り直し（2秒・5秒・10秒）を待ってから撮る。
   // 前の「集中中」のタイマーが残らないよう、タイマーを消してから開く
   { id: 'start-failed', label: '集中の開始を記録できなかったとき', query: '?fail=start', tab: 'ホーム', clearTimer: true, click: 'はじめる', wait: 19_000 },
 ]
@@ -135,7 +135,7 @@ const VIEWPORTS = [
 
 // 動きの撮影: 絵（と帽子）のまわりを30回続けて撮り、コマごとの PNG を <id>/ に置く（id は motion- で始める）。
 // GIF にまとめるのは pr-screenshots.yml の次の手順（motion_gif.py）。
-// 画面側が今のコマ番号を data-frame に出していればコマ順に並べ、同じコマは1枚にする（#97）。
+// 画面側が今のコマ番号を data-frame に出していればコマ順に並べ、同じコマは1枚にする。
 // 出していない（GIF のままの）版は撮った順に並べ、続けて同じ絵になった分だけ省く
 async function shootMotion(page, s, vp) {
   const el = page.locator(s.motion).first()
@@ -173,10 +173,10 @@ const browser = await chromium.launch()
 const shots = []
 for (const vp of VIEWPORTS) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' })
-  // 初めての案内（#69）は、案内そのものを撮る画面（fresh）以外では出さない
+  // 初めての案内は、案内そのものを撮る画面（fresh）以外では出さない
   await ctx.addInitScript(() => {
     if (!sessionStorage.getItem('shot-fresh')) localStorage.setItem('pomo-slime:onboarded', '1')
-    // 通知が出せない端末の画面（noNotify）で覚えた印を、次の画面に持ちこさない（#316）
+    // 通知が出せない端末の画面（noNotify）で覚えた印を、次の画面に持ちこさない
     localStorage.removeItem('pomo-slime:notification-unusable')
   })
   for (const s of SCREENS) {
@@ -191,7 +191,7 @@ for (const vp of VIEWPORTS) {
       await page.addInitScript(() => localStorage.removeItem('pomo-slime:timer'))
     }
     if (s.noNotify) {
-      // Android の Chrome のように、許可は聞けるのに new Notification が例外になるブラウザにする（#316）
+      // Android の Chrome のように、許可は聞けるのに new Notification が例外になるブラウザにする
       await page.addInitScript(() => {
         window.Notification = class {
           static permission = 'default'
@@ -212,7 +212,7 @@ for (const vp of VIEWPORTS) {
       await page.goto(base + (s.query ?? ''), { waitUntil: 'networkidle' })
       await page.waitForTimeout(600)
       if (s.tab) {
-        // 「ログ」は「ログアウト」にも当たるので、ボタン名の末尾で一致させる
+        // 「ホーム」は「ホームへ」のボタンにも当たるので、ボタン名の末尾で一致させる
         await page.getByRole('button', { name: new RegExp(s.tab + '$') }).first().click()
         await page.waitForTimeout(800)
       }
@@ -230,7 +230,7 @@ for (const vp of VIEWPORTS) {
         await page.getByRole('button', { name }).or(page.getByRole('tab', { name, exact: true })).first().click()
         await page.waitForTimeout(600)
       }
-      // keys は、押したあとにキーボードで押すキー（フォーカスの枠を見るときなど、#230）
+      // keys は、押したあとにキーボードで押すキー（フォーカスの枠を見るときなど）
       for (const key of s.keys ?? []) {
         await page.keyboard.press(key)
         await page.waitForTimeout(200)

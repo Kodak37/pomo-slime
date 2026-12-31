@@ -1,15 +1,15 @@
-// ひと通りの流れの自動テスト（#202）。デモの仮データとためすパネルの時計（×60）を使い、
+// ひと通りの流れの自動テスト。デモの仮データとためすパネルの時計（×60）を使い、
 // 本物のブラウザで「集中を始める → 25分たつ → 休憩で話しかける → 休憩が終わる」を通す。
-// 止まった画面のスクショでは、押したあとや時間がたったあとの動きを確かめられない（#182 の見落とし）ため。
-// そのあと同じページのまま、きせかえ・へや・ずかん・きろく・せっていを開いて閉じる（#206）。キーボードでの窓の開け閉めも見る（#230）。
-// 最後に、同じブラウザの2つのタブで開いて、終わったときに片方で「数えられませんでした」が出ないかも見る（#239）。
-// ほかの端末（PCとスマホなど）で集中中のときに「はじめる」を押すと確かめる窓が出るか、始めなおされた側に理由が出るかも見る（#242）。
-// スリープ明けでログインの合言葉が切れたまま終わったときに、取り直して数えられるかも見る（#256）。
-// 端末に保存できないブラウザ（Cookie をブロック）でも、開いて集中と休憩が使えるかも見る（#347）。
-// Android の Chrome でも、通知用の Service Worker が登録されて、そこから終わりの通知が出るかも見る（#350）。
+// 止まった画面のスクショでは、押したあとや時間がたったあとの動きを確かめられないため。
+// そのあと同じページのまま、きせかえ・へや・ずかん・きろく・せっていを開いて閉じる。キーボードでの窓の開け閉めも見る。
+// 最後に、同じブラウザの2つのタブで開いて、終わったときに片方で「数えられませんでした」が出ないかも見る。
+// ほかの端末（PCとスマホなど）で集中中のときに「はじめる」を押すと確かめる窓が出るか、始めなおされた側に理由が出るかも見る。
+// スリープ明けでログインの合言葉が切れたまま終わったときに、取り直して数えられるかも見る。
+// 端末に保存できないブラウザ（Cookie をブロック）でも、開いて集中と休憩が使えるかも見る。
+// Android の Chrome でも、通知用の Service Worker が登録されて、そこから終わりの通知が出るかも見る。
 // 「ずかんを開くと固まる」のような、押したあとにしか出ない不具合をマージ前に見つけるため。
 //
-// 本番と同じ CSP（読み込んでよい場所の決まり、backend/csp.txt）をデモのページに付けて開き、違反が1件でも出たら落とす（#273）。
+// 本番と同じ CSP（読み込んでよい場所の決まり、backend/csp.txt）をデモのページに付けて開き、違反が1件でも出たら落とす。
 //
 // 使い方: デモをビルドして vite preview で開いてから `BASE_URL=http://localhost:4173 node e2e.mjs`
 // （CSP のファイルは CSP_FILE で場所を変えられる。決めないときはリポジトリの backend/csp.txt）
@@ -17,12 +17,12 @@ import fs from 'node:fs'
 import { chromium } from 'playwright'
 
 const base = process.env.BASE_URL ?? 'http://localhost:4173'
-// ブラウザの時計は、いつ動かしても同じ「平日の昼」から始める（#270）。
-// ためすパネルの時計（×60）で25分すすめるので、前は夜23時35分すぎに動かすとアプリの中で日付が変わり、
-// 「今日」の回数が数え直しになって落ちていた。時計は始めた時刻からふつうに進む（Playwright の clock.install）。
+// ブラウザの時計は、いつ動かしても同じ「平日の昼」から始める。
+// ためすパネルの時計（×60）で25分すすめるので、夜23時35分すぎに動かすとアプリの中で日付が変わり、
+// 「今日」の回数が数え直しになって落ちるため。時計は始めた時刻からふつうに進む（Playwright の clock.install）。
 // E2E_START に時刻を入れると、その時刻から始められる（例: E2E_START=2026-12-16T23:50:00+09:00 で夜の動きを見る）
 const START = process.env.E2E_START ?? '2026-12-16T12:00:00+09:00' // 水曜日の12時（日本時間）
-// 本番の CSP（#273）。Supabase の場所はデモでは使わないので足さない（本番は backend/middleware.go が足す）
+// 本番の CSP。Supabase の場所はデモでは使わないので足さない（本番は backend/middleware.go が足す）
 const cspFile = [process.env.CSP_FILE, new URL('../../backend/csp.txt', import.meta.url).pathname, '../backend/csp.txt']
   .find(f => f && fs.existsSync(f))
 if (!cspFile) throw new Error('backend/csp.txt が見つからない（CSP_FILE で場所を教えてください）')
@@ -48,7 +48,7 @@ const newContext = async () => {
   return c
 }
 const ctx = await newContext()
-// 初めての案内（#69）は出さない
+// 初めての案内は出さない
 await ctx.addInitScript(() => localStorage.setItem('pomo-slime:onboarded', '1'))
 const page = await ctx.newPage()
 const pageErrors = []
@@ -62,12 +62,12 @@ async function step(name, fn) {
 const startButton = () => page.getByRole('button', { name: /はじめる/ }).first()
 
 let failed = false
-// 2つのタブで開いたときの確かめ（#239）で使う
+// 2つのタブで開いたときの確かめで使う
 const tabs = { ctx: null, pages: [] }
-// ほかの端末で集中しているときの確かめ（#242）で使う
+// ほかの端末で集中しているときの確かめで使う
 const other = { ctx: null, page: null }
 try {
-  // ムキムキの姿で、今日2回（50分）集中したところから始める（あと25分でおきゃくさんが来る、#265）
+  // ムキムキの姿で、今日2回（50分）集中したところから始める（あと25分でおきゃくさんが来る）
   const first = await page.goto(`${base}/?try=1&form=muscle&today=2`, { waitUntil: 'networkidle' })
 
   await step('ホームが開く', () => startButton().waitFor())
@@ -76,7 +76,7 @@ try {
     const got = first?.headers()['content-security-policy']
     if (got !== CSP) throw new Error(`CSP が付いていない: ${got}`)
     // Google Fonts の文字が止められずに読み込めている
-    // 3つの文字の形がどれも読み込まれる（index.html の <link> から、#296）
+    // 3つの文字の形がどれも読み込まれる（index.html の <link> から）
     await page.waitForFunction(() => ['Noto Sans JP', 'Press Start 2P', 'DotGothic16'].every(n => [...document.fonts].some(f => f.family.replace(/["']/g, '') === n && f.status === 'loaded')), null, { timeout: 15_000 })
     // 違反を拾うしくみが動いているかも見る: 許していないサイトの絵を置くと止められ、1件拾える。確かめたら数から外す
     await page.evaluate(() => { const i = document.createElement('img'); i.id = 'csp-probe'; i.src = 'https://example.com/csp-probe.png'; document.body.append(i) })
@@ -93,7 +93,7 @@ try {
     await page.getByRole('button', { name: '閉じる' }).click()
   })
 
-  // きろくの「今日」の完了回数を、集中の前に見ておく（#207）
+  // きろくの「今日」の完了回数を、集中の前に見ておく
   const todayDone = async () => {
     await page.locator('.app-tab', { hasText: 'きろく' }).click()
     await page.getByRole('img', { name: /直近12週間/ }).waitFor({ timeout: 10_000 })
@@ -143,7 +143,7 @@ try {
   await step('休憩（60倍で5秒）が終わると、タイマーが止まる', () =>
     page.waitForFunction(() => document.title === 'ポモスライム', null, { timeout: 30_000 }))
 
-  // ── ここから、ほかの画面（#206） ──
+  // ── ここから、ほかの画面 ──
   const dock = page.locator('.room-dock')
   const dialog = name => page.getByRole('dialog', { name })
   const closeDialog = async name => {
@@ -199,7 +199,7 @@ try {
     await closeDialog('スライムずかん')
   })
 
-  // キーボードだけで使う人のため（#230）: 開いたら窓の中にフォーカスが入り、Tab で後ろの画面に抜けず、
+  // キーボードだけで使う人のため: 開いたら窓の中にフォーカスが入り、Tab で後ろの画面に抜けず、
   // Escape で閉じると、開いたボタンにフォーカスが戻る
   for (const [button, name] of [['ずかん', 'スライムずかん'], ['きせかえ', 'きせかえとへや']]) {
     await step(`キーボードで「${button}」を開くと、フォーカスが窓の中にとどまり、Escape で閉じると開いたボタンに戻る（#230）`, async () => {
@@ -225,7 +225,7 @@ try {
     if (after !== doneBefore + 1) throw new Error(`今日の完了回数が ${doneBefore}回 → ${after}回（1回増えるはず）`)
   })
 
-  // 「今週」は12週間の記録マスと同じ月曜はじまり（#253）。前は直近7日間で、マスの今週の列と合わなかった
+  // 「今週」は12週間の記録マスと同じ月曜はじまりで、マスの今週の列と合う
   await step('「今週」の完了回数が、12週間の記録マスの今週の列の合計と同じ（#253）', async () => {
     await page.getByRole('button', { name: '今週', exact: true }).click()
     const text = await page.locator('.pixel-box', { hasText: 'サマリー' }).innerText()
@@ -235,7 +235,7 @@ try {
     if (week !== col) throw new Error(`今週の完了 ${week}回、マスの今週の列は ${col}回`)
   })
 
-  // 記録が1000回より多くても「全期間」が止まらない（#253）。仮サーバーは ?older= の数だけ、一覧に入らない古い記録があることにする
+  // 記録が1000回より多くても「全期間」が止まらない。仮サーバーは ?older= の数だけ、一覧に入らない古い記録があることにする
   await step('記録が1000回より多くても、「全期間」の完了回数は全部を数える（#253）', async () => {
     const p = await ctx.newPage()
     p.on('pageerror', e => pageErrors.push(`older: ${e.message}`))
@@ -257,7 +257,7 @@ try {
     await startButton().waitFor({ timeout: 5_000 })
   })
 
-  // 開いたときの読み込みが失敗したとき（#213）。仮サーバーは自動の送り直し（約30秒）が全部失敗するまで落とし、
+  // 開いたときの読み込みが失敗したとき。仮サーバーは自動の送り直し（約30秒）が全部失敗するまで落とし、
   // そのあとは通す。設定（/api/config）とスライム（/api/slime）の両方を、別のページで同時に確かめる
   await step('最初の読み込みが失敗しても、「もう一度」でホームが開く（#213）', async () => {
     await Promise.all(['config', 'slime'].map(async what => {
@@ -270,7 +270,7 @@ try {
       } catch {
         throw new Error(`?fail=${what}: 「もう一度」が出ない`)
       }
-      // 開いたときに「もう一度」へフォーカスが来ていて、キーボードですぐ押せるか（#307）
+      // 開いたときに「もう一度」へフォーカスが来ていて、キーボードですぐ押せるか
       if (!await retry.evaluate(b => b === document.activeElement)) throw new Error(`?fail=${what}: 「もう一度」にフォーカスが来ていない`)
       await retry.click()
       await p.getByRole('button', { name: /はじめる/ }).first().waitFor({ timeout: 10_000 })
@@ -278,8 +278,8 @@ try {
     }))
   })
 
-  // 画面の表示に失敗したとき（#150）。?crash=1 はデモで描画をわざと失敗させる。
-  // 「読み込みなおす」にフォーカスが来ていて、キーボードですぐ押せるか（#307）
+  // 画面の表示に失敗したとき。?crash=1 はデモで描画をわざと失敗させる。
+  // 「読み込みなおす」にフォーカスが来ていて、キーボードですぐ押せるか
   await step('表示に失敗した画面で「読み込みなおす」にフォーカスが来る（#307）', async () => {
     const p = await ctx.newPage()
     await p.goto(`${base}/?crash=1`)
@@ -290,8 +290,8 @@ try {
     await p.close()
   })
 
-  // 同じブラウザの2つのタブで開いているとき（#239）。以前は両方のタブが「終わった」を送り、
-  // 2つ目が「開始が記録されていないため、今回は数えられませんでした」になっていた。
+  // 同じブラウザの2つのタブで開いているとき。両方のタブが「終わった」を送っても、
+  // 2つ目が「開始が記録されていないため、今回は数えられませんでした」にならないかを見る。
   // 仮サーバーは「始めた」印を localStorage で共有し、本物と同じく2つ目の「終わった」を断る。
   // 時間は Playwright の時計で、2つのタブを同時に25分進める
   await step('2つのタブで開いて、片方で始めると、もう片方も動き出す（#239）', async () => {
@@ -338,8 +338,8 @@ try {
     await tabs.ctx.close()
   })
 
-  // ほかの端末で集中しているとき（#242）。以前はスマホで「はじめる」を押すとサーバーの開始が上書きされ、
-  // PC の回は終わっても「まだ時間が経っていないため、今回は数えられませんでした」になっていた。
+  // ほかの端末で集中しているとき。スマホで「はじめる」を押しても、確かめずにサーバーの開始が上書きされて
+  // PC の回が「まだ時間が経っていないため、今回は数えられませんでした」にならないかを見る。
   // ?other=10 で「ほかの端末が10分前に25分の集中を始めた」状態から開く
   const otherStart = () => other.page.getByRole('button', { name: /はじめる/ }).first()
   const confirmBox = () => other.page.getByRole('dialog', { name: 'ほかの画面で集中しています' })
@@ -391,8 +391,8 @@ try {
     await other.ctx.close()
   })
 
-  // スリープから戻った直後に集中が終わったとき（#256）。ログインの合言葉（トークン）が切れたまま終わりを送ると 401 になり、
-  // 以前は「ログインし直してください」でその回が数えられなかった。仮サーバーの ?fail=done-401 は、はじめのトークンで
+  // スリープから戻った直後に集中が終わったとき。ログインの合言葉（トークン）が切れたまま終わりを送ると 401 になる。
+  // そのとき「ログインし直してください」で止まらずに数えられるかを見る。仮サーバーの ?fail=done-401 は、はじめのトークンで
   // 送った終わりだけを断る。取り直して送り直し、数えられるかを見る。?fail=done-401-always は本当にログインが切れたとき
   const authCase = async (fail) => {
     const c = await newContext()
@@ -429,11 +429,11 @@ try {
     await c.close()
   })
 
-  // Android の Chrome（#316）。通知の許可は「許可」にできるのに、ページから new Notification を呼ぶと例外になる。
-  // 以前はこの例外で終わりの処理が止まり、休憩にならず、その回も記録されなかった。
+  // Android の Chrome。通知の許可は「許可」にできるのに、ページから new Notification を呼ぶと例外になる。
+  // この例外で終わりの処理が止まらず、休憩になり、その回も記録されるかを見る。
   // window.Notification を「作ると例外」にすりかえ、終わりの送信（POST /api/pomodoro/done）が何回出たかも数える
   // throws: false にすると、パソコンの Chrome のように作れる通知になる（出した通知と鳴らした音を数える）
-  // sw: true にすると、通知用の Service Worker（/sw.js）を本当に登録させ、そこから出た通知も数える（#350）
+  // sw: true にすると、通知用の Service Worker（/sw.js）を本当に登録させ、そこから出た通知も数える
   const androidCase = async (permission, throws = true, { sw = false } = {}) => {
     const c = await newContext()
     if (sw) await c.grantPermissions(['notifications'])
@@ -460,7 +460,7 @@ try {
       }
       window.Notification = AndroidNotification
       // 終わりの音を数える。終わりの音は矩形波 660Hz から始まる3音で、効果音には同じ音がない。
-      // 音の部品（AudioContext）は効果音と使い回すので、作られた数も別に数える（1つより増えたらおかしい、#319）
+      // 音の部品（AudioContext）は効果音と使い回すので、作られた数も別に数える（1つより増えたらおかしい）
       window.__beeps = 0
       window.__contexts = 0
       const RealAudio = window.AudioContext
@@ -537,7 +537,7 @@ try {
     if (calls !== 1) throw new Error(`終わりの送信が ${calls} 回出た（1回のはず）`)
     // 通知はあきらめても、音は鳴る
     if (!(await p.evaluate(() => window.__beeps))) throw new Error('終わりの音が鳴っていない')
-    // 始めたときの効果音と終わりの音で、音の部品は1つだけ（鳴らすたびに作らない、#319）
+    // 始めたときの効果音と終わりの音で、音の部品は1つだけ（鳴らすたびに作らない）
     const contexts = await p.evaluate(() => window.__contexts)
     if (contexts !== 1) throw new Error(`音の部品（AudioContext）が ${contexts} 個作られた（1つのはず）`)
     // 一度失敗したので、せっていでは「この端末では通知が出せません」と出る
@@ -570,8 +570,8 @@ try {
     await c.close()
   })
 
-  // 端末に保存できないブラウザ（#347）。Chrome で「すべての Cookie をブロック」にすると、localStorage・sessionStorage に
-  // 触れるだけで SecurityError になる。以前はこの例外で画面全体がエラーの画面になり、開けても はじめる で止まっていた。
+  // 端末に保存できないブラウザ。Chrome で「すべての Cookie をブロック」にすると、localStorage・sessionStorage に
+  // 触れるだけで SecurityError になる。この例外で画面全体がエラーの画面になったり、はじめる で止まったりしないかを見る。
   // 覚えておけないのは仕方ないので、ホームが開き、集中と休憩が使えることを見る
   await step('端末に保存できないブラウザでも、ホームが開き、25分たつと休憩になって、その回が数えられる（#347）', async () => {
     const c = await newContext()
@@ -638,9 +638,9 @@ try {
     await c.close()
   })
 
-  // 同じブラウザで別のアカウントに入ったとき（#340）。以前は前の人のタイマーが続きから動き、ずかんにも前の人の姿が並んでいた。
+  // 同じブラウザで別のアカウントに入ったとき。前の人のタイマーが続きから動いたり、ずかんに前の人の姿が並んだりしないかを見る。
   // デモの人（demo-user）とはちがう人が最後に入っていた端末にして開き、前の人の値が消えていることを見る。
-  // 同じ人が入り直したときに残ることは、上の「再読み込みしても残る（#347）」で見ている
+  // 同じ人が入り直したときに残ることは、上の「再読み込みしても残る」で見ている
   await step('前に別の人が入っていた端末では、前の人のタイマーとずかんが残っていない（#340）', async () => {
     const c = await newContext()
     await c.addInitScript(() => {

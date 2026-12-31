@@ -22,7 +22,7 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v7
-      # ビルド結果はコミットしない決まり（AGENTS.md）。1つでも入っていたら落とす（#190・#222 の再発防止）
+      # ビルド結果はコミットしない決まり（AGENTS.md）。1つでも入っていたら落とす
       - name: ビルド結果がリポジトリに入っていないか
         working-directory: .
         run: |
@@ -47,7 +47,7 @@ jobs:
         run: npm run build
       - name: ためし用ページのビルド（#184）
         run: npm run build:try
-      # 本物のページは検索に出し、ためし用ページだけ出さない（#359）。robots.txt もビルドに入っている
+      # 本物のページは検索に出し、ためし用ページだけ出さない。robots.txt もビルドに入っている
       - name: 検索に出す・出さないの印（#359）
         run: |
           ok=true
@@ -73,11 +73,11 @@ jobs:
       - name: フロント（npm audit）
         working-directory: frontend
         run: npm audit --omit=dev --audit-level=high
-      # 開発用の道具（vite・vitest など）も含めて見る。手元の開発サーバーがねらわれる穴があるので critical で落とす（#286）
+      # 開発用の道具（vite・vitest など）も含めて見る。手元の開発サーバーがねらわれる穴があるので critical で落とす
       - name: フロント・開発用も含む（npm audit）
         working-directory: frontend
         run: npm audit --audit-level=critical
-      # 本番の Docker（golang:1.27.5-alpine）と同じ、go.mod の版の Go で調べる（#224）
+      # 本番の Docker（golang:1.27.5-alpine）と同じ、go.mod の版の Go で調べる
       - uses: actions/setup-go@v6
         with:
           go-version-file: backend/go.mod
@@ -117,7 +117,7 @@ jobs:
       - name: 集中 → 休憩 → 話しかける → きせかえ・へや・ずかん・きろく・せってい
         working-directory: tools
         run: BASE_URL=http://localhost:4173 CSP_FILE=../backend/csp.txt node e2e.mjs
-      # 主な画面のアクセシビリティ（コントラスト・ボタンの名前など）を axe-core で調べる（#283）
+      # 主な画面のアクセシビリティ（コントラスト・ボタンの名前など）を axe-core で調べる
       # 流れのテストが落ちても、こちらは調べる（どちらの結果も1回で見られるように）
       - name: アクセシビリティ（serious・critical が0件）
         if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
@@ -161,7 +161,7 @@ jobs:
         run: go build ./...
       - name: go vet
         run: go vet ./...
-      # go vet より細かい見落とし（使っていない値・古い書き方など）を見る。12/29 時点で0件（#248）
+      # go vet より細かい見落とし（使っていない値・古い書き方など）を見る。12/29 時点で0件
       - name: staticcheck
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
       - name: gofmt チェック
@@ -172,7 +172,7 @@ jobs:
             echo "$unformatted"
             exit 1
           fi
-      # DB の読み書きには、リクエストの取り消しと時間の上限（context）を渡す（#313）。
+      # DB の読み書きには、リクエストの取り消しと時間の上限（context）を渡す。
       # context を受け取らない Query・QueryRow・Exec・Begin が1か所でもあれば落とす（テストは除く）
       - name: DB 呼び出しに context を渡しているか
         run: |
@@ -185,7 +185,7 @@ jobs:
       - name: テスト
         run: go test ./...
 
-  # Windows で開発する人の手元でも、同じテストが通るか（#336）。
+  # Windows で開発する人の手元でも、同じテストが通るか。
   # 本番と上の backend は Linux なので、パスの区切り（/ と \）のちがいはここでしか見つからない。
   # DB を使うテストは TEST_DATABASE_URL がないので飛ばされる
   backend-windows:
