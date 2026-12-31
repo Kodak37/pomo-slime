@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"pomodoro-slime/model"
+	"time"
 )
 
 func GetSlime(w http.ResponseWriter, r *http.Request) {
@@ -56,6 +57,30 @@ func PomodoroStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"startedAt": startedAt, "durationMin": durationMin})
+}
+
+// PomodoroCancel は、途中でやめた回の開始の記録を消す（#328）。
+// startedAt は、その画面で始めた回の開始時刻（POST /api/pomodoro/start の返事のまま）
+func PomodoroCancel(w http.ResponseWriter, r *http.Request) {
+	uid := GetUserID(r)
+	var body struct {
+		StartedAt string `json:"startedAt"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
+		return
+	}
+	startedAt, err := time.Parse(time.RFC3339Nano, body.StartedAt)
+	if err != nil {
+		writeErrorCode(w, http.StatusBadRequest, "invalid_input")
+		return
+	}
+	s, err := model.CancelPomodoro(r.Context(), uid, startedAt)
+	if err != nil {
+		writeError(w, r, err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, s)
 }
 
 // PomodoroComplete はポモドーロ完了の報酬を付与する。

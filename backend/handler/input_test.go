@@ -17,6 +17,7 @@ func TestBadInputIs400(t *testing.T) {
 	r.Post("/api/feedback", SendFeedback)
 	r.Put("/api/look", SetLook)
 	r.Post("/api/outfits/{id}/equip", EquipOutfit)
+	r.Post("/api/pomodoro/cancel", PomodoroCancel)
 
 	for _, c := range []struct{ method, path, body string }{
 		{http.MethodPost, "/api/feedback", `{"kind":"bug","message":"a\u0000b","page":"ホーム"}`},
@@ -25,6 +26,10 @@ func TestBadInputIs400(t *testing.T) {
 		{http.MethodPut, "/api/look", `{"body":1,"star":3000000000,"hat":0}`},
 		{http.MethodPut, "/api/look", `{"body":1,"star":0,"hat":3000000000}`},
 		{http.MethodPost, "/api/outfits/3000000000/equip", ``},
+		// やめた回の開始時刻がない・時刻の形でない（#328）
+		{http.MethodPost, "/api/pomodoro/cancel", ``},
+		{http.MethodPost, "/api/pomodoro/cancel", `{}`},
+		{http.MethodPost, "/api/pomodoro/cancel", `{"startedAt":"きのう"}`},
 	} {
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, httptest.NewRequest(c.method, c.path, strings.NewReader(c.body)))

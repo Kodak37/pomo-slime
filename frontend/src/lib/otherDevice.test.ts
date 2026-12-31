@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { runningElsewhere, restartedElsewhere, rememberStart, lastStart } from './otherDevice'
+import { runningElsewhere, restartedElsewhere, rememberStart, lastStart, ownStartToCancel } from './otherDevice'
 
 const T0 = Date.parse('2026-12-29T12:00:00.000Z')
 const iso = (ms: number) => new Date(ms).toISOString()
@@ -39,5 +39,16 @@ describe('rememberStart / lastStart', () => {
     expect(lastStart(store)).toBe(null)
     rememberStart(iso(T0), store)
     expect(lastStart(store)).toBe(iso(T0))
+  })
+})
+
+describe('ownStartToCancel（#328）', () => {
+  it('このブラウザで始めた回なら、覚えている開始時刻をそのまま返す', () => {
+    expect(ownStartToCancel('2026-12-29T12:00:00.000123Z', '2026-12-29T12:00:00.000123Z')).toBe('2026-12-29T12:00:00.000123Z')
+  })
+  it('ほかの端末で始めなおした回・進行中の回がない・始めた記録がないなら null', () => {
+    expect(ownStartToCancel(iso(T0 + 60_000), iso(T0))).toBeNull()
+    expect(ownStartToCancel(null, iso(T0))).toBeNull()
+    expect(ownStartToCancel(iso(T0), null)).toBeNull()
   })
 })

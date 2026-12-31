@@ -15,6 +15,8 @@ interface Props {
   onPomodoroComplete: (count: number, durationMin: number, endAt: number) => void
   /** 作業フェーズを最初から始めるとき（再開ではなく）に呼ぶ。サーバーに開始を記録する */
   onWorkStart?: (durationMin: number) => void
+  /** 作業フェーズの途中でリセットしたとき。サーバーの開始の記録を消し、休憩の残りでまた触れ合えるようにする（#328） */
+  onWorkCancel?: () => void
   pomodoroCount: number
   /** 今日（日本時間）の完了回数 */
   todayCount: number
@@ -92,7 +94,7 @@ function RestartConfirm({ onYes, onNo }: { onYes: () => void; onNo: () => void }
   )
 }
 
-export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange, startLabel, promise, isRunningElsewhere }: Props) {
+export function PomodoroTimer({ onPomodoroComplete, onWorkStart, onWorkCancel, pomodoroCount, todayCount, streak, onBreakStart, onRunningChange, startLabel, promise, isRunningElsewhere }: Props) {
   // 前回の状態があれば引き継ぐ。動いていたなら、閉じていた間も時間は進んでいる
   const [saved] = useState(loadTimer)
   const [durationMin, setDurationMin] = useState(saved?.durationMin ?? 25)
@@ -261,7 +263,12 @@ export function PomodoroTimer({ onPomodoroComplete, onWorkStart, pomodoroCount, 
     return () => io.disconnect()
   }, [])
 
-  function reset()  { playSE('tap'); setEndAt(null); setPhase('work'); setSeconds(workSec) }
+  function reset() {
+    playSE('tap')
+    // 作業の途中でやめたら、サーバーにも伝える（#328）。送るかどうかは App がサーバーの開始と比べて決める
+    if (phase === 'work') onWorkCancel?.()
+    setEndAt(null); setPhase('work'); setSeconds(workSec)
+  }
 
   // 設定ボタンは停止中の作業フェーズしか表示されないので、残り時間も一緒に更新してよい
   function changeDuration(delta: number) {

@@ -49,3 +49,13 @@ export function restartedElsewhere(serverStartedAt: string | null | undefined, l
   if (!serverStartedAt || !localStartedAt) return false
   return !sameTime(serverStartedAt, localStartedAt)
 }
+
+/**
+ * やめた（リセットした）回の開始を、サーバーで消してよいか（#328）。
+ * サーバーの進行中の回がこのブラウザで始めた回なら、その開始時刻（サーバーの返事の文字列のまま）を返す。
+ * ほかの端末で始めなおした回や、もう数えた・消した回なら null（送らない）
+ */
+export function ownStartToCancel(serverStartedAt: string | null | undefined, localStartedAt: string | null): string | null {
+  if (!serverStartedAt || !localStartedAt) return null
+  return sameTime(serverStartedAt, localStartedAt) ? localStartedAt : null
+}

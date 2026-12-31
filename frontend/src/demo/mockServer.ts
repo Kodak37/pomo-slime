@@ -222,6 +222,11 @@ function shownStreak(s: { streak: number; lastDoneAt: string | null; pomodoroSta
   return 0
 }
 
+// 返すスライム（サーバーの GetSlime と同じ）。次の集中を始めていたら触れ合えない（#328）
+function slimeOut(s: typeof state.slime) {
+  return { ...s, streak: shownStreak(s), petsLeft: s.pomodoroStartedAt ? 0 : s.petsLeft }
+}
+
 function route(method: string, path: string, body: Record<string, unknown>): Response {
   decay()
   const s = Object.assign(state.slime, { unlocks: unlocksFor(Math.floor(state.slime.focusMin / U)) })
@@ -229,7 +234,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   if (method === 'GET'  && path === '/api/config'  && failLoad('config')) return ok({ error: 'internal' }, 503)
   if (method === 'GET'  && path === '/api/slime'   && failLoad('slime'))  return ok({ error: 'internal' }, 503)
   if (method === 'GET'  && path === '/api/config')  return ok({ supabaseUrl: 'https://demo.invalid', supabaseKey: 'demo' })
-  if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); visitGuest(); return ok({ ...s, streak: shownStreak(s) }) }
+  if (method === 'GET'  && path === '/api/slime')   { if (!s.seenForms.includes(s.form)) s.seenForms.push(s.form); visitGuest(); return ok(slimeOut(s)) }
   if (method === 'GET'  && path === '/api/logs')    return ok(state.logs)
   if (method === 'GET'  && path === '/api/logs/summary') return ok(logSummary())
   if (method === 'GET'  && path === '/api/outfits') return ok(state.outfits)
@@ -259,7 +264,7 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
   }
   if (method === 'GET'  && path === '/api/room')    return ok({ theme: state.theme })
   if (method === 'PUT'  && path === '/api/room')    { state.theme = String(body.theme ?? 'warm'); return ok({ theme: state.theme }) }
-  if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok({ ...s, streak: shownStreak(s) }) }
+  if (method === 'PUT'  && path === '/api/slime/name') { s.name = String(body.name ?? s.name); return ok(slimeOut(s)) }
   // 数えられなかったときの状態コードは本物（backend/handler/errors.go）と同じ 409 にそろえる（#339）
   // 送信の失敗を試す（#205）。?fail=start: 始めがずっと失敗 / ?fail=done: 終わりがずっと失敗 /
   // ?fail=done-lost: 終わりの1回目はサーバーで数えたのに返事が届かない（送り直すと「開始記録がない」）
@@ -272,6 +277,16 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     startedElsewhere = false
     Object.assign(s, { pomodoroStartedAt: new Date().toISOString(), pomodoroPlannedMin: pendingDuration })
     return ok({ startedAt: s.pomodoroStartedAt, durationMin: pendingDuration })
+  }
+  // 途中でやめた回の開始を消す（#328）。本物と同じく、送られた開始時刻が今の回と同じときだけ
+  if (method === 'POST' && path === '/api/pomodoro/cancel') {
+    const at = Date.parse(String(body.startedAt ?? ''))
+    if (!Number.isFinite(at)) return ok({ error: 'invalid_input' }, 400)
+    if (s.pomodoroStartedAt && Date.parse(s.pomodoroStartedAt) === at) {
+      setStarted(null)
+      Object.assign(s, { pomodoroStartedAt: null, pomodoroPlannedMin: null })
+    }
+    return ok(slimeOut(s))
   }
   // ほかの端末で始めなおされたあとに、こちらの回が終わった（#242）。本物のサーバーは開始からの時間で断る
   if (method === 'POST' && path === '/api/pomodoro/done' && startedElsewhere && s.pomodoroStartedAt && s.pomodoroPlannedMin
@@ -293,10 +308,10 @@ function route(method: string, path: string, body: Record<string, unknown>): Res
     // 時刻は new Date()（ためし用ページでは早送りした時計）で作り、きろくの「今日」の判定とそろえる
     state.logs.unshift({ id: Math.max(0, ...state.logs.map(l => l.id)) + 1, durationMin: pendingDuration, coinsEarned: 10, completedAt: new Date().toISOString(), care: pendingCare as typeof state.logs[number]['care'] })
     if (failParam === 'done-lost' && !doneLost) { doneLost = true; return ok({ error: 'internal' }, 503) }
-    return ok({ ...s, streak: shownStreak(s) }) }
+    return ok(slimeOut(s)) }
   if (method === 'POST' && path === '/api/pet') {
-    if (s.petsLeft <= 0) return ok({ error: 'pet_not_now' }, 409)
-    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); touch(); return ok({ ...s, streak: shownStreak(s) })
+    if (s.petsLeft <= 0 || s.pomodoroStartedAt) return ok({ error: 'pet_not_now' }, 409)
+    s.petsLeft -= 1; s.mood = clamp(s.mood + 3); s.form = calcForm(s.hunger, s.mood, s.growth); touch(); return ok(slimeOut(s))
   }
   if (method === 'POST' && (m = path.match(/^\/api\/outfits\/(\d+)\/equip$/))) {
     const id = Number(m[1])
