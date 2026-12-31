@@ -125,7 +125,8 @@ var (
 // 足す列（#329 で表にした。もとは ALTER TABLE ... ADD COLUMN IF NOT EXISTS を毎回流していた）。
 // 列を足すだけで、既存のデータは変えない。ここに足すと、無い DB にだけ足される
 var migrateColumns = []struct{ table, name, def string }{
-	// ミニゲーム報酬のクールダウン判定に使う最終請求時刻
+	// もとはミニゲームのごほうびの間をあける時刻。ミニゲームは 2026-12-24 にやめ、いまはどこからも読み書きしない（#305）。
+	// 本番の DB に列が残っているので、落とすかは持ち主が決める。それまで、新しい DB にも同じ列を作っておく
 	{"slimes", "last_minigame_at", "TIMESTAMPTZ"},
 	// 進行中のポモドーロ（サーバーが開始時刻と設定時間を覚えておき、完了時に経過を確かめる）
 	{"slimes", "pomodoro_started_at", "TIMESTAMPTZ"},

@@ -100,40 +100,6 @@ body {
   z-index: 0;
 }
 
-/* ─── ピクセル窓（右上固定） ─── */
-.pixel-window {
-  position: fixed;
-  top: 28px;
-  right: 32px;
-  width: 88px;
-  height: 72px;
-  background: #05101e;
-  border: 4px solid var(--bg-base);
-  box-shadow:
-    inset 0 0 14px rgba(100,160,255,0.18),
-    0 0 20px rgba(255,180,80,0.15),
-    4px 4px 0 #000;
-  z-index: 1;
-  overflow: hidden;
-}
-.pixel-window::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(var(--bg-base) 0, var(--bg-base) 100%) 50%/4px 100% no-repeat,
-    linear-gradient(var(--bg-base) 0, var(--bg-base) 100%) 0 50%/100% 4px no-repeat;
-}
-.pixel-window::after {
-  content: '';
-  position: absolute;
-  top: 10px; right: 12px;
-  width: 14px; height: 14px;
-  background: #fffde0;
-  border-radius: 50%;
-  box-shadow: 0 0 8px #fffde0;
-}
-
 /* ─── ピクセルパネル ─── */
 .pixel-box {
   background: var(--panel);
