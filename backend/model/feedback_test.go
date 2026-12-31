@@ -74,3 +74,43 @@ func TestFeedback(t *testing.T) {
 		t.Fatalf("ない番号は sql.ErrNoRows のはず: %v", err)
 	}
 }
+
+// DB に入らない文字（#326）: 本文・page の NUL は 400 になる ErrInvalidFeedback で断り、
+// User-Agent の読めないバイトと NUL は落として保存する（前はどれも DB に断られて 500 internal だった）
+func TestFeedbackBadBytes(t *testing.T) {
+	setupDB(t)
+	uid := newTestUser(t)
+	ctx := context.Background()
+
+	if err := SendFeedback(ctx, uid, "bug", "a\x00b", "", ""); err != ErrInvalidFeedback {
+		t.Fatalf("本文の NUL は ErrInvalidFeedback のはず: %v", err)
+	}
+	if err := SendFeedback(ctx, uid, "bug", "ふつうの本文", "ホー\x00ム", ""); err != ErrInvalidFeedback {
+		t.Fatalf("page の NUL は ErrInvalidFeedback のはず: %v", err)
+	}
+	if err := SendFeedback(ctx, uid, "bug", "端末の情報がこわれている", "ホーム", "Mozilla\xff\xfe/5.0\x00 (test)"); err != nil {
+		t.Fatalf("User-Agent が読めなくても送れるはず: %v", err)
+	}
+	var ua string
+	if err := db.DB.QueryRow(`SELECT user_agent FROM feedback WHERE user_id = $1`, uid).Scan(&ua); err != nil {
+		t.Fatal(err)
+	}
+	if ua != "Mozilla/5.0 (test)" {
+		t.Fatalf("読めないバイトと NUL を落として保存するはず: %q", ua)
+	}
+}
+
+// cleanUserAgent は DB を使わずに確かめられる。300 文字に切るのは、落としたあと
+func TestCleanUserAgent(t *testing.T) {
+	for in, want := range map[string]string{
+		"Mozilla/5.0":            "Mozilla/5.0",
+		"a\xffb":                 "ab",
+		"a\x00b":                 "ab",
+		"日本語\xe3\x81":            "日本語", // 途中で切れた UTF-8
+		strings.Repeat("あ", 301): strings.Repeat("あ", 300),
+	} {
+		if got := cleanUserAgent(in); got != want {
+			t.Errorf("cleanUserAgent(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
