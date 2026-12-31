@@ -152,7 +152,7 @@ cd backend && TEST_DATABASE_URL="postgres://...?sslmode=disable" go test ./...  
 
 ## 開発の進め方
 
-`feature/xxx` → `dev` → `main` の順に進めます。main への push で Render が自動デプロイします。作業ルールは [CLAUDE.md](CLAUDE.md) にあります。
+`fix/xxx`・`feat/xxx` → `dev` → `main` の順に進めます。main への push で Render が自動デプロイします。作業の決まりは [AGENTS.md](AGENTS.md) にあります（Claude Code は `CLAUDE.md` から読み込みます）。
 
 ## ライセンス
 

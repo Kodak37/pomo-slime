@@ -1,5 +1,5 @@
 # main に push されたら、Render の本番に新しい版が出て正常に動いているかを確かめる。
-# 失敗するとこのワークフローが赤くなる。そのときは revert する（CLAUDE.md「作業ルール」）
+# 失敗するとこのワークフローが赤くなる。そのときは revert する（AGENTS.md「進め方」）
 name: Deploy check
 
 on:
