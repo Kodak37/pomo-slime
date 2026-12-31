@@ -46,8 +46,7 @@ func focusFeed(durationMin int) int {
 type Slime struct {
 	ID             string      `json:"id"`
 	Name           string      `json:"name"`
-	Hunger         int         `json:"hunger"` // 取得した時点（UpdatedAt）の空腹度
-	Coins          int         `json:"coins"`
+	Hunger         int         `json:"hunger"`        // 取得した時点（UpdatedAt）の空腹度
 	PomodoroCount  int         `json:"pomodoroCount"` // 累計の完了回数
 	TodayCount     int         `json:"todayCount"`    // 今日（日本時間）の完了回数（表示用）
 	TodayMin       int         `json:"todayMin"`      // 今日（日本時間）に集中した分。おきゃくさんはこれで決まる（#265）
@@ -144,7 +143,7 @@ const todaySQL = `LEFT JOIN LATERAL (
 
 func GetSlime(ctx context.Context, userID string) (*Slime, error) {
 	row := db.DB.QueryRowContext(ctx, `
-		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW(),
+		SELECT user_id, name, `+effectiveHungerSQL+`, pomodoro_count, happiness_bonus, NOW(),
 			`+moodSQL+`, weight, care_food, care_play, care_train,
 			COALESCE((SELECT care FROM pomodoro_logs l WHERE l.user_id = s.user_id AND care IS NOT NULL ORDER BY completed_at DESC LIMIT 1), 'food'),
 			-- 集中を終えてから petWindowMin 分の間で、次の集中を始めていないときだけ触れ合える（#328）
@@ -166,7 +165,7 @@ func GetSlime(ctx context.Context, userID string) (*Slime, error) {
 	var seen, seenGuests string
 	var startedAt sql.NullTime
 	var plannedMin sql.NullInt64
-	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.Coins, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
+	if err := row.Scan(&s.ID, &s.Name, &s.Hunger, &s.PomodoroCount, &s.HappinessBonus, &s.UpdatedAt,
 		&s.Mood, &s.Weight, &s.Care.Food, &s.Care.Play, &s.Care.Train, &s.LastCare, &s.PetsLeft,
 		&s.TodayCount, &s.TodayMin, &s.FocusMin, &s.Streak, &s.LastDoneAt, &seen, &seenGuests, &s.Week.Food, &s.Week.Play, &s.Week.Train,
 		&s.WeekMin.Food, &s.WeekMin.Play, &s.WeekMin.Train, &startedAt, &plannedMin); err != nil {
@@ -231,42 +230,6 @@ func nextStreak(prevStreak int, lastCompleted, startedAt time.Time) int {
 	return prevStreak + 1
 }
 
-// streakBonus は連続回数による基本コインの上乗せ。2回目から+2ずつ、最大+10。
-func streakBonus(streak int) int {
-	b := (streak - 1) * 2
-	if b < 0 {
-		return 0
-	}
-	if b > 10 {
-		return 10
-	}
-	return b
-}
-
-// pomodoroReward は報酬コインを算出する純粋関数。
-// 報酬に効く streak / happinessBonus はサーバー保持の値を渡すこと。
-// 以前は累計回数（一度もリセットされない）で基本コインが増えていたため、
-// 画面の「3回以上続けるとボーナス」と実際の計算が一致していなかった。
-func pomodoroReward(streak, durationMin, happinessBonus int) int {
-	base := 10 + streakBonus(streak)
-	deviation := durationMin - 25
-	if deviation < 0 {
-		deviation = -deviation
-	}
-	penaltyPct := deviation * 4
-	if penaltyPct > 80 {
-		penaltyPct = 80
-	}
-	coins := base * (100 - penaltyPct) / 100
-	if coins < 1 {
-		coins = 1
-	}
-	if happinessBonus > 0 {
-		coins = coins + (coins*happinessBonus)/20
-	}
-	return coins
-}
-
 // StartPomodoro はポモドーロの開始をサーバーに記録する。
 // 完了の請求はこの記録から設定時間が経っていないと通らない。
 // すでに進行中でも上書きする（リセットしてやり直したときなど）。
@@ -326,33 +289,34 @@ func canComplete(startedAt sql.NullTime, plannedMin sql.NullInt64, now time.Time
 	return nil
 }
 
-// AddPomodoroCoins はポモドーロ完了報酬を付与する。
-// 報酬計算に使う pomodoro_count / happiness_bonus はサーバー保持の値のみを信用し、
-// レートリミット判定・コイン加算・ログ挿入を1トランザクションで原子的に行う。
-func AddPomodoroCoins(ctx context.Context, userID string) (*Slime, error) {
+// CompletePomodoro は、最後まで集中した回を数え、選んでいた世話をする。
+// 開始の記録・連続の数はサーバーが持っている値だけを信用し、
+// 終えてよいかの判定・世話・記録の追加を1トランザクションで行う。
+// コインは 2026-12-24 にやめたので、計算も保存もしない（#304）。
+func CompletePomodoro(ctx context.Context, userID string) (*Slime, error) {
 	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 
-	// 報酬に効く数値・開始記録はクライアントではなくサーバーのslimesから取得する。
+	// 連続の数・開始記録はクライアントではなくサーバーのslimesから取得する。
 	// FOR UPDATE でこのユーザーの行をロックし、同じユーザーの同時リクエストを直列化する。
-	// （ロックなしだと、2リクエストが同時に判定を通り、二重に付与される）
-	var prevStreak, happinessBonus, hunger, mood, weight int
+	// （ロックなしだと、2リクエストが同時に判定を通り、二重に数えられる）
+	var prevStreak, hunger, mood, weight int
 	var startedAt sql.NullTime
 	var now time.Time
 	var plannedMin sql.NullInt64
 	var care sql.NullString
 	if err := tx.QueryRowContext(ctx, `
-		SELECT pomodoro_streak, happiness_bonus, pomodoro_started_at, pomodoro_planned_min, pomodoro_care,
+		SELECT pomodoro_streak, pomodoro_started_at, pomodoro_planned_min, pomodoro_care,
 			`+effectiveHungerSQL+`, `+moodSQL+`, weight, NOW()
 		FROM slimes WHERE user_id = $1 FOR UPDATE
-	`, userID).Scan(&prevStreak, &happinessBonus, &startedAt, &plannedMin, &care, &hunger, &mood, &weight, &now); err != nil {
+	`, userID).Scan(&prevStreak, &startedAt, &plannedMin, &care, &hunger, &mood, &weight, &now); err != nil {
 		return nil, err
 	}
 
-	// 開始済みで、設定時間が実際に経っているときだけ報酬を出す。
+	// 開始済みで、設定時間が実際に経っているときだけ数える。
 	// 以前は「前回から15分空いていればOK」だけだったので、タイマーを回さずAPIを叩くだけで稼げた。
 	// 開始は DB の時計（StartPomodoro の NOW()）で記録しているので、今の時刻も DB の時計で比べる。
 	// サーバーの時計（time.Now()）と比べると、2つのずれの分だけ判定がずれていた（#343）
@@ -370,8 +334,6 @@ func AddPomodoroCoins(ctx context.Context, userID string) (*Slime, error) {
 	}
 	streak := nextStreak(prevStreak, lastCompleted.Time, startedAt.Time)
 
-	coins := pomodoroReward(streak, durationMin, happinessBonus)
-
 	// 選んでいた世話をする（2026-12-24 23時の見直し）。以前の版の画面から始めた回は、ごはんにする
 	careKind := care.String
 	if !validCare(careKind) {
@@ -381,21 +343,23 @@ func AddPomodoroCoins(ctx context.Context, userID string) (*Slime, error) {
 	result := &CareResult{Care: careKind, Hunger: nh - hunger, Mood: nm - mood, Weight: nw - weight}
 
 	if _, err := tx.ExecContext(ctx, `
-		UPDATE slimes SET coins = coins + $1, pomodoro_count = pomodoro_count + 1, pomodoro_streak = $2,
+		UPDATE slimes SET pomodoro_count = pomodoro_count + 1, pomodoro_streak = $1,
 			pomodoro_started_at = NULL, pomodoro_planned_min = NULL, pomodoro_care = NULL, updated_at = NOW(),
-			hunger = $4, hunger_updated_at = NOW(), mood = $5, mood_updated_at = NOW(), weight = $6,
-			care_food  = care_food  + CASE WHEN $7 = 'food'  THEN 1 ELSE 0 END,
-			care_play  = care_play  + CASE WHEN $7 = 'play'  THEN 1 ELSE 0 END,
-			care_train = care_train + CASE WHEN $7 = 'train' THEN 1 ELSE 0 END,
+			hunger = $3, hunger_updated_at = NOW(), mood = $4, mood_updated_at = NOW(), weight = $5,
+			care_food  = care_food  + CASE WHEN $6 = 'food'  THEN 1 ELSE 0 END,
+			care_play  = care_play  + CASE WHEN $6 = 'play'  THEN 1 ELSE 0 END,
+			care_train = care_train + CASE WHEN $6 = 'train' THEN 1 ELSE 0 END,
 			pets_since_done = 0,
-			focus_min = `+focusMinSQL+` + $8
-		WHERE user_id = $3
-	`, coins, streak, userID, nh, nm, nw, careKind, ClampDuration(durationMin)); err != nil {
+			focus_min = `+focusMinSQL+` + $7
+		WHERE user_id = $2
+	`, streak, userID, nh, nm, nw, careKind, ClampDuration(durationMin)); err != nil {
 		return nil, err
 	}
+	// coins_earned の列は前のデータのために残している（docs/VISION.md「DBから消さない」）。
+	// NOT NULL なので、コインをやめたあとの回は 0 を入れる（#304）
 	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO pomodoro_logs (user_id, duration_min, coins_earned, care) VALUES ($1, $2, $3, $4)
-	`, userID, durationMin, coins, careKind); err != nil {
+		INSERT INTO pomodoro_logs (user_id, duration_min, coins_earned, care) VALUES ($1, $2, 0, $3)
+	`, userID, durationMin, careKind); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {

@@ -38,21 +38,21 @@ func TestPomodoroNeedsStartAndTime(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
 
-	if _, err := AddPomodoroCoins(context.Background(), uid); err != ErrNotStarted {
+	if _, err := CompletePomodoro(context.Background(), uid); err != ErrNotStarted {
 		t.Fatalf("開始なし: err = %v, want ErrNotStarted", err)
 	}
 	if _, _, err := StartPomodoro(context.Background(), uid, 25, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := AddPomodoroCoins(context.Background(), uid); err != ErrTooEarly {
+	if _, err := CompletePomodoro(context.Background(), uid); err != ErrTooEarly {
 		t.Fatalf("開始直後: err = %v, want ErrTooEarly", err)
 	}
 	startedLongAgo(t, uid, 25)
-	if _, err := AddPomodoroCoins(context.Background(), uid); err != nil {
+	if _, err := CompletePomodoro(context.Background(), uid); err != nil {
 		t.Fatalf("25分後: err = %v", err)
 	}
 	// 1回完了したら開始記録は消える（同じ開始で2回もらえない）
-	if _, err := AddPomodoroCoins(context.Background(), uid); err != ErrNotStarted {
+	if _, err := CompletePomodoro(context.Background(), uid); err != ErrNotStarted {
 		t.Fatalf("2回目: err = %v, want ErrNotStarted", err)
 	}
 }
@@ -70,22 +70,34 @@ func TestStreakAndTodayCount(t *testing.T) {
 	uid := newTestUser(t)
 
 	startedLongAgo(t, uid, 25)
-	s, err := AddPomodoroCoins(context.Background(), uid)
+	s, err := CompletePomodoro(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Coins != 10 || s.Streak != 1 || s.TodayCount != 1 {
-		t.Fatalf("1回目: coins=%d streak=%d today=%d, want 10/1/1", s.Coins, s.Streak, s.TodayCount)
+	if s.Streak != 1 || s.TodayCount != 1 {
+		t.Fatalf("1回目: streak=%d today=%d, want 1/1", s.Streak, s.TodayCount)
 	}
 
-	// 休憩後すぐ次を始めた扱い → 連続2回目で +2
+	// 休憩後すぐ次を始めた扱い → 連続2回目
 	startedLongAgo(t, uid, 25)
-	s, err = AddPomodoroCoins(context.Background(), uid)
+	s, err = CompletePomodoro(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Coins != 10+12 || s.Streak != 2 || s.TodayCount != 2 {
-		t.Fatalf("2回目: coins=%d streak=%d today=%d, want 22/2/2", s.Coins, s.Streak, s.TodayCount)
+	if s.Streak != 2 || s.TodayCount != 2 {
+		t.Fatalf("2回目: streak=%d today=%d, want 2/2", s.Streak, s.TodayCount)
+	}
+
+	// コインはやめたので、集中を終えても slimes.coins は増えず、記録の coins_earned は 0（#304）
+	var coins, earned int
+	if err := db.DB.QueryRow(`SELECT coins FROM slimes WHERE user_id = $1`, uid).Scan(&coins); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.DB.QueryRow(`SELECT COALESCE(SUM(coins_earned), 0) FROM pomodoro_logs WHERE user_id = $1`, uid).Scan(&earned); err != nil {
+		t.Fatal(err)
+	}
+	if coins != 0 || earned != 0 {
+		t.Fatalf("coins=%d coins_earned の合計=%d, want 0/0", coins, earned)
 	}
 
 	// 最後の完了から1時間たつと、連続は途切れて表示上は0
@@ -114,7 +126,7 @@ func TestStreakShownWhileFocusingAfterBreak(t *testing.T) {
 
 	for i := 0; i < 2; i++ {
 		startedLongAgo(t, uid, 25)
-		if _, err := AddPomodoroCoins(context.Background(), uid); err != nil {
+		if _, err := CompletePomodoro(context.Background(), uid); err != nil {
 			t.Fatal(err)
 		}
 	}

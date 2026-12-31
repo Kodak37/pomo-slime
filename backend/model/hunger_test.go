@@ -49,7 +49,7 @@ func TestCompletingPomodoroFeedsSlime(t *testing.T) {
 	setHunger(t, uid, 80, "1 day") // 今は30
 	startedLongAgo(t, uid, 25)
 
-	s, err := AddPomodoroCoins(context.Background(), uid)
+	s, err := CompletePomodoro(context.Background(), uid)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestCompletingPomodoroFeedsSlime(t *testing.T) {
 
 	setHunger(t, uid, 90, "0 seconds")
 	startedLongAgo(t, uid, 25)
-	if s, err = AddPomodoroCoins(context.Background(), uid); err != nil {
+	if s, err = CompletePomodoro(context.Background(), uid); err != nil {
 		t.Fatal(err)
 	}
 	if s.Hunger != 100 {

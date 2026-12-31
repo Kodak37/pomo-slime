@@ -76,17 +76,17 @@ func concurrently(n int, f func() error) int {
 	return ok
 }
 
-func TestPomodoroRewardIsGrantedOnceUnderConcurrency(t *testing.T) {
+func TestPomodoroIsCountedOnceUnderConcurrency(t *testing.T) {
 	setupDB(t)
 	uid := newTestUser(t)
 
 	startedLongAgo(t, uid, 25)
-	ok := concurrently(10, func() error { _, err := AddPomodoroCoins(context.Background(), uid); return err })
+	ok := concurrently(10, func() error { _, err := CompletePomodoro(context.Background(), uid); return err })
 	if ok != 1 {
 		t.Fatalf("成功回数 = %d, want 1", ok)
 	}
 	s, _ := GetSlime(context.Background(), uid)
-	if s.Coins != 10 || s.PomodoroCount != 1 {
-		t.Fatalf("coins=%d count=%d, want 10 / 1", s.Coins, s.PomodoroCount)
+	if s.PomodoroCount != 1 || s.TodayCount != 1 {
+		t.Fatalf("count=%d today=%d, want 1 / 1", s.PomodoroCount, s.TodayCount)
 	}
 }
