@@ -68,8 +68,14 @@ func cleanUserAgent(ua string) string {
 	return cut(ua, 300)
 }
 
+// feedbackLockClass は、ひとことの連投判定に使う advisory lock の1つ目の鍵（ほかの用途の鍵とぶつからないための印）
+const feedbackLockClass = 154
+
 // SendFeedback は感想・不具合を保存する。連投の判定と保存は1つのトランザクションで行い、
-// 同じ人の同時の送信は slimes の行のロックで順番にする（同時に送って上限をすり抜けないように）
+// 同じ人の同時の送信は、ユーザーごとの advisory lock（pg_advisory_xact_lock）で順番にする（同時に送って上限をすり抜けないように）。
+// 前は slimes の行を FOR UPDATE でロックしていたが、まだスライムを開いていない人は行がなく、何もロックされずに
+// 5件を超えて保存されることがあった（#333）。advisory lock は行がなくても効き、トランザクションが終わると外れる。
+// 鍵の2つ目は user_id の hashtext。ちがう人の鍵がたまたま同じになっても、その2人の送信が順番になるだけ
 func SendFeedback(ctx context.Context, userID, kind, message, page, userAgent string) error {
 	msg, err := validFeedback(kind, message, page)
 	if err != nil {
@@ -80,7 +86,7 @@ func SendFeedback(ctx context.Context, userID, kind, message, page, userAgent st
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `SELECT 1 FROM slimes WHERE user_id = $1 FOR UPDATE`, userID); err != nil {
+	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, feedbackLockClass, userID); err != nil {
 		return err
 	}
 	var hour, day int
