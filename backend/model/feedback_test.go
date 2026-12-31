@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"pomodoro-slime/db"
 )
@@ -111,6 +113,42 @@ func TestCleanUserAgent(t *testing.T) {
 	} {
 		if got := cleanUserAgent(in); got != want {
 			t.Errorf("cleanUserAgent(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// 同時に送っても連投の上限（1時間に5件）を超えない（#333）。
+// スライムを開いたことがある人（slimes に行がある）と、まだ開いていない人（行がない）の両方で確かめる。
+// 前は slimes の行のロックで順番にしていたので、行がない人は6〜8件保存されることがあった
+func TestFeedbackLimitUnderConcurrency(t *testing.T) {
+	setupDB(t)
+	ctx := context.Background()
+	countRows := func(table, uid string) int {
+		t.Helper()
+		var n int
+		if err := db.DB.QueryRow(`SELECT COUNT(*) FROM `+table+` WHERE user_id = $1`, uid).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	for _, hasSlime := range []bool{true, false} {
+		// 1回だと重ならないこともあるので、何人かで試す
+		for i := 0; i < 5; i++ {
+			var uid string
+			if hasSlime {
+				uid = newTestUser(t)
+			} else {
+				uid = fmt.Sprintf("test-noslime-%d", time.Now().UnixNano())
+			}
+			t.Cleanup(func() { db.DB.Exec(`DELETE FROM feedback WHERE user_id = $1`, uid) })
+
+			ok := concurrently(12, func() error { return SendFeedback(ctx, uid, "other", "同時に送る", "", "") })
+			if n := countRows("feedback", uid); ok != feedbackPerHour || n != feedbackPerHour {
+				t.Fatalf("slimes の行あり=%v: 12件同時に送って 成功=%d 保存=%d, want %d", hasSlime, ok, n, feedbackPerHour)
+			}
+			if got := countRows("slimes", uid) == 1; got != hasSlime {
+				t.Fatalf("slimes の行あり=%v のはずが %v", hasSlime, got)
+			}
 		}
 	}
 }
