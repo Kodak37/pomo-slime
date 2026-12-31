@@ -64,6 +64,12 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - 本番用は high、開発用も含めると critical で CI が落ちる。開発用の穴は手元の `npm run dev` やテストのサーバーがねらわれる種類なので、本番に入らないからと放っておかない（#286）
 - vitest 5 からは node の型が自動で入らない。テストで `node:fs` などを使うときは、ファイルの頭に `/// <reference types="node" />` を書く（#286）
 
+## フロントの依存の版（#290）
+
+- 道具は小さくこまめに上げる。古い版にとどまるほど、穴が見つかったときに一度に大きく上げることになり、壊れたときに原因が分かりにくい（#286 では vitest を 3 → 5 に、メジャーを2つ飛ばした）
+- `package.json` の下限（`^8.4.6` の `8.4.6`）は、lock に入っている版にそろえる。下限が古いままだと、穴のある古い版でも「合っている」ことになる
+- `@types/node` のメジャーは、実際に動かす Node（`Dockerfile` と CI の `node-version`、いまは 24）に合わせる。型だけ上げると、Node 24 に無い API を使っても型チェックを通ってしまう。上げるときは Node そのものと同じ PR で上げる（Go の版をそろえた #224 と同じ考え方）。`ncu -u` でまちがえて上げないよう、`frontend/.ncurc.json` の `reject` で外している
+
 ## Go の版
 
 - `backend/go.mod` の `go`・`Dockerfile` の `golang:…-alpine`・CI（backend と audit。どちらも go.mod を読む）は同じ版にする。上げるときは go.mod と Dockerfile を同じ PR で変える
