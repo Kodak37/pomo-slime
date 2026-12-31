@@ -78,6 +78,8 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - DB を使う `model` の関数は最初の引数に `ctx context.Context` を受け取り、`QueryContext`・`QueryRowContext`・`ExecContext`・`BeginTx(ctx, nil)` で呼ぶ。ハンドラーは `r.Context()` を渡し、エラーは `writeError(w, r, err)` で返す（#313）。`context` を受け取らない呼び出しがあると CI の backend が落とす
   - `/api/` のリクエストには10秒の上限がつく（`middleware.go` の `apiDeadline`）。読むだけ（GET）は画面を閉じたら止まり、書く（POST・PUT）は画面を閉じても上限まで続ける。電波が切れても世話やごほうびが消えないようにするため
   - 起動時のテーブル作り・移行は60秒まで（`db.setupTimeout`）
+- 起動時の移行（`backend/db/db.go` の `migrate`）は、足りない列・索引・制約だけを流す（#329）。新しい列は `migrateColumns`、索引は `migrateIndexes`、制約は `migrateConstraints` に1行足す。`ALTER TABLE` や `CREATE INDEX` を、`IF NOT EXISTS` だからと毎回流す形に戻さない。1文ごとにロックの待ちは3秒まで（`ddlLockTimeout`）、取れなければ間をおいて5回まで流し直し、だめなら起動しない（Render は前の版を動かしたまま）
+  - 失敗例（#329）: 列がそろっていても毎回 `ALTER TABLE slimes` を流していたので、`slimes` の行を持ったまま開いたトランザクションがあると、デプロイのたびに表全体のロック待ちに入り、その後ろでほかの人の `GET /api/slime` まで止まっていた
 - サーバーの起動と止め方は `backend/server.go` の `runServer`。SIGTERM（Render の再デプロイ）を受けたら新しい接続を止め、処理中のリクエストの返事が返るまで最大20秒（`shutdownGrace`）待ってから main を終える（#323）。待ちは `/api/` の上限（10秒）より長く、Render が SIGTERM のあと待ってくれる30秒より短くする（#324、`TestShutdownGraceFitsRender`）。`ListenAndServe` を直接呼んで、`Shutdown` を別の goroutine に任せる形に戻さない
   - 失敗例（#323）: `Shutdown` を呼ぶと `ListenAndServe` がすぐ戻るので、`Shutdown` が待っている途中で main が終わり、デプロイの瞬間の完了の送信が約1msで切れていた
 - ログインの鍵（Supabase の JWKS）は起動のとき `handler.InitAuth` が取る（#324）。`SUPABASE_URL` が空・形がおかしいときは起動しない。形は正しいのに取れないときは起動はして、裏で15秒ごとに取り直す。そのあいだ `/api/health` は 503 `auth_keys_missing`、ログインの要る API は 503 `auth_unavailable`（401 にすると画面が「ログインし直して」と出す）。`keyfunc.NewDefault` に戻さない（最初の取得の失敗を黙って見のがし、鍵0個のまま動く）
