@@ -2,7 +2,8 @@
 FROM node:24-alpine AS frontend-build
 WORKDIR /app
 COPY frontend/package*.json frontend/
-RUN cd frontend && npm install
+# CI と同じく npm ci で入れる。package-lock.json と package.json がずれていたら、ここで止まる（#341）
+RUN cd frontend && npm ci
 COPY frontend/ frontend/
 # ためし用ページ（/try、#184）も一緒に作る。仮のデータだけで動き、サーバーのAPIは使わない
 RUN cd frontend && npm run build && npm run build:try

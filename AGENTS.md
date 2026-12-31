@@ -86,6 +86,8 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   - 失敗例（#324）: 未ログインの 401 は鍵がなくても返るので、本番確認の「/api/slime が 401」では鍵がないことに気づけなかった。ログインが動くかは health で見る
 - 集中の開始・「今日」の分は DB の時計（`NOW()`）で記録している。それと比べる「今」も、同じ SQL で `NOW()` を一緒に読んで使い、`time.Now()`（サーバーの時計）を混ぜない（#343）。`model/slime.go`・`model/guest.go` で `time.Now` を呼ぶと `TestModelUsesDBClock` が落とす
   - 失敗例（#343）: 開始は DB の時計、終える判定はサーバーの時計だったので、2つがずれると最後まで集中しても数えられない・早く終えられることがあった
+- 日の区切り（「今日」・連続・週・月）は、サーバーもきろくの画面も日本時間にそろえる（#344）。フロントで日を区切るときは `frontend/src/lib/logStats.ts` の `dayKey`・`jstStartOfDay`・`periodStart` を使い、`getDate()`・`setHours(0, 0, 0, 0)` で端末の日付を使わない。時間帯・曜日のグラフと時刻の表示だけは本人の生活の時刻なので端末の時刻のまま
+  - 失敗例（#344）: きろくだけ端末の日付で区切っていたので、日本の外ではタイマーの「今日1回」ときろくの今日のマス「3回」が食いちがっていた
 - 人が送る文字列・数は、DB に入れる前に「DB に入る形か」を確かめて 400 `invalid_input` で断る（#326）。PostgreSQL の文字列には NUL（`\u0000`）が入らない。`id` の列は INTEGER（32ビット）なので、それより大きい数も断る（URL の `{id}` は `pathID` が見る）。本人が打たないもの（User-Agent など）は断らず、`strings.ToValidUTF8` などで直して保存する
   - 失敗例（#326）: ひとことの本文に NUL、見た目の id に 3000000000 を送ると、DB に断られて 500 internal になり、ログに「内部エラー」と残っていた
 - 同じ人の同時のリクエストを順番にするロックは、行がまだない人にも効くものにする（#333）。`SELECT ... FOR UPDATE` は返った行しかロックしないので、行がない人には何も効かない。そういうときはユーザーごとの advisory lock（`pg_advisory_xact_lock(種類の番号, hashtext(user_id))`、トランザクションの終わりで外れる）を使う。同時のテストは `concurrently`（`model/concurrency_test.go`）で、行がある人とない人の両方を確かめる
