@@ -4,6 +4,7 @@ package model
 // コインで買う仕組みをやめ、「実際に集中した量」だけで解放する。サーバーが数えるので、ごまかせない。
 // 数は「25分で1回分」（unlockUnits、#265）。以前は5分でも1回だったので、短く刻むほど早く増えた。
 // id はそれぞれ furniture_catalog / outfits の id、テーマはフロントの THEMES の id と揃える。
+// フロントの lib/unlocks.ts と同じ表かは frontend/src/sharedRules.test.ts が見る（#331）。片方だけ変えると CI が落ちる。
 
 type unlockRule struct {
 	At   int    // この回数に達したら解放

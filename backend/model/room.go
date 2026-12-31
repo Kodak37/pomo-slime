@@ -14,8 +14,16 @@ var ErrUnknownTheme = errors.New("unknown theme")
 // ErrLocked は、集中した回数がまだ足りず解放されていないものを選ぼうとしたことを表す。
 var ErrLocked = errors.New("locked")
 
-// roomThemes はフロントの RoomSettings.tsx の THEMES と揃える。
-var roomThemes = map[string]bool{"warm": true, "forest": true, "ocean": true, "sakura": true, "night": true}
+// knownTheme は、そういう部屋テーマがあるか。テーマの一覧は unlocks.go の themeUnlocks の1か所だけに置く（#331）。
+// フロントの RoomSettings.tsx の THEMES と同じかは、frontend/src/sharedRules.test.ts が見る
+func knownTheme(key string) bool {
+	for _, r := range themeUnlocks {
+		if r.Key == key {
+			return true
+		}
+	}
+	return false
+}
 
 type RoomSettings struct {
 	Theme string `json:"theme"`
@@ -36,7 +44,7 @@ func GetRoomSettings(ctx context.Context, userID string) (*RoomSettings, error) 
 }
 
 func UpdateRoomTheme(ctx context.Context, userID, theme string) (*RoomSettings, error) {
-	if !roomThemes[theme] {
+	if !knownTheme(theme) {
 		return nil, ErrUnknownTheme
 	}
 	// 集中した回数で解放されたテーマか、いま使っているテーマだけ選べる（以前選んだテーマは使い続けられる）
