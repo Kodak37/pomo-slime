@@ -147,7 +147,8 @@ func GetSlime(ctx context.Context, userID string) (*Slime, error) {
 		SELECT user_id, name, `+effectiveHungerSQL+`, coins, pomodoro_count, happiness_bonus, NOW(),
 			`+moodSQL+`, weight, care_food, care_play, care_train,
 			COALESCE((SELECT care FROM pomodoro_logs l WHERE l.user_id = s.user_id AND care IS NOT NULL ORDER BY completed_at DESC LIMIT 1), 'food'),
-			CASE WHEN ld.last_done >= NOW() - make_interval(mins => `+petWindowSQL+`)
+			-- 集中を終えてから petWindowMin 分の間で、次の集中を始めていないときだけ触れ合える（#328）
+			CASE WHEN ld.last_done >= NOW() - make_interval(mins => `+petWindowSQL+`) AND s.pomodoro_started_at IS NULL
 				THEN GREATEST(0, `+petLimitSQL+` - pets_since_done) ELSE 0 END,
 			td.t_count, td.t_min, `+focusMinSQL+`,
 			-- 最後の完了から間が空いていれば連続は途切れている。
@@ -284,6 +285,21 @@ func StartPomodoro(ctx context.Context, userID string, durationMin int, care str
 		RETURNING pomodoro_started_at
 	`, durationMin, userID, care).Scan(&startedAt)
 	return startedAt, durationMin, err
+}
+
+// CancelPomodoro は、途中でやめた（リセットした）回の開始の記録を消す（#328）。
+// 消さないと、やめた回が進行中のまま残り、休憩の残り時間に触れ合えない（Pet は進行中の回があれば断る）。
+// startedAt は、このブラウザで始めた回の開始時刻（POST /api/pomodoro/start の返事）。
+// サーバーの開始がそれと同じときだけ消す。ほかの端末で始めなおした回を、古い画面のリセットで消さないため
+func CancelPomodoro(ctx context.Context, userID string, startedAt time.Time) (*Slime, error) {
+	if _, err := db.DB.ExecContext(ctx, `
+		UPDATE slimes SET pomodoro_started_at = NULL, pomodoro_planned_min = NULL, pomodoro_care = NULL
+		WHERE user_id = $1 AND pomodoro_started_at = $2
+	`, userID, startedAt); err != nil {
+		return nil, err
+	}
+	// スライムの行がない人は、ここで sql.ErrNoRows（404 not_found）になる
+	return GetSlime(ctx, userID)
 }
 
 // inProgress は、進行中の集中の開始時刻と予定の分数を返す純粋関数（#242）。

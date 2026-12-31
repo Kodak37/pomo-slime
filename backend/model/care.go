@@ -173,13 +173,15 @@ var (
 )
 
 // Pet は休憩中の触れ合い（なでる・話しかける）。集中を終えてから petWindowMin 分の間に、petLimit 回まで。
-// 休憩が延びないよう、回数と時間を絞っている。ごきげんが少しだけ増える
+// 休憩が延びないよう、回数と時間を絞っている。ごきげんが少しだけ増える。
+// 次の集中を始めていたら断る（集中中はタイマーだけ、docs/VISION.md。別の端末で始めたときも、#328）。
+// 途中でやめた回は CancelPomodoro が開始の記録を消すので、休憩の残り時間はまた触れ合える
 func Pet(ctx context.Context, userID string) (*Slime, error) {
 	res, err := db.DB.ExecContext(ctx, `
 		UPDATE slimes SET
 			mood = LEAST(100, `+moodSQL+` + $2), mood_updated_at = NOW(),
 			pets_since_done = pets_since_done + 1
-		WHERE user_id = $1 AND pets_since_done < $3
+		WHERE user_id = $1 AND pets_since_done < $3 AND pomodoro_started_at IS NULL
 			AND (SELECT MAX(completed_at) FROM pomodoro_logs l WHERE l.user_id = $1) >= NOW() - make_interval(mins => $4)
 	`, userID, petMood, petLimit, petWindowMin)
 	if err != nil {

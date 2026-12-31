@@ -13,7 +13,7 @@ import { LoadScreen } from './components/LoadScreen'
 import { apiJson, setAuthToken, notifyError, onNotify, withRetry, ApiError, START_RETRY, DONE_RETRY, LOAD_RETRY } from './lib/api'
 import type { Look } from './lib/look'
 import { claimDone, announceDone, waitForDone, listenForDone } from './lib/tabSync'
-import { rememberStart, lastStart, runningElsewhere, restartedElsewhere } from './lib/otherDevice'
+import { rememberStart, lastStart, runningElsewhere, restartedElsewhere, ownStartToCancel } from './lib/otherDevice'
 import { switchOwner } from './lib/accountSwitch'
 import './index.css'
 import { Icon } from './art/Icon'
@@ -317,6 +317,25 @@ export default function App() {
     return runningElsewhere(s?.pomodoroStartedAt, s?.pomodoroPlannedMin, lastStart(), Date.now())
   }, [])
 
+  // 作業の途中でリセットしたとき（#328）。サーバーの開始の記録を消さないと、やめた回が進行中のまま残り、
+  // 休憩の残り時間に触れ合えない（サーバーは進行中の回があれば触れ合いを断る）。
+  // このブラウザで始めた回のときだけ送る。ほかの端末で始めなおした回は消さない
+  async function handleWorkCancel() {
+    const startedAt = ownStartToCancel(slimeRef.current?.pomodoroStartedAt, lastStart())
+    if (!startedAt) return
+    setSlime(s => s && { ...s, pomodoroStartedAt: null, pomodoroPlannedMin: null })
+    try {
+      const next = await withRetry(() => apiJson<SlimeData>('/api/pomodoro/cancel', {
+        method: 'POST',
+        body: JSON.stringify({ startedAt }),
+      }), START_RETRY)
+      setSlime(next)
+    } catch (e) {
+      // 届かなくても、やめたことはこの画面では済んでいる。次に始めれば上書きされる
+      console.warn('集中をやめたことを記録できなかった', e)
+    }
+  }
+
   // 2つ目のタブで開いていても、ほかのタブが送った「終わった」の結果を受け取れるよう、早めに聞き始める（#239）
   useEffect(() => { listenForDone() }, [])
 
@@ -571,6 +590,7 @@ export default function App() {
           <PomodoroTimer
             onPomodoroComplete={handlePomodoroComplete}
             onWorkStart={handleWorkStart}
+            onWorkCancel={handleWorkCancel}
             isRunningElsewhere={isRunningElsewhere}
             pomodoroCount={slime.pomodoroCount}
             todayCount={slime.todayCount ?? 0}

@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"testing"
 	"time"
@@ -206,6 +207,91 @@ func TestPetOnlyDuringBreak(t *testing.T) {
 	}
 	if _, err := Pet(context.Background(), uid); err != ErrPetNotNow {
 		t.Fatalf("4回目は断るはず: %v", err)
+	}
+}
+
+// 次の集中を始めたあとは、休憩の10分の間でも触れ合えない（集中中はタイマーだけ、#328）。
+// 画面のボタンは消えるが、別の端末で集中しているときはサーバーが断る
+func TestPetNotAfterNextStart(t *testing.T) {
+	setupDB(t)
+	ctx := context.Background()
+	uid := newTestUser(t)
+	startedLongAgo(t, uid, 25)
+	if _, err := AddPomodoroCoins(ctx, uid); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := StartPomodoro(ctx, uid, 25, CareFood); err != nil {
+		t.Fatal(err)
+	}
+	s, err := GetSlime(ctx, uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.PetsLeft != 0 {
+		t.Fatalf("集中中なのに petsLeft = %d（0 のはず）", s.PetsLeft)
+	}
+	if _, err := Pet(ctx, uid); err != ErrPetNotNow {
+		t.Fatalf("集中中なのに触れ合えた: %v", err)
+	}
+	var pets int
+	if err := db.DB.QueryRow(`SELECT pets_since_done FROM slimes WHERE user_id = $1`, uid).Scan(&pets); err != nil || pets != 0 {
+		t.Fatalf("断ったのに回数が減った: pets_since_done = %d, %v", pets, err)
+	}
+}
+
+// 始めてすぐやめたら、休憩の10分のうちはまた触れ合える（#328）。
+// 開始時刻は、画面が受け取った JSON の文字列のまま送り返して消せる
+func TestPetAfterCancel(t *testing.T) {
+	setupDB(t)
+	ctx := context.Background()
+	uid := newTestUser(t)
+	startedLongAgo(t, uid, 25)
+	if _, err := AddPomodoroCoins(ctx, uid); err != nil {
+		t.Fatal(err)
+	}
+	startedAt, _, err := StartPomodoro(ctx, uid, 25, CareFood)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 画面には JSON で届き、その文字列がそのまま送り返される（handler.PomodoroCancel は RFC3339Nano で読む）
+	b, err := json.Marshal(startedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sent string
+	if err := json.Unmarshal(b, &sent); err != nil {
+		t.Fatal(err)
+	}
+	back, err := time.Parse(time.RFC3339Nano, sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// ちがう回の開始時刻（ほかの端末で始めなおす前の古い画面）では消さない
+	s, err := CancelPomodoro(ctx, uid, back.Add(-time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.PomodoroStartedAt == nil || s.PetsLeft != 0 {
+		t.Fatalf("ちがう回の時刻で消えた: startedAt=%v petsLeft=%d", s.PomodoroStartedAt, s.PetsLeft)
+	}
+
+	s, err = CancelPomodoro(ctx, uid, back)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.PomodoroStartedAt != nil {
+		t.Fatalf("やめたのに開始が残っている: %v", s.PomodoroStartedAt)
+	}
+	if s.PetsLeft != petLimit {
+		t.Fatalf("やめたあと petsLeft = %d（%d のはず）", s.PetsLeft, petLimit)
+	}
+	if _, err := Pet(ctx, uid); err != nil {
+		t.Fatalf("やめたあとは触れ合えるはず: %v", err)
+	}
+	// やめた回は数えない
+	if _, err := AddPomodoroCoins(ctx, uid); err != ErrNotStarted {
+		t.Fatalf("やめた回が数えられた: %v", err)
 	}
 }
 

@@ -675,6 +675,37 @@ try {
     await c.close()
   })
 
+  await step('休憩のあと次の集中を始めると触れ合えず、すぐリセットすると休憩の残りでまた触れ合える（#328）', async () => {
+    const c = await newContext()
+    await c.addInitScript(() => localStorage.setItem('pomo-slime:onboarded', '1'))
+    const p = await c.newPage()
+    p.on('pageerror', e => pageErrors.push(`やめたあとの触れ合い（#328）: ${e.message}`))
+    await p.goto(`${base}/`, { waitUntil: 'networkidle' })
+    const talk = p.getByRole('button', { name: '話しかける' })
+    const petStatus = () => p.evaluate(async () => (await fetch('/api/pet', { method: 'POST' })).status)
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    await c.clock.fastForward('25:00')
+    await p.waitForFunction(() => document.title.includes('休憩'), null, { timeout: 10_000 })
+    // 休憩（5分）が終わっても、終えてから10分のうちは触れ合える
+    await c.clock.fastForward('05:01')
+    await p.waitForFunction(() => document.title === 'ポモスライム', null, { timeout: 10_000 })
+    await talk.waitFor({ timeout: 5_000 }).catch(() => { throw new Error('休憩のあと「話しかける」が出ていない') })
+    // 次の集中を始めると、サーバー（仮サーバー）も触れ合いを断る。別の端末から送られても同じ
+    await p.getByRole('button', { name: /はじめる/ }).first().click()
+    await p.waitForFunction(() => document.title.includes('作業'), null, { timeout: 5_000 })
+    const during = await petStatus()
+    if (during !== 409) throw new Error(`集中中の触れ合いが断られていない（${during}）`)
+    // すぐやめると、開始の記録が消えて、また触れ合える
+    await p.getByRole('button', { name: /リセット/ }).first().click()
+    await talk.waitFor({ timeout: 5_000 }).catch(() => { throw new Error('リセットしたあと「話しかける」が出ない') })
+    await talk.click()
+    await p.locator('.slime-react').first().waitFor({ timeout: 5_000 })
+      .catch(() => { throw new Error('リセットしたあと話しかけても反応しない（開始の記録が残っている）') })
+    await p.screenshot({ path: 'e2e-result/328-pet-after-cancel.png' }).catch(() => {})
+    await c.close()
+  })
+
   await step('久しぶりに開くと「おかえり！」で跳ねて、しばらくすると消える（#106・#293）', async () => {
     const c = await newContext()
     await c.addInitScript(() => localStorage.setItem('pomo-slime:onboarded', '1'))

@@ -105,7 +105,8 @@ GET  /api/slime              スライムの状態取得（姿 form・育ち gro
 PUT  /api/slime/name         名前変更
 POST /api/pomodoro/start     ポモドーロ開始（サーバーが開始時刻を記録。進行中でも上書きするので、ほかの端末で集中中なら画面側で確かめる、#242）
 POST /api/pomodoro/done      ポモドーロ完了→選んだ世話がされる・回数+1・集中した分を足す（解放は GET /api/slime の unlocks）
-POST /api/pet                休憩中の触れ合い（休憩中だけ・数回まで）
+POST /api/pomodoro/cancel    途中でやめた回の開始の記録を消す {startedAt}（その画面で始めた回と同じときだけ、#328）
+POST /api/pet                休憩中の触れ合い（集中を終えて10分のうち・次の集中を始めていないときだけ・数回まで、#328）
 GET  /api/logs               ポモドーロ履歴（新しい1000件まで）
 GET  /api/logs/summary       これまでの記録の合計（回数・分・世話ごとの回数）。きろくの「全期間」で使う（#253）
 GET  /api/outfits            着せ替え一覧
