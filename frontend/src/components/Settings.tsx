@@ -57,7 +57,7 @@ export function Settings({ onGoSlime, onLogout, onShowGuide }: Props) {
         <div className="settings-row">
           <div>
             <div className="settings-label">{goal} 回</div>
-            <div className="settings-help">作業タブの「今日」に、この数だけトマトの枠が出ます</div>
+            <div className="settings-help">ホームのタイマーの「今日」に、この数だけトマトの枠が出ます</div>
           </div>
           <div className="settings-stepper">
             <button onClick={() => changeGoal(-1)} disabled={goal <= GOAL_MIN} className="pixel-btn btn-ghost btn-step" aria-label="1回へらす">－</button>
@@ -99,7 +99,7 @@ export function Settings({ onGoSlime, onLogout, onShowGuide }: Props) {
       <section className="pixel-box settings-card">
         <h2 className="settings-title">スライムと部屋</h2>
         <div className="settings-row">
-          <div className="settings-help">きせかえと部屋のテーマは、ホームの部屋の下のボタンから変えられます。家具は集中した回数で増えます。名前は部屋の左上の ✏️ から変えられます</div>
+          <div className="settings-help">きせかえと部屋のテーマは、ホームの部屋の下のボタンから変えられます。家具は集中した時間で増えます（25分で1回分）。名前は部屋の左上の ✏️ から変えられます</div>
           <button onClick={onGoSlime} className="pixel-btn settings-switch">ホームへ</button>
         </div>
       </section>

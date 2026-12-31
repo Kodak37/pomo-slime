@@ -177,7 +177,7 @@ export function RoomDecorations({ themeId }: { themeId: string }) {
   )
 }
 
-// ────────────── 家具（集中した回数で増え、決まった場所に置かれる） ──────────────
+// ────────────── 家具（集中した時間で増え（25分で1回分）、決まった場所に置かれる） ──────────────
 // 以前は家具を買ってドラッグで置いていたが、置き場所に悩む手間が「始めやすさ」の邪魔になっていた（docs/VISION.md）。
 // 家具ごとに置き場所を決め、壁ぎわ（床との境目）か床の上に立たせる。base は家具の下端（部屋の高さに対する%）
 const FURNITURE_SPOTS: Record<number, { left: number; base?: number; top?: number; w?: number; h?: number }> = {
