@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"math"
 
 	"pomodoro-slime/db"
 )
@@ -67,6 +68,13 @@ func GetLook(ctx context.Context, userID string) (*Look, error) {
 
 // SetLook は部位ごとの見た目を決める。1つでも選べないものがあれば何も変えずにエラーを返す
 func SetLook(ctx context.Context, userID string, body, star, hat int) (*Look, error) {
+	// outfits.id は INTEGER（32ビット）。入らない大きな数で比べると DB に断られて 500 になっていたので、
+	// DB に聞く前に「ない見た目」として断る（#326）
+	for _, id := range []int{body, star, hat} {
+		if id > math.MaxInt32 {
+			return nil, ErrUnknownLook
+		}
+	}
 	tx, err := db.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
