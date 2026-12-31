@@ -1,19 +1,19 @@
 package model
 
-// 集中した量で増えていくもの（docs/VISION.md「機能の仕分け」2026-12-24）。
-// コインで買う仕組みをやめ、「実際に集中した量」だけで解放する。サーバーが数えるので、ごまかせない。
-// 数は「25分で1回分」（unlockUnits、#265）。以前は5分でも1回だったので、短く刻むほど早く増えた。
+// 集中した量で増えていくもの（docs/VISION.md「機能の仕分け」）。
+// コインでは買えず、「実際に集中した量」だけで解放する。サーバーが数えるので、ごまかせない。
+// 数は集中した分を「25分で1回分」にしたもの（unlockUnits）。回数で数えないので、短く刻んでも早くは増えない。
 // id はそれぞれ furniture_catalog / outfits の id、テーマはフロントの THEMES の id と揃える。
-// フロントの lib/unlocks.ts と同じ表かは frontend/src/sharedRules.test.ts が見る（#331）。片方だけ変えると CI が落ちる。
+// フロントの lib/unlocks.ts と同じ表かは frontend/src/sharedRules.test.ts が見る。片方だけ変えると CI が落ちる。
 
 type unlockRule struct {
-	At   int    // この回数に達したら解放
+	At   int    // この回分（25分で1回分）に達したら解放
 	ID   int    // 家具・着せ替えの id（テーマのときは 0）
 	Key  string // テーマの id（家具・着せ替えのときは空）
 	Name string // 「あと○回で△△」の表示用
 }
 
-// 家具: 少ない回数で最初の変化が見えるよう、はじめは間隔を短くしている
+// 家具: 少ない回分で最初の変化が見えるよう、はじめは間隔を短くしている
 var furnitureUnlocks = []unlockRule{
 	{At: 1, ID: 6, Name: "観葉植物"},
 	{At: 3, ID: 4, Name: "ラグ"},
@@ -45,7 +45,7 @@ var themeUnlocks = []unlockRule{
 	{At: 100, Key: "night", Name: "宇宙"},
 }
 
-// NextUnlock は、次に解放されるものと、そこまでの回数
+// NextUnlock は、次に解放されるものと、そこまでの回分
 type NextUnlock struct {
 	At   int    `json:"at"`
 	Kind string `json:"kind"` // furniture / outfit / theme

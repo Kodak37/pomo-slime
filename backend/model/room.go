@@ -11,10 +11,10 @@ import (
 // ErrUnknownTheme は存在しない部屋テーマが指定されたことを表す。
 var ErrUnknownTheme = errors.New("unknown theme")
 
-// ErrLocked は、集中した回数がまだ足りず解放されていないものを選ぼうとしたことを表す。
+// ErrLocked は、集中した分がまだ足りず解放されていないものを選ぼうとしたことを表す。
 var ErrLocked = errors.New("locked")
 
-// knownTheme は、そういう部屋テーマがあるか。テーマの一覧は unlocks.go の themeUnlocks の1か所だけに置く（#331）。
+// knownTheme は、そういう部屋テーマがあるか。テーマの一覧は unlocks.go の themeUnlocks の1か所だけに置く。
 // フロントの RoomSettings.tsx の THEMES と同じかは、frontend/src/sharedRules.test.ts が見る
 func knownTheme(key string) bool {
 	for _, r := range themeUnlocks {
@@ -37,7 +37,7 @@ func GetRoomSettings(ctx context.Context, userID string) (*RoomSettings, error) 
 		return &RoomSettings{Theme: "warm"}, nil
 	}
 	if err != nil {
-		// DB に届かない・時間切れのときまで「初めて」として扱わない（#313）
+		// DB に届かない・時間切れのときまで「初めて」として扱わない
 		return nil, err
 	}
 	return &RoomSettings{Theme: theme}, nil
@@ -47,10 +47,10 @@ func UpdateRoomTheme(ctx context.Context, userID, theme string) (*RoomSettings, 
 	if !knownTheme(theme) {
 		return nil, ErrUnknownTheme
 	}
-	// 集中した回数で解放されたテーマか、いま使っているテーマだけ選べる（以前選んだテーマは使い続けられる）
+	// 集中した分で解放されたテーマか、いま使っているテーマだけ選べる（以前選んだテーマは使い続けられる）
 	// まだスライムを開いていない人（slimes に行がない）は、ほかの書きこむ道と同じく sql.ErrNoRows
-	// （404 not_found）で断る。前はスライムのいない人のテーマが保存されていた（#342）
-	var focusMin sql.NullInt64 // 解放に数える集中の分（#265）。行がなければ NULL
+	// （404 not_found）で断る
+	var focusMin sql.NullInt64 // 解放に数える集中の分。行がなければ NULL
 	var current string
 	if err := db.DB.QueryRowContext(ctx, `
 		SELECT (SELECT `+focusMinSQL+` FROM slimes WHERE user_id = $1),

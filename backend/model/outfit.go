@@ -39,7 +39,7 @@ func GetOutfits(ctx context.Context, userID string) ([]Outfit, error) {
 		}
 		list = append(list, o)
 	}
-	// 読む途中で DB との接続が切れたなどのエラーは、ここで分かる（#248）。
+	// 読む途中で DB との接続が切れたなどのエラーは、ここで分かる。
 	// 見ないと、途中までの一覧が「全部」として返ってしまう
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -50,5 +50,5 @@ func GetOutfits(ctx context.Context, userID string) ([]Outfit, error) {
 	return list, nil
 }
 
-// ErrNotOwned は所持していないアイテムを操作しようとしたことを表す。
+// ErrNotOwned は、持っておらず解放もされていない着せ替えを選ぼうとしたことを表す。
 var ErrNotOwned = errors.New("not owned")
