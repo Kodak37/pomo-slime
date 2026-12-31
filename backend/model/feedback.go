@@ -75,7 +75,9 @@ const feedbackLockClass = 154
 // 同じ人の同時の送信は、ユーザーごとの advisory lock（pg_advisory_xact_lock）で順番にする（同時に送って上限をすり抜けないように）。
 // 前は slimes の行を FOR UPDATE でロックしていたが、まだスライムを開いていない人は行がなく、何もロックされずに
 // 5件を超えて保存されることがあった（#333）。advisory lock は行がなくても効き、トランザクションが終わると外れる。
-// 鍵の2つ目は user_id の hashtext。ちがう人の鍵がたまたま同じになっても、その2人の送信が順番になるだけ
+// 鍵の2つ目は user_id の hashtext。ちがう人の鍵がたまたま同じになっても、その2人の送信が順番になるだけ。
+// まだスライムを開いていない人（slimes に行がない）は、ほかの書きこむ道と同じく sql.ErrNoRows（404 not_found）で断る（#342）。
+// 前はスライムのいない人の声も保存されていた
 func SendFeedback(ctx context.Context, userID, kind, message, page, userAgent string) error {
 	msg, err := validFeedback(kind, message, page)
 	if err != nil {
@@ -88,6 +90,13 @@ func SendFeedback(ctx context.Context, userID, kind, message, page, userAgent st
 	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, `SELECT pg_advisory_xact_lock($1, hashtext($2))`, feedbackLockClass, userID); err != nil {
 		return err
+	}
+	var hasSlime bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM slimes WHERE user_id = $1)`, userID).Scan(&hasSlime); err != nil {
+		return err
+	}
+	if !hasSlime {
+		return sql.ErrNoRows
 	}
 	var hour, day int
 	if err := tx.QueryRowContext(ctx, `

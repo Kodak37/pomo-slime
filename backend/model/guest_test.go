@@ -2,6 +2,7 @@ package model
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -26,22 +27,59 @@ func TestGuestFor(t *testing.T) {
 	if g3 := guestFor("u1", time.Date(2026, 12, 25, 15, 30, 0, 0, time.UTC), GuestMinutes); g3 != g {
 		t.Fatalf("日本時間の日付で決めていない: %q → %q", g, g3)
 	}
-	// 続く日に同じおきゃくさんが来ない
-	start := time.Date(2026, 1, 1, 12, 0, 0, 0, jst)
-	seen := map[string]bool{}
-	for i := 0; i < 60; i++ {
-		a := guestFor("u2", start.AddDate(0, 0, i), GuestMinutes)
-		b := guestFor("u2", start.AddDate(0, 0, i+1), GuestMinutes)
-		seen[a] = true
-		if a == b {
-			// 前の日を避けたあとで、さらにその前の日と重なることはある（2日続けてだけ避ける）
-			if guestOfDay("u2", start.AddDate(0, 0, i+1)) != guestOfDay("u2", start.AddDate(0, 0, i)) {
-				t.Fatalf("%d日目と次の日が同じ: %q", i, a)
-			}
+	// 同じ日の中で、時刻をいくつ変えても同じ
+	for h := 0; h < 24; h++ {
+		if gh := guestFor("u1", time.Date(2026, 12, 26, h, 17, 0, 0, jst), GuestMinutes); gh != g {
+			t.Fatalf("%d時に開くと変わった: %q → %q", h, g, gh)
 		}
 	}
-	if len(seen) < len(Guests)-1 {
-		t.Fatalf("60日で会えるおきゃくさんが少なすぎる: %v", seen)
+}
+
+// 何人ものユーザーの1年分で、2日続けて同じおきゃくさんが来ない（#335）。
+// 以前の形で重なっていた2つ（ずらした先と次の日の元の値が同じ・元の値が3日続けて同じ）も、例外にせずに見る
+func TestGuestNeverSameTwoDays(t *testing.T) {
+	start := time.Date(2027, 1, 1, 12, 0, 0, 0, jst)
+	const users, days = 200, 366
+	seen := map[string]bool{}
+	shifted, triple := 0, 0
+	for u := 0; u < users; u++ {
+		uid := fmt.Sprintf("user-%d", u)
+		prev := guestFor(uid, start.AddDate(0, 0, -1), GuestMinutes)
+		for i := 0; i < days; i++ {
+			day := start.AddDate(0, 0, i)
+			g := guestFor(uid, day, GuestMinutes)
+			seen[g] = true
+			if g == prev {
+				t.Fatalf("%s の %s が前の日と同じ: %q", uid, day.Format("2006-01-02"), g)
+			}
+			// きまりどおり: 元の値が前の日に来たおきゃくさんと同じときだけ、次にずらす
+			if want := visitAfter(prev, guestOfDay(uid, day)); g != want {
+				t.Fatalf("%s の %s: got %q want %q", uid, day.Format("2006-01-02"), g, want)
+			}
+			b0, b1, b2 := guestOfDay(uid, day.AddDate(0, 0, -2)), guestOfDay(uid, day.AddDate(0, 0, -1)), guestOfDay(uid, day)
+			if b1 == b0 && b2 == Guests[(indexOf(b1)+1)%len(Guests)] {
+				shifted++
+			}
+			if b0 == b1 && b1 == b2 {
+				triple++
+			}
+			prev = g
+		}
+	}
+	// 2つの形が実際に試されていること（テストが形を見のがしていない）
+	if shifted == 0 || triple == 0 {
+		t.Fatalf("重なりやすい形が試されていない: ずらした先と重なる=%d 3日続けて同じ=%d", shifted, triple)
+	}
+	if len(seen) != len(Guests) {
+		t.Fatalf("1年でみんなに会えない: %v", seen)
+	}
+}
+
+// 以前の重なりの例（#335 の alice）。ずらした次の日に、元の値がずらした先と同じでも重ならない
+func TestGuestAfterShift(t *testing.T) {
+	// 元の値 snail → snail → bird の並びを、自分で作って確かめる
+	if got := visitAfter(visitAfter("snail", "snail"), "bird"); got == "bird" {
+		t.Fatalf("ずらして bird が来た次の日に、また bird: %q", got)
 	}
 }
 

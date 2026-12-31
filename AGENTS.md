@@ -64,6 +64,12 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 - 本番用は high、開発用も含めると critical で CI が落ちる。開発用の穴は手元の `npm run dev` やテストのサーバーがねらわれる種類なので、本番に入らないからと放っておかない（#286）
 - vitest 5 からは node の型が自動で入らない。テストで `node:fs` などを使うときは、ファイルの頭に `/// <reference types="node" />` を書く（#286）
 
+## フロントの依存の版（#290）
+
+- 道具は小さくこまめに上げる。古い版にとどまるほど、穴が見つかったときに一度に大きく上げることになり、壊れたときに原因が分かりにくい（#286 では vitest を 3 → 5 に、メジャーを2つ飛ばした）
+- `package.json` の下限（`^8.4.6` の `8.4.6`）は、lock に入っている版にそろえる。下限が古いままだと、穴のある古い版でも「合っている」ことになる
+- `@types/node` のメジャーは、実際に動かす Node（`Dockerfile` と CI の `node-version`、いまは 24）に合わせる。型だけ上げると、Node 24 に無い API を使っても型チェックを通ってしまう。上げるときは Node そのものと同じ PR で上げる（Go の版をそろえた #224 と同じ考え方）。`ncu -u` でまちがえて上げないよう、`frontend/.ncurc.json` の `reject` で外している
+
 ## Go の版
 
 - `backend/go.mod` の `go`・`Dockerfile` の `golang:…-alpine`・CI（backend と audit。どちらも go.mod を読む）は同じ版にする。上げるときは go.mod と Dockerfile を同じ PR で変える
@@ -92,6 +98,7 @@ cd backend && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
   - 失敗例（#326）: ひとことの本文に NUL、見た目の id に 3000000000 を送ると、DB に断られて 500 internal になり、ログに「内部エラー」と残っていた
 - 同じ人の同時のリクエストを順番にするロックは、行がまだない人にも効くものにする（#333）。`SELECT ... FOR UPDATE` は返った行しかロックしないので、行がない人には何も効かない。そういうときはユーザーごとの advisory lock（`pg_advisory_xact_lock(種類の番号, hashtext(user_id))`、トランザクションの終わりで外れる）を使う。同時のテストは `concurrently`（`model/concurrency_test.go`）で、行がある人とない人の両方を確かめる
   - 失敗例（#333）: ひとことの連投の上限（1時間に5件）を slimes の行のロックで守っていたので、まだスライムを開いていない人が12件同時に送ると6〜8件保存されていた
+- スライムの行は最初の `GET /api/slime` で作られる。まだ行がない人には、読む道（`GET /api/look`・`GET /api/room` など）は初めの値を返し、書きこむ道は `sql.ErrNoRows`（404 `not_found`）で断って何も保存しない（#342、`model/no_slime_test.go`）。新しい道を足したら、このテストにも足す
 - ページで読み込んでよい場所（CSP）は `backend/csp.txt` に1行1つで書く。外のサイト（フォント・絵・通信先など）を新しく使うときは、ここに足さないと本番で止められる。e2e も同じファイルで確かめ、違反が1件でもあれば落ちる（#273）
   - スクリプトは自分のサイトだけ。HTML にスクリプトや `<style>` を直接書かない（React の `style={{}}` はよい）
 - 画面のファイルのキャッシュは `backend/static.go` で決める（#356）。`index.html`・`sw.js` はキャッシュさせない、`/assets/`（名前に中身の印がある）は1年、`frontend/public` のほかのファイル（スライムの絵・アイコンなど）は1日。すぐ届かないと困るファイルを `public` に足すときは、`no-cache` の側に入れる。圧縮はサーバーではせず、本番は Render の手前（Cloudflare）が brotli でしている。止まっていないかは Deploy check が見る
