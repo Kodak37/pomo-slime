@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"pomodoro-slime/handler"
 )
 
 // swPath は通知用の Service Worker の場所（frontend/public/sw.js、#350）
@@ -19,6 +21,9 @@ const publicFileCache = "public, max-age=86400"
 //   - ただし /assets/ の下でないファイルには 404 を返す（#150）。
 //     新しい版を出すと /assets/ のファイル名が変わる。前の版を開いたままのタブが古いファイルを取りに来たとき、
 //     index.html（HTML）を返すと、ブラウザは JavaScript として読めずに画面全体が消えていた
+//   - 拡張子のあるパス（/slime/none.gif・/none.webmanifest など）は、ファイルがなければ 404（#330）。
+//     画面の行き先（/settings など）には拡張子がないので、拡張子があるのはファイルを取りに来たとき。
+//     HTML を 200 で返すと、絵やアイコンが配られていなくても本番確認が通ってしまっていた
 //   - index.html はキャッシュさせない（毎回、今の版のファイル名を知るため）。/assets/ は名前が中身で変わるので長くキャッシュしてよい
 //   - /sw.js（通知用の Service Worker、#350）もキャッシュさせない（新しい版がすぐ使われるように）。
 //     ないときは index.html ではなく 404 を返す（HTML を Service Worker として読ませない）
@@ -34,7 +39,7 @@ func spaHandler(dist string) http.Handler {
 		path := filepath.Join(dist, clean)
 		info, err := os.Stat(path)
 		if err != nil || info.IsDir() && clean != "/" {
-			if strings.HasPrefix(clean, "/assets/") || clean == swPath {
+			if strings.HasPrefix(clean, "/assets/") || clean == swPath || filepath.Ext(clean) != "" {
 				http.NotFound(w, r)
 				return
 			}
@@ -51,6 +56,48 @@ func spaHandler(dist string) http.Handler {
 		}
 		fileServer.ServeHTTP(w, r)
 	})
+}
+
+// apiFallbackPatterns は /api/ の下で、ほかのどの道にも当てはまらないリクエストを受ける道（#330）。
+// /api（終わりの / なし）も画面のファイルに落ちないように受ける
+var apiFallbackPatterns = []string{"/api", "/api/*"}
+
+// apiFallbackMethods は 405 のときに Allow で知らせるか調べるメソッド
+var apiFallbackMethods = []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete}
+
+// mountAPIFallback は /api/ の下で道がないリクエストに JSON で答える（#330）。
+// これがないと、画面のファイルを配る /*（mountStatic）が受けて index.html を 200 で返し、
+// API の道の打ちまちがいが画面では「JSON が読めない」という別のエラーになっていた。
+//   - 道はあるがメソッドが合わない（DELETE /api/slime など）: 405 {"error":"method_not_allowed"}。Allow に使えるメソッドを書く
+//   - 道がない（/api/nope など）: 404 {"error":"not_found"}
+//
+// API の道をすべて足したあとに呼ぶ（router.Find で、ほかのメソッドなら当てはまるかを調べるため）
+func mountAPIFallback(router chi.Router) {
+	isFallback := func(p string) bool {
+		for _, f := range apiFallbackPatterns {
+			if p == f {
+				return true
+			}
+		}
+		return false
+	}
+	fallback := func(w http.ResponseWriter, r *http.Request) {
+		var allowed []string
+		for _, m := range apiFallbackMethods {
+			if p := router.Find(chi.NewRouteContext(), m, r.URL.Path); p != "" && !isFallback(p) {
+				allowed = append(allowed, m)
+			}
+		}
+		if len(allowed) > 0 {
+			w.Header().Set("Allow", strings.Join(allowed, ", "))
+			handler.WriteJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+			return
+		}
+		handler.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+	}
+	for _, p := range apiFallbackPatterns {
+		router.HandleFunc(p, fallback)
+	}
 }
 
 // noindex は返事に「検索に出さない」印（X-Robots-Tag）を付ける（#359）。
