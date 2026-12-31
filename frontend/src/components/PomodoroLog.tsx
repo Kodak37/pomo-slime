@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { apiJson, notifyError } from '../lib/api'
-import { careCounts, countByDay, dayKey, heatLevel, heatmapWeeks, periodStart, streakDays, type Period } from '../lib/logStats'
+import { careCounts, countByDay, dayKey, heatLevel, heatmapWeeks, jstParts, jstStartOfDay, periodStart, streakDays, type Period } from '../lib/logStats'
 import { Icon } from '../art/Icon'
 import { CARES } from '../lib/care'
 
@@ -98,8 +98,8 @@ const WEEKS = 12
 function Heatmap({ logs }: { logs: Log[] }) {
   const counts = useMemo(() => countByDay(logs.map(l => l.completedAt)), [logs])
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
+  // 日の区切りはタイマーの「今日」と同じ日本時間（#344）
+  const today = jstStartOfDay(new Date())
   const cols = heatmapWeeks(today, WEEKS).map(week =>
     week.map(day => ({ day, n: counts.get(dayKey(day)) ?? 0, future: day > today })))
   const activeDays = cols.flat().filter(c => c.n > 0).length
@@ -114,7 +114,7 @@ function Heatmap({ logs }: { logs: Log[] }) {
             {col.map(c => (
               <span key={c.day.getTime()}
                 className={`heat-cell lv${heatLevel(c.n)}${c.future ? ' is-future' : ''}${c.day.getTime() === today.getTime() ? ' is-today' : ''}`}
-                title={`${c.day.getMonth() + 1}/${c.day.getDate()} ${c.n}回`} />
+                title={`${jstParts(c.day).month + 1}/${jstParts(c.day).date} ${c.n}回`} />
             ))}
           </div>
         ))}
@@ -153,14 +153,14 @@ export function PomodoroLog() {
   // ストリーク（全ログ対象・今日から遡る）
   const streak = useMemo(() => streakDays(logs.map(l => l.completedAt)), [logs])
 
-  // 時間帯別（0〜23時）
+  // 時間帯別（0〜23時）。本人の生活の時刻で見るので、端末の時刻のまま（#344）
   const hourData = useMemo(() => {
     const arr = Array(24).fill(0)
     filtered.forEach(l => { arr[new Date(l.completedAt).getHours()]++ })
     return arr
   }, [filtered])
 
-  // 曜日別（月〜日）
+  // 曜日別（月〜日）。同じく端末の時刻のまま（#344）
   const dowData = useMemo(() => {
     const arr = Array(7).fill(0)
     filtered.forEach(l => { arr[new Date(l.completedAt).getDay()]++ })
